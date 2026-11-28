@@ -363,6 +363,7 @@ def _spawn_and_collect(cmd, prompt, cwd, idle_timeout=None, wall_timeout=None):
     try:
         proc.stdin.write(prompt)
         proc.stdin.close()
+    # silent-ok: child may exit before reading the prompt; its rc/stderr/status are collected below
     except OSError:
         pass
     buf = {"out": [], "err": []}
