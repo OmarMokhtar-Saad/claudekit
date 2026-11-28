@@ -187,8 +187,21 @@ if [ -n "${CK_SMOKE_CMD:-}" ]; then
     SMOKE_OK=1
     if command -v timeout >/dev/null 2>&1; then
         timeout 10 bash -c "$CK_SMOKE_CMD" >/dev/null 2>&1 </dev/null || SMOKE_OK=0
+    elif command -v perl >/dev/null 2>&1; then
+        # stock macOS has no timeout(1): own process group, killed whole after 10 s or on INT/TERM/HUP
+        # shellcheck disable=SC2016
+        perl -e '
+            my $pid = fork();
+            exit 125 unless defined $pid;
+            if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
+            # $pid too: the signal can arrive before the child has made its group
+            $SIG{$_} = sub { kill "KILL", -$pid; kill "KILL", $pid; exit 124 } for qw(ALRM INT TERM HUP);
+            alarm 10;
+            waitpid $pid, 0;
+            exit($? ? 1 : 0);
+        ' bash -c "$CK_SMOKE_CMD" >/dev/null 2>&1 </dev/null || SMOKE_OK=0
     else
-        bash -c "$CK_SMOKE_CMD" >/dev/null 2>&1 </dev/null || SMOKE_OK=0
+        echo "[ck smoke] SKIPPED: no timeout or perl"
     fi
     if [ "$SMOKE_OK" = "0" ]; then
         echo "[ck smoke] FAILED: $CK_SMOKE_CMD"

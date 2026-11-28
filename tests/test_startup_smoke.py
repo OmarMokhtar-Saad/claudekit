@@ -9,9 +9,33 @@ ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / ".claude" / "hooks" / "session-start.sh"
 
 
-def run(tmp_path, smoke=None):
+def farm(tmp_path, skip):
+    """Dir of symlinks to every executable on PATH except the names in `skip`."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir(exist_ok=True)
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        try:
+            entries = list(Path(d).iterdir())
+        except OSError:
+            continue
+        for p in entries:
+            link = bindir / p.name
+            if p.name in skip or link.is_symlink() or link.exists():
+                continue
+            try:
+                if p.is_dir() or not os.access(p, os.X_OK):
+                    continue
+                link.symlink_to(p)
+            except OSError:
+                continue
+    return str(bindir)
+
+
+def run(tmp_path, smoke=None, path=None):
     (tmp_path / ".claude").mkdir(exist_ok=True)
     env = dict(os.environ)
+    if path is not None:
+        env["PATH"] = path
     env["CLAUDE_PROJECT_DIR"] = str(tmp_path)
     env["ECC_HOOK_PROFILE"] = "standard"
     env.pop("CK_SMOKE_CMD", None)
@@ -51,3 +75,29 @@ def test_claude_md_smoke_line_is_ignored(tmp_path):
     out = run(tmp_path).stdout
     assert not marker.exists()
     assert "[ck smoke]" not in out
+
+
+def test_smoke_timeout_without_timeout_binary(tmp_path):
+    path = farm(tmp_path, {"timeout", "gtimeout"})
+    cmd = f"(sleep 12; touch '{tmp_path}/orphan') & sleep 30"
+    start = time.time()
+    result = run(tmp_path, cmd, path=path)
+    assert time.time() - start < 20
+    assert result.returncode == 0
+    assert f"[ck smoke] FAILED: {cmd}" in result.stdout.splitlines()
+    time.sleep(5)
+    assert not (tmp_path / "orphan").exists()
+
+
+def test_smoke_failure_without_timeout_binary(tmp_path):
+    path = farm(tmp_path, {"timeout", "gtimeout"})
+    out = run(tmp_path, "exit 3", path=path).stdout
+    assert [ln for ln in out.splitlines() if "[ck smoke]" in ln] == ["[ck smoke] FAILED: exit 3"]
+    assert "[ck smoke]" not in run(tmp_path, "true", path=path).stdout
+
+
+def test_smoke_skipped_without_timeout_or_perl(tmp_path):
+    path = farm(tmp_path, {"timeout", "gtimeout", "perl"})
+    result = run(tmp_path, f"touch '{tmp_path}/ran'", path=path)
+    assert "[ck smoke] SKIPPED: no timeout or perl" in result.stdout
+    assert not (tmp_path / "ran").exists()
