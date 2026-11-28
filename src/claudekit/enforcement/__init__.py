@@ -65,10 +65,12 @@ from .eventlog import (
     EventLogError,
     append,
     assert_model_visible_logged,
+    first_divergence,
     read,
     replay,
     required_fields,
 )
+from .otel_export import to_otlp
 from .spill import (
     SpillError,
     prune,
@@ -79,6 +81,6 @@ __all__ = [
     "ALLOW", "ADVISE", "DENY", "ERROR", "Decision", "DecisionError",
     "from_exit_code", "to_exit_code", "merge", "clamp_advisory",
     "SCHEMA_VERSION", "EventLogError", "append", "read", "replay",
-    "required_fields", "assert_model_visible_logged",
+    "required_fields", "assert_model_visible_logged", "first_divergence", "to_otlp",
     "SpillError", "retrieve", "prune",
 ]

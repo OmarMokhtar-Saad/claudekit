@@ -720,3 +720,27 @@ class TestInvokedHelpersAreCheckedNotAssumed:
         assert proc.returncode == 2, proc.stdout + proc.stderr
         assert "could not resolve hook handlers" in proc.stderr, proc.stderr
 
+
+class TestHooksImportCheck:
+    """C3: a hook python3 that cannot import claudekit must be a doctor WARN."""
+
+    def test_doctor_warns_when_hooks_cannot_import(self, tmp_path):
+        shimdir = tmp_path / "shim"
+        shimdir.mkdir()
+        shim = shimdir / "python3"
+        shim.write_text(
+            f'#!/bin/sh\nunset PYTHONPATH\nexec "{sys.executable}" -S "$@"\n')
+        shim.chmod(0o755)
+        project = tmp_path / "proj"
+        hooks = project / ".claude" / "hooks"
+        hooks.mkdir(parents=True)
+        (hooks / "x.sh").write_text("#!/bin/bash\nexit 0\n")
+        # Doctor itself runs under the real interpreter with PYTHONPATH=src; only
+        # the hooks' bare `python3` resolves to the shim (no PYTHONPATH, no site).
+        env = dict(ENV, ECC_HOOK_PROFILE="minimal")
+        env["PATH"] = str(shimdir) + os.pathsep + env["PATH"]
+        out = _doctor(project, env=env)
+        combined = out.stdout + out.stderr
+        assert "Hooks can import claudekit" in combined, combined
+        assert "pip install claudekit-agents" in combined, combined
+
