@@ -1,7 +1,7 @@
 # Hooks
 
-ClaudeKit ships 49 hook scripts (plus `lib.sh`, a shared helper library).
-45 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
+ClaudeKit ships 50 hook scripts (plus `lib.sh`, a shared helper library).
+46 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
 registry, an agent's frontmatter `hooks:` block (`panel-format-check.py` and
 `critic-read-scope.py` on the /review critics), or resolved by a gate wrapper. They enforce guardrails, capture telemetry, and automate housekeeping
 around the agent workflow.
@@ -34,6 +34,16 @@ from the tree again.
 > **Not a sandbox.** Blocking hooks raise the cost of a mistake; they are not a
 > security boundary. For untrusted code, run Claude Code under OS-level
 > isolation. See `SECURITY.md`.
+
+**What is and is not enforced for secrets.** Hooks run as ordinary subprocesses with
+the session's full environment: ClaudeKit does not scrub environment variables for hook
+subprocesses or for Bash commands the model runs, and it ships no enforced secret
+sentinel (no canary value that blocks or flags a command that touches it). The
+credential protections that exist are the `file-guard` classifier (advisory, strict
+profile only) and the `permissions.deny` `Read(...)` entries. Note that
+`permissions.deny` `Read(...)` entries do not cover Bash reads, so `cat ~/.ssh/id_rsa`
+in a shell command is not stopped by them. Treat all of this as a speed bump, not a sandbox: no sandbox is
+shipped, so run untrusted work under OS-level isolation.
 
 ## How hooks are wired
 

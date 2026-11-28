@@ -488,3 +488,9 @@ def test_docs_state_file_guard_gate_is_strict_only_advisory():
         assert sentence in text
         for d in denies:
             assert d in text
+
+
+def test_hooks_doc_states_not_a_sandbox_and_bash_not_covered():
+    hooks_doc = (Path(__file__).resolve().parent.parent / "docs" / "HOOKS.md").read_text()
+    assert "speed bump, not a sandbox" in hooks_doc
+    assert "`permissions.deny` `Read(...)` entries do not cover Bash reads" in hooks_doc
