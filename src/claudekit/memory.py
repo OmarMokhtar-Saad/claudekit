@@ -52,6 +52,7 @@ import json
 import math
 import os
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -68,6 +69,9 @@ FRESH, STALE, MISSING, UNVERIFIABLE = "FRESH", "STALE", "MISSING", "UNVERIFIABLE
 MAX_TITLE = 200
 MAX_BODY = 8000
 MAX_EVIDENCE = 20
+#: Whole-store cap (bytes). Past it, `add()` moves the oldest non-FRESH entries to
+#: `entries.archive.jsonl` (append-only; nothing is deleted).
+MAX_STORE_BYTES = 262144
 
 _MIN_TOKEN_LEN = 20
 _MIN_SINGLE_CASE_LEN = 32
@@ -424,13 +428,61 @@ def add(root: Path, kind: str, title: str, body: str,
     validate_entry(entry)
 
     directory = memory_dir(root)
+    new_line = json.dumps(entry, sort_keys=True) + "\n"
     try:
         directory.mkdir(parents=True, exist_ok=True)
-        with open(store_path(root), "a", encoding="utf-8") as handle:
-            handle.write(json.dumps(entry, sort_keys=True) + "\n")
+        existing = ""
+        if store_path(root).is_file():
+            existing = store_path(root).read_text(encoding="utf-8")
+        if len((existing + new_line).encode("utf-8")) <= MAX_STORE_BYTES:
+            with open(store_path(root), "a", encoding="utf-8") as handle:
+                handle.write(new_line)
+            return entry
+        _store_over_cap(root, existing, new_line, str(entry["id"]))
     except OSError as exc:
         raise MemoryStoreError(f"cannot write {store_path(root)}: {exc}") from exc
     return entry
+
+
+def archive_path(root: Path) -> Path:
+    return memory_dir(root) / "entries.archive.jsonl"
+
+
+def _store_over_cap(root: Path, existing: str, new_line: str, new_id: str) -> None:
+    """Archive the oldest non-FRESH entries until the store plus `new_line` fits.
+
+    Plans first and writes only if the plan reaches the cap, so a failure leaves the
+    store exactly as it was. The archive is append-only and holds each moved line
+    byte-identical; the entry being written is never a candidate.
+    """
+    lines = [ln for ln in existing.splitlines() if ln.strip()]
+    size = len((existing + new_line).encode("utf-8"))
+    moved: List[str] = []
+    kept: List[str] = []
+    for line in lines:
+        if size <= MAX_STORE_BYTES:
+            kept.append(line)
+            continue
+        old = json.loads(line)
+        validate_entry(old)
+        if old["id"] != new_id and freshness(root, old)[0] != FRESH:
+            moved.append(line)
+            size -= len((line + "\n").encode("utf-8"))
+        else:
+            kept.append(line)
+    if size > MAX_STORE_BYTES:
+        raise MemoryStoreError(
+            f"memory store full ({MAX_STORE_BYTES} bytes) and every remaining entry is "
+            f"FRESH: prune by hand (edit {store_path(root)}) or raise MAX_STORE_BYTES")
+    if moved:
+        with open(archive_path(root), "a", encoding="utf-8") as handle:
+            handle.write("".join(ln + "\n" for ln in moved))
+        for line in moved:
+            print(f"memory: archived {json.loads(line)['id']} to {archive_path(root)}",
+                  file=sys.stderr)
+    tmp = store_path(root).with_suffix(".jsonl.tmp")
+    tmp.write_text("".join(ln + "\n" for ln in kept) + new_line, encoding="utf-8")
+    os.replace(str(tmp), str(store_path(root)))
 
 
 def entries(root: Path) -> List[Dict[str, Any]]:

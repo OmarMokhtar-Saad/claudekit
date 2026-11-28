@@ -452,3 +452,78 @@ def test_cli_rejects_a_secret_with_the_cause_on_stderr(proj):
 def test_cli_list_on_an_empty_store_is_not_an_error(proj):
     proc = run_cli("memory", "list", cwd=proj)
     assert proc.returncode == 0 and "no memories stored" in proc.stdout
+
+
+# --------------------------------------------------------------------------
+# Whole-store cap (MAX_STORE_BYTES)
+# --------------------------------------------------------------------------
+
+def _line_len(root):
+    first = mem.store_path(root).read_text(encoding="utf-8").splitlines()[0]
+    return len((first + "\n").encode("utf-8"))
+
+
+def _ids(root):
+    return [e["id"] for e in mem.entries(root)]
+
+
+def _archived(root):
+    path = mem.archive_path(root)
+    return path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+
+
+def _add_plain(root, name, evidence=None):
+    return mem.add(root, "observation", f"note {name}", f"plain words for {name} only",
+                   evidence=evidence, now=f"2026-01-0{len(name)}T00:00:00")
+
+
+def test_store_cap_archives_non_fresh_oldest_first(proj, monkeypatch):
+    first = _add_plain(proj, "a")
+    unit = _line_len(proj)
+    _add_plain(proj, "bb")
+    _add_plain(proj, "ccc")
+    monkeypatch.setattr(mem, "MAX_STORE_BYTES", unit * 3 + 40)
+    fourth = _add_plain(proj, "dddd")
+    assert first["id"] not in _ids(proj)
+    assert _ids(proj)[-1] == fourth["id"] and len(_ids(proj)) == 3
+    assert len(_archived(proj)) == 1
+
+
+def test_archived_entry_recoverable(proj, monkeypatch):
+    _add_plain(proj, "a")
+    original = mem.store_path(proj).read_text(encoding="utf-8").splitlines()[0]
+    unit = _line_len(proj)
+    monkeypatch.setattr(mem, "MAX_STORE_BYTES", unit + 40)
+    _add_plain(proj, "bb")
+    assert _archived(proj) == [original]
+
+
+def test_store_cap_never_prunes_fresh(proj, monkeypatch):
+    fresh1 = _add_plain(proj, "a", evidence=["src/thing.py"])
+    unit = _line_len(proj)
+    loose = _add_plain(proj, "bb")
+    fresh2 = _add_plain(proj, "ccc", evidence=["src/thing.py"])
+    monkeypatch.setattr(mem, "MAX_STORE_BYTES", unit * 3 + 120)
+    new = _add_plain(proj, "dddd", evidence=["src/thing.py"])
+    assert loose["id"] not in _ids(proj)
+    assert {fresh1["id"], fresh2["id"], new["id"]} <= set(_ids(proj))
+
+
+def test_store_cap_raises_when_only_fresh_remain(proj, monkeypatch):
+    _add_plain(proj, "a", evidence=["src/thing.py"])
+    unit = _line_len(proj)
+    _add_plain(proj, "bb", evidence=["src/thing.py"])
+    before = mem.store_path(proj).read_text(encoding="utf-8")
+    monkeypatch.setattr(mem, "MAX_STORE_BYTES", unit * 2 + 40)
+    with pytest.raises(mem.MemoryStoreError, match="memory store full"):
+        _add_plain(proj, "ccc", evidence=["src/thing.py"])
+    assert mem.store_path(proj).read_text(encoding="utf-8") == before
+    assert _archived(proj) == []
+
+
+def test_just_written_entry_survives(proj, monkeypatch):
+    _add_plain(proj, "a")
+    unit = _line_len(proj)
+    monkeypatch.setattr(mem, "MAX_STORE_BYTES", unit + 40)
+    newest = _add_plain(proj, "bb")
+    assert _ids(proj) == [newest["id"]]

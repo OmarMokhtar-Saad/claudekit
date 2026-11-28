@@ -234,6 +234,13 @@ def report(transcript_path, root):
             bucket = sub_usage.setdefault(model, {})
             for key, value in usage.items():
                 bucket[key] = bucket.get(key, 0) + value
+    cache = {"input_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
+    for side in (main["usage"], sub_usage):
+        for usage in side.values():
+            for key in cache:
+                cache[key] += usage.get(key, 0)
+    denom = sum(cache.values())
+    cache_hit_pct = round(100 * cache["cache_read_input_tokens"] / denom) if denom else 0
     main_tokens, main_cost, main_unpriced = price(main["usage"], tiers)
     sub_tokens, sub_cost, sub_unpriced = price(sub_usage, tiers)
     unpriced = dict(main_unpriced)
@@ -247,6 +254,7 @@ def report(transcript_path, root):
         "direct_calls": main["direct"], "agent_calls": main["agent"], "test_runs": main["test"],
         "peak_context": main["peak_context"], "main_tokens": main_tokens,
         "subagent_tokens": sub_tokens, "cost_by_tier": cost_by_tier, "unpriced": unpriced,
+        "cache_hit_pct": cache_hit_pct,
     }
 
 
@@ -267,6 +275,8 @@ def render(fields):
     if unpriced:
         line += " · unpriced %s tok (%s)" % (_k(sum(unpriced.values())),
                                             ", ".join(sorted(unpriced)))
+    if "cache_hit_pct" in fields:
+        line += " · cache hit %d%%" % fields["cache_hit_pct"]
     return line
 
 

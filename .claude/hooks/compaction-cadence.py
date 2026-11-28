@@ -120,6 +120,48 @@ def advise(rows):
     )
 
 
+RECITE_LINES = 20
+RECITE_CHARS = 200
+
+
+def recite(cwd):
+    """A `[ck recitation]` block restating the live task after a compaction, or "".
+
+    Source: <cwd>/.claude/runtime/todo.md when present, else the Status / Next step
+    lines of the newest .claude/plans/plan-*.md. At most 20 lines of 200 chars.
+    """
+    if not cwd:
+        return ""
+    try:
+        base = os.path.join(cwd, ".claude")
+        todo = os.path.join(base, "runtime", "todo.md")
+        lines = []
+        if os.path.isfile(todo):
+            with open(todo, "r", encoding="utf-8", errors="replace") as fh:
+                lines = [ln.rstrip() for ln in fh if ln.strip()]
+        else:
+            plans_dir = os.path.join(base, "plans")
+            plans = [
+                os.path.join(plans_dir, n)
+                for n in os.listdir(plans_dir)
+                if n.startswith("plan-") and n.endswith(".md")
+            ]
+            if plans:
+                newest = max(plans, key=os.path.getmtime)
+                with open(newest, "r", encoding="utf-8", errors="replace") as fh:
+                    lines = [
+                        ln.rstrip()
+                        for ln in fh
+                        if ln.startswith("**Status**") or ln.startswith("**Next step**")
+                    ]
+        if not lines:
+            return ""
+        body = [ln[:RECITE_CHARS] for ln in lines[:RECITE_LINES - 1]]  # header line counts toward the 20
+        return "[ck recitation] Current task state, restated after compaction:\n" + "\n".join(body)
+    except Exception:
+        return ""
+
+
 def main():
     try:
         payload = json.load(sys.stdin)
@@ -146,6 +188,9 @@ def main():
         if (payload.get("source") or "") != "compact":
             return 0
         text = advise(read_rows(path, session))
+        recitation = recite(payload.get("cwd") or "")
+        if recitation:
+            text = (text + "\n\n" if text else "") + recitation
         if not text:
             return 0
         json.dump(
