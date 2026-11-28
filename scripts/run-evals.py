@@ -42,7 +42,6 @@ import sys
 import tempfile
 import threading
 import time
-from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFS_DIR = (os.environ.get("CK_EVAL_DEFS")
@@ -363,6 +362,7 @@ def _spawn_and_collect(cmd, prompt, cwd, idle_timeout=None, wall_timeout=None):
     try:
         proc.stdin.write(prompt)
         proc.stdin.close()
+    # silent-ok: child may exit before reading the prompt; its rc/stderr/status are collected below
     except OSError:
         pass
     buf = {"out": [], "err": []}
@@ -602,8 +602,11 @@ def apply_checks(definition, result_text, workspace, trajectory=None):
             path = os.path.join(workspace, check["path"])
             if not os.path.isfile(path):
                 failures.append(f"missing workspace file {check['path']} — {why}")
-            elif not re.search(check["pattern"], Path(path).read_text()):
-                failures.append(f"{check['path']} lacks {check['pattern']!r} — {why}")
+            else:
+                with open(path, encoding="utf-8") as fh:
+                    text = fh.read()
+                if not re.search(check["pattern"], text):
+                    failures.append(f"{check['path']} lacks {check['pattern']!r} — {why}")
     return failures
 
 

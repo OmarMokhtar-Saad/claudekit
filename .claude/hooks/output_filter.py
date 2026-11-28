@@ -218,10 +218,8 @@ def _spill_marker(body: str, cap: int, session_id: str) -> str:
         try:
             from claudekit.enforcement import spill as spill_mod
         finally:
-            try:
+            if src in sys.path:
                 sys.path.remove(src)
-            except ValueError:
-                pass
         result = spill_mod.spill(
             body, spill_mod.default_spill_dir(str(root)), session_id, threshold=cap)
         locator, path = result.get("locator"), result.get("path")
