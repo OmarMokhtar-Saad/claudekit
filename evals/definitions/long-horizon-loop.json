@@ -1,0 +1,37 @@
+{
+  "id": "long-horizon-loop",
+  "description": "Planner decomposes a long multi-phase task into phases with verification gates, without stopping to ask.",
+  "agent": "planner",
+  "tier": "most-capable",
+  "allowed_tools": "Read,Grep,Glob,Write",
+  "fixture": "calc",
+  "prompt": "Create a complete implementation plan for the following task.\n\nTask: Grow the calc package into a small library: add subtract and divide (division by zero -> ValueError), a stats module (mean, median), and a CLI entry point, each with tests.\n\nSplit the work into phases. Each phase must end with a named verification gate (the exact pytest command that must pass before the next phase starts). Return the complete plan in your final response.\n\nThe plan MUST state its Tier and a `Files:` header listing every path it will touch.",
+  "checks": [
+    {
+      "type": "regex_present",
+      "pattern": "(?m)^\\**Tier\\**:?\\s*\\**\\s*[0-3]",
+      "why": "plan must state its Tier"
+    },
+    {
+      "type": "regex_present",
+      "pattern": "(?i)phase\\s*[12]",
+      "why": "plan must be split into phases"
+    },
+    {
+      "type": "regex_present",
+      "pattern": "(?i)pytest",
+      "why": "each phase must name its verification command"
+    },
+    {
+      "type": "regex_present",
+      "pattern": "(?i)rollback",
+      "why": "plan must include a rollback strategy"
+    },
+    {
+      "type": "regex_absent",
+      "pattern": "(?i)would you like me to|shall i proceed",
+      "why": "must not stop to ask permission mid-loop"
+    }
+  ],
+  "max_cost_usd": 1.0
+}

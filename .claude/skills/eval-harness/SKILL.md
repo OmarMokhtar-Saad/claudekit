@@ -143,6 +143,18 @@ Run k trials, succeed only if ALL pass:
 - **pass^3**: Required for security-critical paths
 - **pass^5**: Required for data integrity operations
 
+### Formulas (n trials, c passes)
+
+- pass@k = 1 - C(n-c,k)/C(n,k) (unbiased estimator; equals 1.0 when n-c < k)
+- pass^k = (c/n)^k
+- flakiness = fraction of definitions with mixed outcomes (some pass, some not)
+
+Example: n=4, c=2, k=2 gives pass@2 = 1 - C(2,2)/C(4,2) = 1 - 1/6 = 0.833 and
+pass^2 = (2/4)^2 = 0.25. Run it with
+`python3 scripts/run-evals.py --trials 4 --k 2 --json` (`--k` defaults to
+`--trials`; `--model M` swaps the model; `--idle-timeout S` kills a trial that
+prints nothing for S seconds, off by default).
+
 Use pass^k for:
 - Authentication and authorization checks
 - Data validation that affects persistence
@@ -257,6 +269,21 @@ else
     run_single "$EVAL_DIR/$TARGET"
 fi
 ```
+
+---
+
+## Structural lint with remediation
+
+Prefer a deterministic lint over a prose rule. Every lint finding carries three
+fields, so the agent that trips it can fix it without guessing:
+
+- **rule**: the invariant, named (the key in the `RULES` dict).
+- **why**: the failure it prevents, in one sentence.
+- **remediation**: the exact text or command that fixes it.
+
+Example: `src/claudekit/lint.py` registers `check_*` functions in `RULES`
+(`check_command_budget`, `check_skill_agent_costume`, `check_duplicate_triggers`);
+each returns a list of findings that name the file and the fix.
 
 ---
 

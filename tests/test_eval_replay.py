@@ -317,5 +317,64 @@ class InjectModeExitCodeIsInverted(unittest.TestCase):
         self.assertIn("no cassette", result.stdout)
 
 
+class OracleAndCiWiring(unittest.TestCase):
+    """D4: oracle validation, new definitions, stale fingerprint, CI job."""
+
+    def test_validate_oracle_passes_clean(self):
+        d = definition("oracle-solution-check")
+        problems, checked = RE.validate_oracle([d])
+        self.assertEqual((problems, checked), ([], 1))
+
+    def test_validate_oracle_fails_when_solution_flips(self):
+        d = dict(definition("oracle-solution-check"))
+        d["solution_files"] = {"src/calc/stats.py": "def other():\n    pass\n"}
+        problems, checked = RE.validate_oracle([d])
+        self.assertEqual(checked, 1)
+        self.assertTrue(problems)
+        self.assertIn("oracle-solution-check", problems[0])
+
+    def test_definition_without_solution_files_skipped(self):
+        d = definition("planner-delivers-artifacts")
+        self.assertEqual(RE.validate_oracle([d]), ([], 0))
+
+    def test_new_definitions_load_and_dry_run(self):
+        defs = {d["id"]: d for d in RE.load_definitions()}
+        for eid in ("multi-step-refactor", "long-horizon-loop", "oracle-solution-check"):
+            self.assertIn(eid, defs)
+            self.assertLessEqual(defs[eid]["max_cost_usd"], 1.0)
+        result = subprocess.run([sys.executable, RUNNER, "--dry-run"],
+                                capture_output=True, text=True, cwd=ROOT, timeout=300)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_replay_flags_stale_fingerprint(self):
+        CassetteDir(self)
+        d = definition("planner-delivers-artifacts")
+        RE.write_cassette(d, good_planner_payload(d))
+        path = RE.cassette_path(d)
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        data["fingerprint"] = "0" * 64
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        served, err = RE.load_cassette(d)
+        self.assertIsNone(served)
+        self.assertIn("stale", err.lower())
+
+    def test_ci_has_evals_job_with_pinned_actions(self):
+        import re
+        with open(os.path.join(ROOT, ".github", "workflows", "ci.yml"),
+                  encoding="utf-8") as fh:
+            text = fh.read()
+        m = re.search(r"^  evals:\n(.*?)(?=^  [a-z][\w-]*:\n)", text, re.S | re.M)
+        self.assertIsNotNone(m, "no evals job")
+        block = m.group(1)
+        refs = re.findall(r"uses:\s*(\S+)", block)
+        self.assertTrue(refs)
+        for ref in refs:
+            self.assertRegex(ref, r"@[0-9a-f]{40}$")
+        step = block[block.index("run-evals.py --replay") - 200:]
+        self.assertIn("continue-on-error: true", step)
+
+
 if __name__ == "__main__":
     unittest.main()
