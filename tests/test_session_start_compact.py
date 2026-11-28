@@ -100,3 +100,12 @@ def test_a_source_field_inside_tool_input_does_not_count(tmp_path):
                          "tool_input": {"source": "compact"}})
     result = run(project(tmp_path), nested)
     assert "ClaudeKit session started" in result.stdout
+
+
+def test_start_output_has_no_clock_time(tmp_path):
+    project(tmp_path)
+    import re
+    for payload in (None, json.dumps({"source": "startup"}), json.dumps({"source": "compact"})):
+        result = run(tmp_path, payload)
+        assert result.returncode == 0, result.stderr
+        assert not re.search(r"\d\d:\d\d", result.stdout), result.stdout
