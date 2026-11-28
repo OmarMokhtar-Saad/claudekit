@@ -1,0 +1,66 @@
+"""D1a: `ck eval` forwards every flag to scripts/run-evals.py."""
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from claudekit.cli import main as cli
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def captured(monkeypatch):
+    calls = []
+
+    def fake_run(cmd, cwd=None, **kw):
+        calls.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(cli, "find_claudekit_root", lambda: REPO)
+    monkeypatch.setattr(cli.subprocess, "run", fake_run)
+    return calls
+
+
+def _run(argv, monkeypatch=None):
+    import pytest as _p
+    mp = _p.MonkeyPatch()
+    try:
+        mp.setattr(sys, "argv", ["ck", "eval", *argv])
+        try:
+            return cli.main()
+        except SystemExit as e:
+            return e.code or 0
+    finally:
+        mp.undo()
+
+
+def test_forwards_replay_and_inject(captured):
+    assert _run(["--replay", "--inject", "refusal"]) == 0
+    argv = captured[0]
+    assert "--replay" in argv
+    i = argv.index("--inject")
+    assert argv[i + 1] == "refusal"
+
+
+def test_forwards_trials_model_json(captured):
+    assert _run(["--trials", "3", "--model", "m1", "--json", "--idle-timeout", "9"]) == 0
+    argv = captured[0]
+    assert argv[argv.index("--trials") + 1] == "3"
+    assert argv[argv.index("--model") + 1] == "m1"
+    assert argv[argv.index("--idle-timeout") + 1] == "9"
+    assert "--json" in argv
+
+
+def test_forwards_validate_oracle(captured):
+    assert _run(["--validate-oracle"]) == 0
+    assert "--validate-oracle" in captured[0]
+
+
+def test_existing_flags_unchanged(captured):
+    assert _run(["--list", "--dry-run", "--only", "x"]) == 0
+    argv = captured[0]
+    assert argv[0] == sys.executable
+    assert argv[1].endswith("run-evals.py")
+    assert argv[2:] == ["--list", "--dry-run", "--only", "x"]

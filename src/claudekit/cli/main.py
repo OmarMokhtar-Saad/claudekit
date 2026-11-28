@@ -459,6 +459,25 @@ def cmd_doctor(args) -> int:
     return rc
 
 
+def _hooks_can_import_claudekit(root, python="python3"):
+    """Return ``(ok, detail)``: can a hook's python3 import the event log?
+
+    Mirrors the import in ``.claude/hooks/lib.sh`` (``ck_emit_hook_decision``):
+    ``<root>/src`` is put on ``sys.path`` first, then the installed package is tried.
+    """
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); "
+            "from claudekit.enforcement import eventlog")
+    try:
+        proc = subprocess.run([python, "-c", code, str(Path(root) / "src")],
+                              capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, str(exc)
+    if proc.returncode == 0:
+        return True, ""
+    lines = (proc.stderr or "").strip().splitlines()
+    return False, lines[-1] if lines else f"exit {proc.returncode}"
+
+
 def _doctor_checks(args, tally):
     """Run health checks on the current ClaudeKit installation."""
     print(f"\n{C.CYAN}ClaudeKit Doctor v{__version__}{C.NC}\n")
@@ -807,6 +826,17 @@ def _doctor_checks(args, tally):
                       fix_cmd="ck update")
             else:
                 check(f"Hook helper scripts resolve ({len(invoked)} invoked)", True)
+
+        # Hooks emit their typed events through `import claudekit` (lib.sh
+        # ck_emit_hook_decision). When that import fails the event log silently stays
+        # empty; surface it here instead of letting the degrade go unseen.
+        if hooks_dir.is_dir() and any(hooks_dir.glob("*.sh")):
+            can_import, import_detail = _hooks_can_import_claudekit(Path.cwd(), "python3")
+            check("Hooks can import claudekit (event log)",
+                  True if can_import else "warn",
+                  "claudekit not importable from hooks; run: pip install claudekit-agents"
+                  + (f" ({import_detail})" if import_detail else ""),
+                  fix_cmd="pip install claudekit-agents")
 
         # Config.json
         config = hooks_dir / "config.json" if hooks_dir.is_dir() else None
@@ -2249,7 +2279,61 @@ def cmd_eval(args):
         cmd.append("--dry-run")
     if args.only:
         cmd.extend(["--only", args.only])
+    for flag in ("record", "replay", "json"):
+        if getattr(args, flag, False):
+            cmd.append(f"--{flag}")
+    if getattr(args, "validate_oracle", False):
+        cmd.append("--validate-oracle")
+    for flag, attr in (("--inject", "inject"), ("--trials", "trials"),
+                       ("--model", "model"), ("--idle-timeout", "idle_timeout")):
+        value = getattr(args, attr, None)
+        if value is not None:
+            cmd.extend([flag, str(value)])
     return subprocess.run(cmd, cwd=root).returncode
+
+
+def _session_events_path(session):
+    from claudekit.enforcement import eventlog
+    return eventlog.default_log_path(str(Path.cwd()), session)
+
+
+def cmd_replay(args):
+    """Print the deterministic projection of a session event log (read-only)."""
+    from claudekit.enforcement import eventlog
+    path = _session_events_path(args.session)
+    if not os.path.exists(path):
+        err(f"No event log for session {args.session!r}: {path}")
+        return 1
+    try:
+        kinds = [args.kind] if args.kind else None
+        out = {"projection": eventlog.replay(path, kinds=kinds, until=args.until)}
+        if args.against:
+            out["divergence"] = eventlog.first_divergence(path, args.against)
+    except eventlog.EventLogError as exc:
+        err(str(exc))
+        return 1
+    print(json.dumps(out, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_trace(args):
+    """Export a session event log as OTLP-JSON (stdout, or --out FILE)."""
+    from claudekit.enforcement import eventlog, otel_export
+    path = _session_events_path(args.session)
+    if not os.path.exists(path):
+        err(f"No event log for session {args.session!r}: {path}")
+        return 1
+    try:
+        doc = otel_export.to_otlp(eventlog.iter_records(path), session=args.session)
+    except eventlog.EventLogError as exc:
+        err(str(exc))
+        return 1
+    text = json.dumps(doc, indent=2, sort_keys=True)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        print(text)
+    return 0
 
 
 def cmd_check_command(args):
@@ -3002,6 +3086,32 @@ def main():
     p.add_argument("--dry-run", action="store_true",
                    help="Validate definitions + workspace build without running agents")
     p.add_argument("--only", help="Run a single eval by id")
+    p.add_argument("--record", action="store_true", help="Record a cassette for the run")
+    p.add_argument("--replay", action="store_true", help="Replay recorded cassettes (free)")
+    p.add_argument("--inject", metavar="FAULT",
+                   choices=("timeout", "truncation", "malformed_tool_call", "refusal"),
+                   help="Inject a fault into the run")
+    p.add_argument("--trials", type=int, metavar="N", help="Trials per eval")
+    p.add_argument("--model", metavar="M", help="Model for the eval agent")
+    p.add_argument("--idle-timeout", dest="idle_timeout", type=int, metavar="S",
+                   default=None, help="Idle timeout in seconds (default: off)")
+    p.add_argument("--json", action="store_true", help="Machine-readable output")
+    p.add_argument("--validate-oracle", dest="validate_oracle", action="store_true",
+                   help="Check each eval's oracle solution passes its own checks")
+
+    # replay
+    p = sub.add_parser("replay", help="Project a session event log (read-only)")
+    p.add_argument("session", help="Session id (reads .claude/runtime/events/<session>.jsonl)")
+    p.add_argument("--until", type=int, metavar="N", help="Last record index to include")
+    p.add_argument("--kind", metavar="K", help="Only this event kind")
+    p.add_argument("--against", metavar="golden.jsonl",
+                   help="Report the first divergence from a golden log (ts ignored)")
+
+    # trace
+    p = sub.add_parser("trace", help="Export a session event log as OTLP-JSON")
+    p.add_argument("action", choices=("export",), help="Action")
+    p.add_argument("session", help="Session id")
+    p.add_argument("--out", metavar="FILE", help="Write to FILE instead of stdout")
 
     # check-command
     p = sub.add_parser("check-command",
@@ -3163,6 +3273,8 @@ def main():
         "adapt": cmd_adapt,
         "eject": cmd_eject,
         "eval": cmd_eval,
+        "replay": cmd_replay,
+        "trace": cmd_trace,
         "check-command": cmd_check_command,
         "check-path": cmd_check_path,
         "config": cmd_config,
