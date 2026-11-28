@@ -86,10 +86,86 @@ Alternatives:
   3. If a bypass is genuinely required, ask the user explicitly."
 fi
 
-# Warn (do NOT block) on git push --force without --force-with-lease.
-if printf '%s' "$CMD_NOQUOTES" | grep -qE 'git[[:space:]].*--force\b' && \
-   ! printf '%s' "$CMD_NOQUOTES" | grep -qE '--force-with-lease'; then
-    hlog "WARN" "git push --force without --force-with-lease: $CMD"
+# Force-push policy (bash 3.2 safe). Per command segment: a forced `git push`
+# (--force, short cluster with f, or +refspec; --force-with-lease and
+# --force-if-includes do not count) aimed at a protected target (main, master,
+# HEAD, --all/--mirror, or no explicit refspec) is denied; any other forced push
+# only warns. Quoted text was already stripped into CMD_NOQUOTES.
+PUSH_RE='^[[:space:]]*git([[:space:]]+(-C[[:space:]]+[^[:space:]]+|-c[[:space:]]+[^[:space:]]+|--[a-z-]+(=[^[:space:]]+)?))*[[:space:]]+push([[:space:]]|$)'
+FORCED_ANY=0
+PROTECTED_HIT=0
+# shellcheck disable=SC2020
+SEGMENTS=$(printf '%s' "$CMD_NOQUOTES" | tr ';&|' '\n\n\n')
+OLD_IFS=$IFS
+IFS='
+'
+set -f
+for seg in $SEGMENTS; do
+    [[ $seg =~ $PUSH_RE ]] || continue
+    IFS=$OLD_IFS
+    # shellcheck disable=SC2086
+    set -- $seg
+    seen_push=0
+    forced=0
+    protected=0
+    npos=0
+    skip_next=0
+    for tok in "$@"; do
+        if [ "$seen_push" = 0 ]; then
+            if [ "$skip_next" = 1 ]; then skip_next=0; continue; fi
+            case "$tok" in
+                -C|-c) skip_next=1 ;;
+                push) seen_push=1 ;;
+            esac
+            continue
+        fi
+        if [ "$skip_next" = 1 ]; then skip_next=0; continue; fi
+        case "$tok" in
+            --force-with-lease*|--force-if-includes) ;;
+            --force) forced=1 ;;
+            --all|--mirror) protected=1 ;;
+            --repo|-o|--push-option|--receive-pack|--exec) skip_next=1 ;;
+            --*) ;;
+            -*f*) forced=1 ;;
+            -*) ;;
+            *)
+                npos=$((npos + 1))
+                case "$tok" in +*) forced=1 ;; esac
+                if [ "$npos" -ge 2 ]; then
+                    ref=${tok#+}
+                    ref=${ref##*:}
+                    ref=${ref#refs/heads/}
+                    case "$ref" in main|master|HEAD) protected=1 ;; esac
+                fi
+                ;;
+        esac
+    done
+    [ "$npos" -lt 2 ] && protected=1
+    if [ "$forced" = 1 ]; then
+        FORCED_ANY=1
+        [ "$protected" = 1 ] && PROTECTED_HIT=1
+    fi
+    IFS='
+'
+done
+set +f
+IFS=$OLD_IFS
+
+if [ "$PROTECTED_HIT" = 1 ]; then
+    deny "BLOCKED: forced git push to a protected target (main, master, HEAD, --all/--mirror, or no explicit refspec).
+
+Blocked command: $CMD
+
+Why: a force push rewrites shared history and cannot be undone from here.
+
+Alternatives:
+  1. Use --force-with-lease on a feature branch.
+  2. Push a new commit instead of rewriting history.
+  3. If a forced push is genuinely required, ask the user explicitly."
+fi
+
+if [ "$FORCED_ANY" = 1 ]; then
+    hlog "WARN" "forced git push to a non-protected ref: $CMD"
     echo "WARNING: git push --force can overwrite remote history. Prefer --force-with-lease."
 fi
 

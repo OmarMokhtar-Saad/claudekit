@@ -52,6 +52,13 @@ pg_is_denied_path() {
         .claude/reports/reviews|.claude/reports/reviews/*) return 0 ;;
         .claude/settings.json|.claude/settings.local.json|.claude/"$PG_GLOBS_NAME") return 0 ;;
     esac
+    # Non-kit repos: hook files are not Tier 3 without a globs file, so deny them
+    # outright (an approved plan does not override). The kit itself is unchanged.
+    case "$1" in
+        .claude/hooks/*|.git/hooks/*)
+            grep -qs '^name = "claudekit-agents"' "$ABS_ROOT/pyproject.toml" || return 0
+            ;;
+    esac
     return 1
 }
 

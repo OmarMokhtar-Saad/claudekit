@@ -475,3 +475,16 @@ def test_the_allowlist_is_applied_to_the_classification_not_ahead_of_it():
         "the allowlist is inside classify() again -- classify() returns on the first "
         "match, so an exemption there applies to every category below it"
     )
+
+
+def test_docs_state_file_guard_gate_is_strict_only_advisory():
+    sentence = "`file-guard-gate` is advisory under the strict profile and off in standard."
+    denies = ("Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(**/.env)")
+    readme = (Path(__file__).resolve().parent.parent / ".claude" / "hooks" / "README.md").read_text()
+    assert "### Credential protection" in readme
+    section = readme.split("### Credential protection", 1)[1].split("\n## ", 1)[0]
+    hooks_doc = (Path(__file__).resolve().parent.parent / "docs" / "HOOKS.md").read_text()
+    for text in (section, hooks_doc):
+        assert sentence in text
+        for d in denies:
+            assert d in text

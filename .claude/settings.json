@@ -21,7 +21,10 @@
       "ScheduleWakeup",
       "SendFeedback",
       "ShareOnboardingGuide",
-      "Workflow"
+      "Workflow",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(**/.env)"
     ]
   },
   "skillOverrides": {

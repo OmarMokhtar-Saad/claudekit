@@ -74,7 +74,8 @@
       {"id": "delegate-nudge", "file": "delegate-nudge.py", "runner": "python3", "tier": "advisory", "matcher": "Read|Grep|Glob|Bash", "args": ["--dispatched"]},
       {"id": "memory-first", "file": "memory-first.py", "runner": "python3", "tier": "advisory", "matcher": "Read|Grep|Glob|Bash|Edit|Write|MultiEdit|NotebookEdit", "args": ["--dispatched"]},
       {"id": "team-edit-gate", "file": "team-edit-gate.py", "runner": "python3", "tier": "blocking", "matcher": "Edit|Write|MultiEdit|NotebookEdit"},
-      {"id": "team-heartbeat", "file": "team-event-log.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--heartbeat"]}
+      {"id": "team-heartbeat", "file": "team-event-log.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--heartbeat"]},
+      {"id": "test-protect-gate", "file": "test-protect-gate.py", "runner": "python3", "tier": "blocking", "matcher": "Write|Edit|MultiEdit|NotebookEdit|str_replace_based_edit_tool|write_file"}
     ],
     "PostToolUse": [
       {"id": "reflection-gate", "file": "reflection-gate.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--event", "PostToolUse"]},

@@ -429,6 +429,49 @@ class TestPreCommitBuildCmd:
         assert "Running build" not in p.stdout
 
 
+class TestPreCommitReviewRecord:
+    """B6: advisory WARN when code is staged without an APPROVED >= 90 plan record."""
+
+    _repo = TestPreCommitBuildCmd._repo
+    _run = TestPreCommitBuildCmd._run
+
+    def _record(self, repo, score, decision="APPROVED", name="a.plan.json", utc="2026-01-01T00:00:00Z"):
+        d = repo / ".claude" / "reports" / "reviews"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / name).write_text(json.dumps(
+            {"score": score, "decision": decision, "recorded_utc": utc}))
+
+    def test_warns_when_no_review_record(self, tmp_path):
+        repo = self._repo(tmp_path, "echo built-ok")
+        p = self._run(repo)
+        assert "review-record" in p.stderr
+
+    def test_silent_when_approved_95_record(self, tmp_path):
+        repo = self._repo(tmp_path, "echo built-ok")
+        self._record(repo, 95)
+        assert "review-record" not in self._run(repo).stderr
+
+    def test_warns_when_score_below_90(self, tmp_path):
+        repo = self._repo(tmp_path, "echo built-ok")
+        self._record(repo, 95, name="old.plan.json")
+        self._record(repo, 80, name="new.plan.json", utc="2026-02-01T00:00:00Z")
+        assert "review-record" in self._run(repo).stderr
+
+    def test_docs_only_commit_silent(self, tmp_path):
+        import subprocess as sp
+        repo = self._repo(tmp_path, "echo built-ok")
+        sp.run(["git", "rm", "-q", "--cached", "app.py"], cwd=repo, check=True)
+        (repo / "notes.md").write_text("hi\n")
+        sp.run(["git", "add", "notes.md"], cwd=repo, check=True)
+        assert "review-record" not in self._run(repo).stderr
+
+    def test_exit_code_unchanged_by_warning(self, tmp_path):
+        repo = self._repo(tmp_path, "echo built-ok")
+        p = self._run(repo)
+        assert "review-record" in p.stderr
+        assert p.returncode == 0
+
+
 class TestCommandLogAudit:
     """command-log-audit.sh appends the raw Bash command to a persistent audit
     log; embedded newlines/CRs must be neutralized so a logged command can't

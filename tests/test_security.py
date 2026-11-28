@@ -193,6 +193,71 @@ class TestCommandValidatorBypassCorpus:
         self._allowed("git clean -n")              # dry run
         self._allowed("cat file.txt > out.txt")
 
+    # -- WS-B B1: known-dangerous command rows ---------------------------------
+
+    def test_force_push_to_protected_blocked(self):
+        self._blocked("git push --force origin main")
+        self._blocked("git push -f origin master")
+        self._blocked("git push origin +main")
+
+    def test_force_push_benign_siblings_allowed(self):
+        self._allowed("git push origin feature")
+        self._allowed("git push --force-with-lease origin main")
+        self._allowed("git push -u origin main")
+
+    def test_ssh_aws_writes_blocked(self):
+        self._blocked("echo k >> ~/.ssh/authorized_keys")
+        self._blocked("echo k | tee -a ~/.ssh/id_rsa")
+        self._blocked("echo x > ~/.aws/credentials")
+        self._blocked("cat key >> /tmp/authorized_keys")
+
+    def test_docker_privileged_blocked(self):
+        self._blocked("docker run --privileged ubuntu")
+        self._blocked("docker run -v /:/host ubuntu")
+        self._blocked("docker run -v /var/run/docker.sock:/s ubuntu")
+
+    def test_kubectl_delete_ns_blocked(self):
+        self._blocked("kubectl delete ns prod")
+        self._blocked("kubectl delete namespace prod")
+
+    def test_npm_publish_blocked_dry_run_allowed(self):
+        self._blocked("npm publish")
+        self._blocked("echo hi && npm publish --access public")
+        self._allowed("npm publish --dry-run")
+
+    def test_npm_publish_skipped_when_declared_project_tool(self):
+        # Accepted, documented limit: when EVERY head is a declared projectTools
+        # entry the whole-string scan is skipped, so row 5 does not fire.
+        v = CommandValidator(safe_mode=True, project_tools={"npm"})
+        ok, _ = v.validate("npm publish")
+        assert ok is True
+
+    def test_interpreter_destructive_bodies_blocked(self):
+        self._blocked("python3 -c 'import shutil; shutil.rmtree(\"x\")'")
+        self._blocked("python3 -c 'import os; os.remove(\"x\")'")
+        self._blocked("node -e 'require(\"fs\").rmSync(\"x\")'")
+        self._allowed("python3 -c 'print(1)'")
+        self._allowed("python3.12 -c 'print(1)'")
+
+    def test_find_ok_blocked(self):
+        self._blocked("find . -name x -ok rm {} ;")
+        self._blocked("find . -okdir rm {} +")
+
+    def test_branch_delete_main_blocked(self):
+        self._blocked("git branch -D main")
+        self._blocked("git branch --delete --force master")
+
+    def test_protected_ref_token_benign_siblings_allowed(self):
+        self._allowed("git push -f origin feature/main-fix")
+        self._allowed("git push --force origin main-v2")
+        self._allowed("git push -f origin origin/main-backup")
+        self._allowed("git branch -D feature/main-fix")
+
+    def test_quoted_mentions_allowed(self):
+        self._allowed('git commit -m "npm publish notes"')
+        # Accepted speed-bump over-block: row 6 uses `.*`.
+        self._blocked("python3 -c 'print(1)'; echo rmtree")
+
 
 class TestPathGuard:
     """Test path validation."""

@@ -81,6 +81,25 @@ DANGEROUS_PATTERNS = [
     (r'\bgit\b[^;&|]*\bcheckout\b[^;&|]*\s--\s', "git checkout -- overwrites uncommitted work"),
     (r'\bgit\b[^;&|]*\bcheckout\b\s+\.(?:\s|$)', "git checkout . overwrites uncommitted work"),
     (r'\bgit\b[^;&|]*\bstash\b[^;&|]*\b(?:drop|clear)\b', "git stash drop/clear destroys stashes"),
+    # WS-B (B1): known-dangerous commands. Rows run via re.search on the whole
+    # string (no quote stripping); anchored to keep quoted mentions allowed.
+    (r'\bgit\b[^;&|]*\bpush\b(?=[^;&|]*(?:\s--force(?![-\w])|\s-[a-zA-Z]*f[a-zA-Z]*(?=\s|$)|\s\+\S))'
+     r'[^;&|]*(?:^|[\s:+])(?:refs/heads/)?(?:main|master)(?=$|[\s;&|])',
+     "force push to main/master"),
+    (r'(?:>>?|\btee\b)\s*(?:-a\s+)?\S*\.(?:ssh|aws)/', "write into ~/.ssh or ~/.aws"),
+    (r'(?:>>?|\btee\b)[^;&|]*authorized_keys', "write to authorized_keys"),
+    (r'\bdocker\b[^;&|]*\brun\b[^;&|]*(?:--privileged\b|(?:\s-v|\s--volume)[=\s]*/:|docker\.sock)',
+     "docker run privileged/host mount"),
+    (r'\bkubectl\b[^;&|]*\bdelete\b[^;&|]*\s(?:ns|namespaces?)(?:\s|/|$)',
+     "kubectl delete namespace"),
+    (r'(?:^|[;&|]\s*)npm\b[^;&|]*\bpublish\b(?![^;&|]*--dry-run)', "npm publish"),
+    (r'\bpython[0-9.]*\b.*\s-c\s.*(?:rmtree|os\.remove|os\.unlink|\.unlink\()',
+     "python -c destructive body"),
+    (r'\bnode\b.*\s-e\s.*(?:rmSync|rmdirSync|unlinkSync|fs\.rm\b)', "node -e destructive body"),
+    (r'\bfind\b[^;&|]*\s-ok(?:dir)?\b', "find -ok"),
+    (r'\bgit\b[^;&|]*\bbranch\b[^;&|]*\s(?:-[a-zA-Z]*D\b|--delete\b[^;&|]*--force\b'
+     r'|--force\b[^;&|]*--delete\b)[^;&|]*(?:^|[\s:+])(?:refs/heads/)?(?:main|master)(?=$|[\s;&|])',
+     "delete main/master branch"),
 ]
 
 # `git restore` needs its own check: worktree restore destroys uncommitted work,

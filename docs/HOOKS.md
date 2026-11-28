@@ -1,7 +1,7 @@
 # Hooks
 
-ClaudeKit ships 48 hook scripts (plus `lib.sh`, a shared helper library).
-44 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
+ClaudeKit ships 49 hook scripts (plus `lib.sh`, a shared helper library).
+45 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
 registry, an agent's frontmatter `hooks:` block (`panel-format-check.py` and
 `critic-read-scope.py` on the /review critics), or resolved by a gate wrapper. They enforce guardrails, capture telemetry, and automate housekeeping
 around the agent workflow.
@@ -118,6 +118,9 @@ Unset defaults to `standard`.
 | `file-guard-gate.sh` | Edit/Write | `strict` only | Advisory warning (never blocks) when the edit target is a sensitive file; wraps `file-guard.sh` |
 | `injection-scan-gate.sh` | UserPromptSubmit | `strict` only | Advisory warning (never blocks) when a prompt matches a known injection pattern; wraps `prompt-injection-scanner.sh` |
 | `pre-plan.sh` | UserPromptSubmit | always | Detects near-duplicate plans before one is created |
+
+`file-guard-gate` is advisory under the strict profile and off in standard. It never blocks. Real credential-read protection is the
+`permissions.deny` list in `.claude/settings.json`, which should include `Read(~/.ssh/**)`, `Read(~/.aws/**)`, `Read(**/.env)`.
 
 ### Telemetry & housekeeping
 

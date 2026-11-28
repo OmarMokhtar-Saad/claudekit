@@ -132,6 +132,18 @@ Stop/SubagentStop reflection-gate fails open on a malformed payload by design
 `team-edit-gate` currently exit 0 on malformed stdin; they are tracked in the
 shrink-only `UNRESOLVED_FAIL_OPEN` baseline in `tests/test_failure_policy.py`.
 
+### Credential protection
+
+`file-guard-gate` is advisory under the strict profile and off in standard. It always exits 0 and only warns
+(file-guard-gate.sh:3-9, :20, :40-43); it never blocks a read or a write. The classes
+`classify()` reports are: env-files, credential-files, ssh-keys, api-tokens,
+cloud-configs, database-files, cicd-secrets, certificates, password-files,
+crypto-wallets, sensitive-backups, production-data, k8s-secrets.
+
+Real read protection is the `permissions.deny` entries in `.claude/settings.json`:
+`Read(~/.ssh/**)`, `Read(~/.aws/**)`, `Read(**/.env)`. The owner applies them (agents do not edit settings files). A blocking
+file-guard-gate is a separate decision and is not part of this hook set.
+
 ## Configuration
 
 ### Disable a Single Hook
