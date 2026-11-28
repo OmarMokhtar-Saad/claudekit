@@ -566,3 +566,199 @@ class TestUntrustedLedgerRootInTheGate:
         }, fallback_env)
         assert proc.returncode == 0, proc.stderr
         assert not carry.exists(), carry.read_text(encoding="utf-8")
+
+
+# ------------------------------------------------ A3: plan-adherence advisory
+
+
+def _git(project, *args, date=None):
+    genv = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    if date:
+        genv["GIT_AUTHOR_DATE"] = genv["GIT_COMMITTER_DATE"] = date
+    subprocess.run(["git", *args], cwd=str(project), env=genv, check=True,
+                   capture_output=True)
+
+
+def _now_minus(days):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+
+
+def _write_record(project, files, plan_text, **overrides):
+    """Write plan.md and its review record (sha recomputed from the plan text)."""
+    import hashlib
+    (project / "plan.md").write_text(plan_text, encoding="utf-8")
+    rec = {
+        "plan_path": "plan.md",
+        "plan_sha256": hashlib.sha256(plan_text.encode("utf-8")).hexdigest(),
+        "files": files, "score": 91, "decision": "APPROVED",
+        "recorded_utc": _now_minus(1),
+    }
+    rec.update(overrides)
+    reviews = project / ".claude" / "reports" / "reviews"
+    reviews.mkdir(parents=True, exist_ok=True)
+    (reviews / "x.plan.json").write_text(json.dumps(rec), encoding="utf-8")
+    return rec
+
+
+PLAN_TEXT = "# plan\n- [ ] do the thing\n"
+
+
+@pytest.fixture()
+def planned(env):
+    """A git repo with a.py, b.py and ghost.py committed 10 days ago; a.py then edited."""
+    project = Path(env["CLAUDE_PROJECT_DIR"])
+    _git(project, "init", "-q")
+    for name in ("a.py", "b.py", "ghost.py"):
+        (project / name).write_text("x = 0\n", encoding="utf-8")
+    _git(project, "add", "a.py", "b.py", "ghost.py")
+    _git(project, "commit", "-q", "-m", "init", date=_now_minus(10))
+    (project / "a.py").write_text("x = 1\n", encoding="utf-8")
+    _write_record(project, ["a.py", "b.py"], PLAN_TEXT)
+    return project
+
+
+def stop_run(env, sid, event="Stop", profile="standard", **extra):
+    payload = dict({"hook_event_name": event, "session_id": sid}, **extra)
+    return run(event, payload, dict(env, ECC_HOOK_PROFILE=profile))
+
+
+PROFILES = pytest.mark.parametrize("profile", ["standard", "minimal"])
+NEVER = "planned files never touched"
+
+
+class TestPlanAdherenceAdvisory:
+    @PROFILES
+    def test_untouched_planned_file_advises(self, env, planned, profile):
+        proc = stop_run(env, "pos", profile=profile)
+        assert proc.returncode == 0, proc.stderr
+        assert NEVER + ": b.py" in proc.stderr
+
+    @PROFILES
+    def test_unchecked_checkbox_nudge(self, env, planned, profile):
+        proc = stop_run(env, "pos", profile=profile)
+        assert proc.returncode == 0
+        assert "1 unchecked checklist items in plan.md" in proc.stderr
+
+    def test_stop_exit_code_per_profile(self, env):
+        seed_two_failures(env)
+        minimal = stop_run(env, SESSION, profile="minimal")
+        assert minimal.returncode == 0, minimal.stderr
+        first = stop_run(env, SESSION)
+        assert first.returncode == 2
+        again = stop_run(env, SESSION, stop_hook_active=True)
+        assert again.returncode == 0
+
+    @PROFILES
+    def test_all_touched_is_silent(self, env, planned, profile):
+        assert NEVER in stop_run(env, "pos", profile=profile).stderr
+        (planned / "b.py").write_text("x = 2\n", encoding="utf-8")
+        proc = stop_run(env, "neg", profile=profile)
+        assert proc.returncode == 0 and NEVER not in proc.stderr
+
+    @PROFILES
+    def test_no_planned_file_touched_is_silent(self, env, planned, profile):
+        assert NEVER in stop_run(env, "pos", profile=profile).stderr
+        _git(planned, "checkout", "-q", "a.py")
+        proc = stop_run(env, "neg", profile=profile)
+        assert proc.returncode == 0 and NEVER not in proc.stderr
+        assert "unchecked checklist" not in proc.stderr
+
+    @PROFILES
+    def test_stale_record_over_7_days_is_silent(self, env, planned, profile):
+        assert NEVER in stop_run(env, "pos", profile=profile).stderr
+        _write_record(planned, ["a.py", "b.py"], PLAN_TEXT, recorded_utc=_now_minus(9))
+        proc = stop_run(env, "neg", profile=profile)
+        assert proc.returncode == 0 and NEVER not in proc.stderr
+
+    @PROFILES
+    def test_sha_mismatch_is_silent(self, env, planned, profile):
+        assert NEVER in stop_run(env, "pos", profile=profile).stderr
+        (planned / "plan.md").write_text(PLAN_TEXT + "edited\n", encoding="utf-8")
+        proc = stop_run(env, "neg", profile=profile)
+        assert proc.returncode == 0 and NEVER not in proc.stderr
+
+    @PROFILES
+    def test_unapproved_or_low_score_record_is_silent(self, env, planned, profile):
+        assert NEVER in stop_run(env, "pos", profile=profile).stderr
+        _write_record(planned, ["a.py", "b.py"], PLAN_TEXT, decision="REJECTED")
+        proc = stop_run(env, "neg1", profile=profile)
+        assert proc.returncode == 0 and NEVER not in proc.stderr
+        _write_record(planned, ["a.py", "b.py"], PLAN_TEXT, score=80)
+        proc = stop_run(env, "neg2", profile=profile)
+        assert proc.returncode == 0 and NEVER not in proc.stderr
+
+    @PROFILES
+    def test_subagent_stop_is_silent(self, env, planned, profile):
+        assert NEVER in stop_run(env, "pos", profile=profile).stderr
+        proc = stop_run(env, "neg", event="SubagentStop", profile=profile)
+        assert proc.returncode == 0 and NEVER not in proc.stderr
+
+    @PROFILES
+    def test_stop_hook_active_is_silent(self, env, planned, profile):
+        assert NEVER in stop_run(env, "pos", profile=profile).stderr
+        proc = stop_run(env, "neg", profile=profile, stop_hook_active=True)
+        assert proc.returncode == 0 and NEVER not in proc.stderr
+
+    @PROFILES
+    def test_checked_checkboxes_silent(self, env, planned, profile):
+        assert "unchecked checklist" in stop_run(env, "pos", profile=profile).stderr
+        _write_record(planned, ["a.py", "b.py"], "# plan\n- [x] do the thing\n")
+        proc = stop_run(env, "neg", profile=profile)
+        assert proc.returncode == 0 and "unchecked checklist" not in proc.stderr
+
+    @PROFILES
+    def test_once_per_session(self, env, planned, profile):
+        assert NEVER in stop_run(env, "same", profile=profile).stderr
+        proc = stop_run(env, "same", profile=profile)
+        assert proc.returncode == 0 and NEVER not in proc.stderr
+
+    @PROFILES
+    def test_git_timeout_fails_open(self, env, planned, tmp_path, profile):
+        assert NEVER in stop_run(env, "pos", profile=profile).stderr
+        fake = tmp_path / "fakebin"
+        fake.mkdir()
+        (fake / "git").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        (fake / "git").chmod(0o755)
+        stubbed = dict(env, PATH="%s:%s" % (fake, os.environ["PATH"]))
+        proc = stop_run(stubbed, "neg", profile=profile)
+        assert proc.returncode == 0 and NEVER not in proc.stderr
+
+    @PROFILES
+    def test_delete_entry_satisfied_when_absent(self, env, planned, profile):
+        _write_record(planned, ["a.py", "ghost.py (delete)"], PLAN_TEXT)
+        pos = stop_run(env, "pos", profile=profile)
+        assert NEVER + ": ghost.py" in pos.stderr          # present on disk: not satisfied
+        (planned / "ghost.py").unlink()
+        proc = stop_run(env, "neg", profile=profile)
+        assert proc.returncode == 0 and NEVER not in proc.stderr
+
+
+# ---------------------------------------------- A3: context downgrade (G-010)
+
+
+def _transcript(tmp_path, tokens):
+    path = tmp_path / "transcript.jsonl"
+    record = {"type": "assistant", "message": {
+        "role": "assistant", "id": "msg_1", "usage": {"input_tokens": tokens}}}
+    path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    return str(path)
+
+
+class TestStopContextDowngrade:
+    def test_stop_block_downgrades_at_warn_line(self, env, tmp_path):
+        env = {k: v for k, v in env.items() if k != "CK_CONTEXT_WARN"}
+        seed_two_failures(env)
+        big = stop_run(env, SESSION, transcript_path=_transcript(tmp_path, 130000))
+        assert big.returncode == 0, big.stderr
+        assert "Stop block downgraded to advisory" in big.stderr
+        small = stop_run(env, SESSION, transcript_path=_transcript(tmp_path, 50000))
+        assert small.returncode == 2
+
+    def test_downgrade_fails_open_on_missing_transcript(self, env, tmp_path):
+        env = {k: v for k, v in env.items() if k != "CK_CONTEXT_WARN"}
+        seed_two_failures(env)
+        proc = stop_run(env, SESSION, transcript_path=str(tmp_path / "absent.jsonl"))
+        assert proc.returncode == 2
+        assert "downgraded" not in proc.stderr

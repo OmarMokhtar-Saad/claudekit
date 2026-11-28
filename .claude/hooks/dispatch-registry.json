@@ -39,10 +39,19 @@
     "file and fails if it is false advertising. The reverse is NOT required: a",
     "capable handler may legitimately be clamped down to 'advisory', which is why",
     "reflection-gate is blocking on PreToolUse and advisory on Stop/SessionStart/",
-    "PreCompact/SubagentStop/PostToolUse(Failure) -- exit 2 is only honoured on",
-    "PreToolUse, so claiming to block elsewhere would be a lie in the other direction."
+    "PreCompact/SubagentStop/PostToolUse(Failure) -- dispatch routes only PreToolUse;",
+    "exit 2 is honoured on PreToolUse, Stop and SubagentStop (wired directly, not",
+    "through dispatch). PreCompact blocking is unverified and is not claimed.",
+    "",
+    "docs_only: rows deliberately NOT wired in settings.json (event + id + reason);",
+    "tests/test_settings_registry_parity.py fails on any other unwired row."
   ],
   "blocking_events": ["PreToolUse"],
+  "docs_only": [
+    {"event": "PostToolUse", "id": "reflection-gate", "reason": "deliberately unwired; see .ai/SESSION_STATE.md:107-109 and CHANGELOG.md:384"},
+    {"event": "PostToolUse", "id": "command-log-audit", "reason": "deliberately unwired (3,137 parse failures); see .ai/SESSION_STATE.md:107-109 and CHANGELOG.md:384"},
+    {"event": "PreCompact", "id": "reflection-gate", "reason": "PreCompact blocking semantics unverified; compaction block is the costliest turn"}
+  ],
   "events": {
     "PreToolUse": [
       {"id": "read-window-guard", "file": "read-window-guard.py", "runner": "python3", "tier": "blocking", "matcher": "Read"},

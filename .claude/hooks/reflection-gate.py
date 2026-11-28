@@ -446,17 +446,113 @@ def git_porcelain(root: Path) -> str:
     return out.stdout.strip() if out.returncode == 0 else ""
 
 
-def advisory_warnings(root: Path) -> List[str]:
+def _git_names(root: Path, args: List[str]) -> List[str]:
+    """Lines of a git command's stdout; raises on any failure (callers fail open)."""
+    out = subprocess.run(["git"] + args, cwd=str(root), capture_output=True, text=True,
+                         timeout=2)
+    if out.returncode != 0:
+        raise OSError("git %s failed" % args[0])
+    return [ln for ln in out.stdout.splitlines() if ln.strip()]
+
+
+def _valid_plan_record(root: Path) -> Optional[Dict[str, Any]]:
+    """Newest valid approved plan record: APPROVED, score >= 90, sha matches, <= 7 days."""
+    records = root / ".claude" / "reports" / "reviews"
+    for path in sorted(records.glob("*.plan.json"), key=lambda p: p.stat().st_mtime,
+                       reverse=True):
+        try:
+            rec = json.loads(path.read_text(encoding="utf-8"))
+            plan = root / str(rec["plan_path"])
+            digest = hashlib.sha256(plan.read_bytes()).hexdigest()
+            when = datetime.fromisoformat(str(rec["recorded_utc"]))
+            age = datetime.now().timestamp() - when.timestamp()
+            if (rec["decision"] == "APPROVED" and rec["score"] >= 90
+                    and digest == rec["plan_sha256"] and age <= 7 * 86400):
+                return rec
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
+def plan_adherence_warnings(root: Path, session_id: str) -> List[str]:
+    """LOOP-10/LOOP-02: planned files never touched; unchecked checklist items.
+
+    Advisory only, at most once per session, every git call timeout=2, fails open.
+    """
+    try:
+        if reflection.ensure_ledger_dir() is None:
+            return []
+        marker = reflection.ledger_dir() / ("%s.planadv" % reflection._session_key(session_id))
+        if marker.exists():
+            return []
+        marker.write_text("1\n", encoding="utf-8")
+        rec = _valid_plan_record(root)
+        if rec is None:
+            return []
+        touched = set()
+        for line in _git_names(root, ["status", "--porcelain", "-uall"]):
+            touched.add(line[3:].split(" -> ")[-1].strip().strip('"'))
+        touched.update(_git_names(root, ["diff", "--name-only", "HEAD"]))
+        touched.update(_git_names(root, ["log", "--since=" + str(rec["recorded_utc"]),
+                                         "--name-only", "--pretty=format:"]))
+        done, missing = [], []
+        for entry in rec.get("files", []):
+            entry = str(entry)
+            if any(ch in entry for ch in "*?["):
+                continue
+            is_delete = entry.endswith(" (delete)")
+            path = entry[:-len(" (delete)")] if is_delete else entry
+            gone = is_delete and not (root / path).exists()
+            (done if (path in touched or gone) else missing).append(path)
+        out: List[str] = []
+        if done and missing:
+            more = " (+%d more)" % (len(missing) - 10) if len(missing) > 10 else ""
+            out.append("planned files never touched: %s%s" % (", ".join(missing[:10]), more))
+        if done:
+            text = (root / str(rec["plan_path"])).read_text(encoding="utf-8")
+            unchecked = len(re.findall(r"(?m)^\s*- \[ \]", text))
+            if unchecked:
+                out.append("%d unchecked checklist items in %s" % (unchecked, rec["plan_path"]))
+        return out
+    except Exception as exc:  # noqa: BLE001 - an advisory must never break a Stop
+        hlog("WARN", "plan adherence check failed open: %s" % exc)
+        return []
+
+
+def advisory_warnings(root: Path, subagent: bool = False, session_id: str = "",
+                      retry: bool = False) -> List[str]:
     """Non-blocking checks preserved from the Stop entry this hook replaces.
 
     Uncommitted work stays a WARNING, never a block: stopping mid-change is normal and
     legitimate, so blocking on it would train the operator to hit the second attempt
     reflexively and hollow out the duties that *do* block.
+
+    The plan-adherence advisory is skipped for SubagentStop and on the interrupt-once
+    retry (`retry`), so it speaks once per session on the main Stop.
     """
     warnings: List[str] = []
     if git_porcelain(root):
         warnings.append("Uncommitted changes remain in the working tree (git status).")
+    if not subagent and not retry and session_id:
+        warnings.extend(plan_adherence_warnings(root, session_id))
     return warnings
+
+
+def context_at_warn_line(event: Dict[str, Any]) -> bool:
+    """True when the caller's context is at/above the main-session warn line. Never raises."""
+    try:
+        script = Path(__file__).resolve().parent / "context-budget-gate.py"
+        spec = importlib.util.spec_from_file_location("_ck_context_budget", script)
+        if spec is None or spec.loader is None:
+            return False
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        size = mod._context_size(mod._caller_transcript(event)[0])
+        warn = mod._threshold("CK_CONTEXT_WARN", mod.DEFAULT_WARN)
+        return size is not None and size >= warn
+    except Exception as exc:  # noqa: BLE001 - measuring must never change a block
+        hlog("WARN", "context downgrade check failed open: %s" % exc)
+        return False
 
 
 def handle_stop(event: Dict[str, Any], session_id: str, subagent: bool) -> int:
@@ -467,14 +563,21 @@ def handle_stop(event: Dict[str, Any], session_id: str, subagent: bool) -> int:
     the operator is always able to proceed.
     """
     root = project_root()
-    for warning in advisory_warnings(root):
+    active = bool(field(event, "stop_hook_active", "stopHookActive"))
+    if context_at_warn_line(event):
+        # G-010: never land a block on the costliest turn; fall back to the advisory.
+        advise_unmet_duties(session_id, subagent, retry=active)
+        sys.stderr.write("reflection-gate: context at or above CK_CONTEXT_WARN; "
+                         "Stop block downgraded to advisory\n")
+        return 0
+    for warning in advisory_warnings(root, subagent, session_id, active):
         hlog("WARN", warning)
         sys.stderr.write("WARNING: %s\n" % warning)
     duties, _ = reflection.duty_summary(session_id, include_inbox=not subagent)
     if not duties:
         hlog("INFO", "stop: all duties met")
         return 0
-    if bool(field(event, "stop_hook_active", "stopHookActive")):
+    if active:
         hlog("INFO", "stop: duties unmet but stop_hook_active - allowing (interrupt-once)")
         sys.stderr.write(
             "NOTE: reflection duties are still unmet; proceeding because this turn was "
@@ -491,7 +594,7 @@ def handle_stop(event: Dict[str, Any], session_id: str, subagent: bool) -> int:
     )
 
 
-def advise_unmet_duties(session_id: str, subagent: bool) -> None:
+def advise_unmet_duties(session_id: str, subagent: bool, retry: bool = False) -> None:
     """Advisory half of the Stop duty, for profiles where blocking is suppressed.
 
     `minimal` suppresses BLOCKING, not capture - but the duty PROMPT lived inside
@@ -504,7 +607,7 @@ def advise_unmet_duties(session_id: str, subagent: bool) -> None:
     """
     try:
         root = project_root()
-        for warning in advisory_warnings(root):
+        for warning in advisory_warnings(root, subagent, session_id, retry):
             hlog("WARN", warning)
             sys.stderr.write("WARNING: %s\n" % warning)
         duties, _ = reflection.duty_summary(session_id, include_inbox=not subagent)
@@ -626,7 +729,8 @@ def main() -> int:
         if name in {"Stop", "SubagentStop"}:
             # Blocking is suppressed; the DUTY PROMPT is not. Without this the learning
             # loop is inert under `minimal`, which is the profile this repo runs.
-            advise_unmet_duties(session_id, subagent=(name == "SubagentStop"))
+            advise_unmet_duties(session_id, subagent=(name == "SubagentStop"),
+                                retry=bool(field(event, "stop_hook_active", "stopHookActive")))
         return 0
     if name == "PreToolUse":
         return handle_pre_tool_use(event, session_id)
