@@ -95,9 +95,11 @@ LOG_FILE="$SCRIPT_DIR/hooks.log"
 EVENT="${1:-}"
 
 # --- is this a blocking event? ------------------------------------------------
-# Only events where Claude Code honours exit 2 may block. Emitting 2 on Stop or
-# SessionStart would be noise, not enforcement. Computed FIRST, before anything
-# that can fail, so the panic trap below always knows which way to fail.
+# dispatch is only invoked for PreToolUse (settings.json wires it there); the
+# other events are wired directly to their hooks (exit 2 is honoured by Stop/SubagentStop).
+# Only events this dispatcher routes may block through it.
+# Computed FIRST, before anything that can fail, so the panic trap below always
+# knows which way to fail.
 #
 # The `*)` arm is NOT "anything else is advisory" -- that reading is what let a
 # misregistered dispatcher fail OPEN. An event name this dispatcher does not

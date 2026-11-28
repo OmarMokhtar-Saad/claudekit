@@ -1175,3 +1175,22 @@ def test_the_known_event_list_matches_the_registry():
         "the registry but not in the case statement is dispatched as UNKNOWN and "
         "blocks; an event in the case statement but not in the registry is dead "
         "wiring" % (sorted(known), sorted(registered)))
+
+
+def test_agent_type_reaches_handlers_unchanged(tmp_path):
+    """A1: `agent_type` / `agent_id` must reach every handler byte-identical (B5 relies on it)."""
+    directory = _sandbox(tmp_path)
+    dump = os.path.join(directory, "stdin.dump")
+    path = os.path.join(directory, "dump.sh")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("#!/usr/bin/env bash\ncat > %s\nexit 0\n" % dump)
+    os.chmod(path, 0o755)
+    _registry(directory, [_row("dump", "dump.sh", "advisory")])
+    payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "echo hi"},
+                          "agent_type": "plan-implementer", "agent_id": "agent-42"})
+    proc = _run(directory, payload=payload)
+    assert proc.returncode == 0, proc.stderr
+    with open(dump, encoding="utf-8") as fh:
+        received = json.load(fh)
+    assert received["agent_type"] == "plan-implementer"
+    assert received["agent_id"] == "agent-42"

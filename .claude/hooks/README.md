@@ -117,6 +117,21 @@ Tracks tool usage after Edit, Write, NotebookEdit, and Bash invocations. Non-blo
 1. Logs the tool name and target file to `hooks.log`
 2. If a Bash command involves git, logs the git operation
 
+### Failure policy
+
+Blocking PreToolUse hooks fail closed (exit 2) on a malformed payload. These
+fail open by design (exit 0), each for a stated reason:
+
+- `read-window-guard`: advisory-grade size guard (read-window-guard.py:18-20).
+- `bash-payload-gate`: size guard; no payload means no size (bash-payload-gate.py:41).
+- `context-budget-gate`: a measuring gate (context-budget-gate.py:72-79).
+- `review-round-cap`: returns 0 without a parsable payload (review-round-cap.py:84-86).
+
+Stop/SubagentStop reflection-gate fails open on a malformed payload by design
+(reflection-gate.py, so the operator can always end a turn). `panel-guard` and
+`team-edit-gate` currently exit 0 on malformed stdin; they are tracked in the
+shrink-only `UNRESOLVED_FAIL_OPEN` baseline in `tests/test_failure_policy.py`.
+
 ## Configuration
 
 ### Disable a Single Hook
