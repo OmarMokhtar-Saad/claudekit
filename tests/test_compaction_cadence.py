@@ -268,3 +268,56 @@ def test_the_hook_is_wired_directly_not_through_the_dispatcher():
             for hook in entry["hooks"]:
                 if "compaction-cadence.py" in hook["command"]:
                     assert "dispatch.sh" not in hook["command"]
+
+
+class TestRecitation:
+    """E7: after a compaction the hook restates the live task (SessionStart source=compact)."""
+
+    @staticmethod
+    def _proj(tmp_path):
+        (tmp_path / ".claude" / "plans").mkdir(parents=True)
+        return tmp_path
+
+    @staticmethod
+    def _start(proj, state_dir, source="compact"):
+        payload = session_start(source=source)
+        payload["cwd"] = str(proj)
+        return run(payload, state_dir)
+
+    def test_recites_plan_status_after_compact(self, tmp_path):
+        """RED: remove the recite() call -- the hook stays silent with no advice."""
+        proj = self._proj(tmp_path / "p")
+        (proj / ".claude" / "plans" / "plan-old.md").write_text("**Status**: OLD\n")
+        newest = proj / ".claude" / "plans" / "plan-new.md"
+        newest.write_text("# t\n**Status**: NEWSTATUS\nprose\n**Next step**: NEXTSTEP\n")
+        os.utime(proj / ".claude" / "plans" / "plan-old.md", (1, 1))
+        text = context_of(self._start(proj, tmp_path / "s"))
+        assert text is not None and text.startswith("[ck recitation]")
+        assert "NEWSTATUS" in text and "NEXTSTEP" in text
+        assert "OLD" not in text and "prose" not in text
+
+    def test_todo_file_preferred(self, tmp_path):
+        """RED: read the plan before the todo file."""
+        proj = self._proj(tmp_path / "p")
+        (proj / ".claude" / "plans" / "plan-x.md").write_text("**Status**: FROMPLAN\n")
+        (proj / ".claude" / "runtime").mkdir()
+        (proj / ".claude" / "runtime" / "todo.md").write_text("- [ ] FROMTODO\n")
+        text = context_of(self._start(proj, tmp_path / "s"))
+        assert "FROMTODO" in text and "FROMPLAN" not in text
+
+    def test_bounded_20_lines_200_chars(self, tmp_path):
+        """RED: drop either slice in recite()."""
+        proj = self._proj(tmp_path / "p")
+        (proj / ".claude" / "runtime").mkdir()
+        (proj / ".claude" / "runtime" / "todo.md").write_text(
+            "".join("L%d %s\n" % (i, "x" * 500) for i in range(60)))
+        text = context_of(self._start(proj, tmp_path / "s"))
+        lines = text.split("\n")
+        assert len(lines) <= 20
+        assert all(len(ln) <= 200 for ln in lines)
+
+    def test_silent_on_startup_source(self, tmp_path):
+        """RED: drop the source == compact guard."""
+        proj = self._proj(tmp_path / "p")
+        (proj / ".claude" / "plans" / "plan-x.md").write_text("**Status**: S\n")
+        assert context_of(self._start(proj, tmp_path / "s", source="startup")) is None

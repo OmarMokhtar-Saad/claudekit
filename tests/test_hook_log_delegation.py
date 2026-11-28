@@ -167,3 +167,41 @@ def test_a_missing_lib_sh_stays_silent(tmp_path, name):
     proc = subprocess.run(["bash", str(solo / name)], cwd=str(solo), input="{}",
                           capture_output=True, text=True, env=env)
     assert "command not found" not in proc.stderr, proc.stderr
+
+
+# ---- delegation-report cache hit rate (E4) --------------------------------------------
+
+def _load_report():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ck_delegation_report",
+                                                  HOOKS / "delegation-report.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _transcript(tmp_path, input_t, cache_read, cache_creation):
+    rec = {"type": "assistant", "message": {
+        "id": "m1", "model": "claude-opus-5-5", "role": "assistant", "content": [],
+        "usage": {"input_tokens": input_t, "cache_read_input_tokens": cache_read,
+                  "cache_creation_input_tokens": cache_creation, "output_tokens": 0}}}
+    path = tmp_path / "t.jsonl"
+    path.write_text(json.dumps(rec) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def test_cache_hit_pct_computed(tmp_path):
+    fields = _load_report().report(_transcript(tmp_path, 100, 800, 100), str(REPO))
+    assert fields["cache_hit_pct"] == 80
+
+
+def test_cache_hit_zero_denominator(tmp_path):
+    fields = _load_report().report(_transcript(tmp_path, 0, 0, 0), str(REPO))
+    assert fields["cache_hit_pct"] == 0
+
+
+def test_render_line_has_cache_hit(tmp_path):
+    mod = _load_report()
+    fields = mod.report(_transcript(tmp_path, 100, 800, 100), str(REPO))
+    line = mod.render(fields)
+    assert line.startswith("[ck delegation]") and " · cache hit 80%" in line

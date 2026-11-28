@@ -40,6 +40,9 @@
       "operations": [
         {
           "max_chars": 6000
+        },
+        {
+          "keep_lines_matching": "error|fail|traceback|exception"
         }
       ],
       "summary": "[ck output-filter: {id}] stdout capped; see the inline marker for details."

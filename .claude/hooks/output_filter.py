@@ -50,6 +50,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Pattern, Tuple
 
 SCHEMA_VERSION = 1
@@ -79,6 +80,10 @@ NEVER_FILTER: Tuple[str, ...] = (
     r"\bmypy\b",
     r"\bruff\b",
 )
+
+# keep_lines_matching op: the pattern is supplied by the filter file; the line count is
+# bounded here so a filter file cannot widen it.
+MAX_KEEP_LINES = 40
 
 _NEVER: Tuple[Pattern[str], ...] = tuple(re.compile(p) for p in NEVER_FILTER)
 _RAW_MARKER = re.compile(r"(^|\s)CK_RAW_OUTPUT=1(\s|$)")
@@ -136,6 +141,7 @@ def compile_filter(spec: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     except re.error:
         return None
     strip: Optional[Pattern[str]] = None
+    keep: Optional[Pattern[str]] = None
     tail: Optional[int] = None
     cap: Optional[int] = None
     for op in ops:
@@ -147,6 +153,17 @@ def compile_filter(spec: Dict[str, Any]) -> Optional[Dict[str, Any]]:
                 return None
             try:
                 strip = re.compile(pat)
+            except re.error:
+                return None
+        elif "keep_lines_matching" in op:
+            # Lossy: it summarises the dropped middle of a capped stream.
+            if spec.get("lossy") is not True:
+                return None
+            pat = op["keep_lines_matching"]
+            if not isinstance(pat, str) or not pat or len(pat) > MAX_PATTERN_CHARS:
+                return None
+            try:
+                keep = re.compile(pat, re.IGNORECASE)
             except re.error:
                 return None
         elif "tail_lines" in op:
@@ -176,6 +193,7 @@ def compile_filter(spec: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "id": spec["id"],
         "match": compiled_match,
         "strip": strip,
+        "keep": keep,
         "tail": tail,
         "max_chars": cap,
         "summary": summary if isinstance(summary, str) else "",
@@ -195,7 +213,32 @@ def select(command: str, specs: List[Dict[str, Any]]) -> Optional[Dict[str, Any]
     return None
 
 
-def apply_filter(compiled: Dict[str, Any], text: str) -> Tuple[str, bool]:
+def _spill_marker(body: str, cap: int, session_id: str) -> str:
+    """Locator text for the full body, or "" when spilling is unavailable for any reason."""
+    try:
+        root = Path(__file__).resolve().parents[2]
+        src = str(root / "src")
+        sys.path.insert(0, src)
+        try:
+            from claudekit.enforcement import spill as spill_mod
+        finally:
+            try:
+                sys.path.remove(src)
+            except ValueError:
+                pass
+        result = spill_mod.spill(
+            body, spill_mod.default_spill_dir(str(root)), session_id, threshold=cap)
+        locator, path = result.get("locator"), result.get("path")
+        if not result.get("spilled") or not locator or not path:
+            return ""
+        return (" full output: " + str(locator) + " (read " + str(path)
+                + ", or grep -n -i 'error|fail' " + str(path) + ").")
+    except Exception:
+        return ""
+
+
+def apply_filter(compiled: Dict[str, Any], text: str,
+                 session_id: str = "") -> Tuple[str, bool]:
     """The rewritten stdout and whether anything actually changed."""
     lines = text.split("\n")
     kept: List[str] = []
@@ -224,13 +267,24 @@ def apply_filter(compiled: Dict[str, Any], text: str) -> Tuple[str, bool]:
         capped = len(body) - cap
         head_n = cap // 2
         tail_n = cap - head_n
+        middle = body[head_n:len(body) - tail_n]
+        kept_errors = ""
+        keep = compiled.get("keep")
+        if keep is not None:
+            hits = [ln[:500] for ln in middle.split("\n") if keep.search(ln)]
+            if hits:
+                kept_errors = ("\n[ck output-filter: error lines from the omitted middle]\n"
+                               + "\n".join(hits[:MAX_KEEP_LINES]))
+        locator_text = _spill_marker(body, cap, session_id)
         body = (
             body[:head_n]
             + "\n[ck output-filter: " + str(compiled["id"]) + "] " + str(capped)
-            + " char(s) omitted from the middle of this output. Re-run the command prefixed"
+            + " char(s) omitted from the middle of this output." + locator_text
+            + " Re-run the command prefixed"
             + " with CK_RAW_OUTPUT=1 for the raw text, or narrow it (sed -n 'a,bp',"
             + " grep -n -C3) so the answer fits.\n"
             + body[-tail_n:]
+            + kept_errors
         )
     if removed == 0 and dropped == 0 and capped == 0:
         return text, False
@@ -247,8 +301,39 @@ def apply_filter(compiled: Dict[str, Any], text: str) -> Tuple[str, bool]:
     return summary + "\n" + body, True
 
 
+MAX_GREP_FILENAMES = 200
+
+
+def _rewrite_grep(payload: Dict[str, Any], directory: str) -> Optional[Dict[str, Any]]:
+    """Cap a Grep tool_response. Fail-open: only a dict with known key types is touched."""
+    response = payload.get("tool_response")
+    if not isinstance(response, dict):
+        return None
+    updated = dict(response)
+    changed = False
+    content = response.get("content")
+    if isinstance(content, str) and content:
+        compiled = select("grep", load_filters(directory))
+        cap = compiled["max_chars"] if compiled and compiled.get("max_chars") else None
+        if compiled is not None and cap and len(content) > cap:
+            sid = payload.get("session_id")
+            new, did = apply_filter(compiled, content, sid if isinstance(sid, str) else "")
+            if did:
+                updated["content"] = new
+                changed = True
+    names = response.get("filenames")
+    if isinstance(names, list) and len(names) > MAX_GREP_FILENAMES:
+        extra = len(names) - MAX_GREP_FILENAMES
+        updated["filenames"] = names[:MAX_GREP_FILENAMES] + [
+            "[ck output-filter: grep] %d more filename(s) omitted; narrow the pattern" % extra]
+        changed = True
+    return updated if changed else None
+
+
 def rewrite(payload: Dict[str, Any], directory: str) -> Optional[Dict[str, Any]]:
     """The replacement tool_response, or None to leave the output alone."""
+    if payload.get("tool_name") == "Grep":
+        return _rewrite_grep(payload, directory)
     if payload.get("tool_name") != "Bash":
         return None
     tool_input = payload.get("tool_input")
@@ -266,7 +351,9 @@ def rewrite(payload: Dict[str, Any], directory: str) -> Optional[Dict[str, Any]]
     compiled = select(command, load_filters(directory))
     if compiled is None:
         return None
-    new_stdout, changed = apply_filter(compiled, stdout)
+    session_id = payload.get("session_id")
+    new_stdout, changed = apply_filter(
+        compiled, stdout, session_id if isinstance(session_id, str) else "")
     if not changed:
         return None
     # Echo the whole response with stdout swapped. Returning a partial object would fail the

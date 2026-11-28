@@ -389,3 +389,92 @@ class TestMaxChars:
         assert out is not None
         assert PROGRESS not in out["stdout"]
         assert "omitted from the middle" not in out["stdout"]
+
+
+class TestSpillAndErrorLines:
+    """E1: the capped middle is spilled to disk and its error lines survive inline."""
+
+    @staticmethod
+    def _body(error_lines=1):
+        mid = "\n".join("ERROR: boom %d" % i for i in range(error_lines))
+        return ("a" * 100 + "\n") * 100 + mid + "\n" + ("b" * 100 + "\n") * 100
+
+    def test_cap_spills_and_marker_has_locator_and_path(self):
+        """RED: drop the _spill_marker call -- the marker has no ck-spill locator."""
+        body = ("h" * 100 + "\n") * 100 + "ERROR mid\n" + ("t" * 100 + "\n") * 100
+        data = payload(command="cat build.log", stdout=body)
+        data["session_id"] = "e1-spill-test"
+        out = rewritten(run(data))
+        assert out is not None
+        text = out["stdout"]
+        assert "ck-spill://e1-spill-test/" in text
+        path = text.split("(read ", 1)[1].split(",", 1)[0]
+        assert os.path.isfile(path)
+        assert Path(path).read_text(encoding="utf-8") == body
+
+    def test_error_line_survives_cap(self):
+        """RED: remove the keep_lines_matching op or its application."""
+        out = rewritten(run(payload(command="cat build.log", stdout=self._body())))
+        assert out is not None
+        kept = out["stdout"].split("error lines from the omitted middle")[-1]
+        assert "ERROR: boom 0" in kept
+
+    def test_spill_unavailable_falls_back(self):
+        """RED: let an import failure escape _spill_marker."""
+        code = ("import sys, runpy; sys.modules['claudekit'] = None; "
+                "sys.modules['claudekit.enforcement'] = None; "
+                "runpy.run_path(%r, run_name='__main__')" % str(SCRIPT))
+        env = dict(os.environ, CK_OUTPUT_FILTERS_DIR=str(SCRIPTS))
+        env.pop("CK_OUTPUT_FILTER", None)
+        proc = subprocess.run(
+            [sys.executable, "-c", code],
+            input=json.dumps(payload(command="cat build.log", stdout=self._body())),
+            capture_output=True, text=True, env=env, timeout=30)
+        out = rewritten(proc)
+        assert out is not None
+        assert "ck-spill:" not in out["stdout"]
+        assert "omitted from the middle" in out["stdout"]
+
+    def test_keep_lines_matching_caps_at_40(self):
+        """RED: remove the MAX_KEEP_LINES slice."""
+        out = rewritten(run(payload(command="cat build.log",
+                                    stdout=self._body(error_lines=100))))
+        assert out is not None
+        tail = out["stdout"].split("error lines from the omitted middle]\n")[-1]
+        assert tail.count("ERROR: boom") == 40
+
+
+class TestGrepCap:
+    """E2: Grep tool_response is capped, fail-open on unknown shapes."""
+
+    @staticmethod
+    def _grep(response):
+        return {"hook_event_name": "PostToolUse", "tool_name": "Grep",
+                "tool_input": {"pattern": "x"}, "tool_response": response}
+
+    def test_grep_content_capped(self):
+        body = ("h" * 100 + "\n") * 100 + ("t" * 100 + "\n") * 100
+        out = rewritten(run(self._grep({"content": body, "mode": "content"})))
+        assert out is not None
+        assert len(out["content"]) < len(body)
+        assert "omitted from the middle" in out["content"]
+        assert out["mode"] == "content"
+
+    def test_grep_filenames_truncated(self):
+        names = ["f%d.py" % i for i in range(500)]
+        out = rewritten(run(self._grep({"filenames": names, "numFiles": 500})))
+        assert out is not None
+        assert len(out["filenames"]) == 201
+        assert "300 more filename" in out["filenames"][-1]
+        assert out["numFiles"] == 500
+
+    def test_grep_unknown_shape_untouched(self):
+        assert rewritten(run(self._grep({"weird": "x" * 50000}))) is None
+
+    def test_grep_non_dict_untouched(self):
+        assert rewritten(run(self._grep("x" * 50000))) is None
+
+    def test_bash_behavior_unchanged(self):
+        out = rewritten(run(payload(command="cat build.log",
+                                    stdout=("a" * 100 + "\n") * 200)))
+        assert out is not None and "omitted from the middle" in out["stdout"]
