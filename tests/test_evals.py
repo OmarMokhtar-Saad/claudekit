@@ -73,3 +73,27 @@ def test_cli_eval_subcommand_lists():
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     assert "planner-delivers-artifacts" in r.stdout
+
+
+def test_apply_checks_closes_files(tmp_path, monkeypatch):
+    """BUG-13: apply_checks must not leak the file objects it reads."""
+    import builtins
+    import io
+
+    mod = _load_runner()
+    (tmp_path / "out.txt").write_text("hello world")
+    opened = []
+    real_open = io.open
+
+    def recording_open(*args, **kwargs):
+        fh = real_open(*args, **kwargs)
+        opened.append(fh)
+        return fh
+
+    monkeypatch.setattr(builtins, "open", recording_open)
+    monkeypatch.setattr(io, "open", recording_open)
+    d = {"checks": [{"type": "workspace_file_contains", "path": "out.txt",
+                     "pattern": "hello", "why": "x"}]}
+    assert mod.apply_checks(d, "", str(tmp_path)) == []
+    assert opened, "no file object captured; test would pass vacuously"
+    assert all(fh.closed for fh in opened)

@@ -31,12 +31,18 @@ Exit codes: 0 all pass · 1 failures · 2 bad invocation/definitions.
 """
 import hashlib
 import json
+import math
 import os
+import queue
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFS_DIR = (os.environ.get("CK_EVAL_DEFS")
@@ -45,7 +51,8 @@ FIXTURES_DIR = os.path.join(ROOT, "evals", "fixtures")
 
 REQUIRED_KEYS = ("id", "description", "agent", "tier", "allowed_tools",
                  "fixture", "prompt", "checks")
-CHECK_TYPES = ("regex_present", "regex_absent", "workspace_file_contains")
+CHECK_TYPES = ("regex_present", "regex_absent", "workspace_file_contains",
+               "tool_called", "tool_not_called", "max_steps")
 
 
 # ---------------------------------------------------------------------------
@@ -302,22 +309,270 @@ def build_workspace(definition):
     return ws
 
 
-def run_agent(definition, workspace):
-    cmd = ["claude", "-p", "--agent", definition["agent"],
-           "--model", resolve_model(definition),
+WALL_TIMEOUT_S = 900          # hard wall limit per trial
+KILL_GRACE_S = 5              # SIGTERM -> SIGKILL grace
+
+
+def claude_bin():
+    """The agent binary; CK_CLAUDE_BIN lets tests substitute a stub."""
+    return os.environ.get("CK_CLAUDE_BIN", "claude")
+
+
+def _kill_group(proc):
+    try:
+        pgid = os.getpgid(proc.pid)
+    except OSError:
+        return
+    try:
+        os.killpg(pgid, signal.SIGTERM)
+    except OSError:
+        return
+    try:
+        proc.wait(timeout=KILL_GRACE_S)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except OSError:
+            pass
+        proc.wait()
+
+
+def _spawn_and_collect(cmd, prompt, cwd, idle_timeout=None, wall_timeout=None):
+    """Run cmd, feeding prompt on stdin. Returns (stdout, stderr, rc, status).
+
+    status: "ok" | "idle_timeout" | "timeout" | "error". Two reader threads feed
+    one queue so the idle clock tracks output from either stream; the process
+    group is killed on idle or wall timeout.
+    """
+    wall = WALL_TIMEOUT_S if wall_timeout is None else wall_timeout
+    try:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, cwd=cwd,
+                                start_new_session=True)
+    except OSError as exc:
+        return "", str(exc), -1, "error"
+    q = queue.Queue()
+
+    def reader(stream, tag):
+        for line in iter(stream.readline, ""):
+            q.put((tag, line))
+        q.put((tag, None))
+
+    for stream, tag in ((proc.stdout, "out"), (proc.stderr, "err")):
+        threading.Thread(target=reader, args=(stream, tag), daemon=True).start()
+    try:
+        proc.stdin.write(prompt)
+        proc.stdin.close()
+    except OSError:
+        pass
+    buf = {"out": [], "err": []}
+    open_streams = 2
+    start = last = time.monotonic()
+    status = "ok"
+    while open_streams:
+        try:
+            tag, line = q.get(timeout=1)
+        except queue.Empty:
+            now = time.monotonic()
+            if now - start > wall:
+                status = "timeout"
+            elif idle_timeout is not None and now - last > idle_timeout:
+                status = "idle_timeout"
+            if status != "ok":
+                _kill_group(proc)
+                break
+            continue
+        if line is None:
+            open_streams -= 1
+            continue
+        buf[tag].append(line)
+        last = time.monotonic()
+        if last - start > wall:
+            status = "timeout"
+            _kill_group(proc)
+            break
+    if status == "ok":
+        rc = proc.wait()
+        if rc != 0:
+            status = "error"
+    else:
+        rc = proc.returncode if proc.returncode is not None else -1
+    return "".join(buf["out"]), "".join(buf["err"]), rc, status
+
+
+def run_agent_status(definition, workspace, model=None, idle_timeout=None):
+    """(payload, err, status); status is ok/idle_timeout/timeout/error."""
+    cmd = [claude_bin(), "-p", "--agent", definition["agent"],
+           "--model", model or resolve_model(definition),
            "--allowedTools", definition["allowed_tools"],
            "--output-format", "json"]
-    proc = subprocess.run(cmd, input=definition["prompt"], cwd=workspace,
-                          capture_output=True, text=True, timeout=900)
-    if proc.returncode != 0:
-        return None, f"claude exited {proc.returncode}: {proc.stderr[-300:]}"
+    trajectory = bool(definition.get("trajectory"))
+    if trajectory:
+        # stream-json in -p mode needs --verbose
+        cmd[-1] = "stream-json"
+        cmd.append("--verbose")
+    t0 = time.monotonic()
+    out, err, rc, status = _spawn_and_collect(
+        cmd, definition["prompt"], workspace, idle_timeout)
+    latency = time.monotonic() - t0
+    if status == "idle_timeout":
+        return None, f"no output for {idle_timeout}s (idle timeout)", status
+    if status == "timeout":
+        return None, f"claude timed out after {WALL_TIMEOUT_S}s", status
+    if status == "error":
+        return None, f"claude exited {rc}: {err[-300:]}", status
+    if trajectory:
+        payload = parse_stream_json(out)
+        if payload is None:
+            return None, f"no result event in stream-json output: {out[-300:]}", "error"
+        payload["report"]["latency_s"] = round(latency, 3)
+        return payload, None, "ok"
     try:
-        return json.loads(proc.stdout), None
+        return json.loads(out), None, "ok"
     except ValueError:
-        return None, f"non-JSON output: {proc.stdout[-300:]}"
+        return None, f"non-JSON output: {out[-300:]}", "error"
 
 
-def apply_checks(definition, result_text, workspace):
+def parse_stream_json(text):
+    """Payload from `--output-format stream-json` lines, or None without a result.
+
+    Each line is JSON; an `assistant` line carries message.content items, and a
+    `tool_use` item has `name` and `input`. The `result` line carries the final
+    text, cost, usage and duration.
+    """
+    trajectory, final = [], None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            evt = json.loads(line)
+        except ValueError:
+            continue
+        if evt.get("type") == "assistant":
+            for item in (evt.get("message") or {}).get("content") or []:
+                if isinstance(item, dict) and item.get("type") == "tool_use":
+                    trajectory.append({"tool": item.get("name"),
+                                       "args": item.get("input") or {}})
+        elif evt.get("type") == "result":
+            final = evt
+    if final is None:
+        return None
+    usage = final.get("usage") or {}
+    payload = dict(final)
+    payload["trajectory"] = trajectory
+    payload["report"] = {
+        "steps": len(trajectory),
+        "input_tokens": int(usage.get("input_tokens") or 0),
+        "output_tokens": int(usage.get("output_tokens") or 0),
+        "latency_s": round((final.get("duration_ms") or 0) / 1000.0, 3),
+    }
+    return payload
+
+
+def run_agent(definition, workspace, model=None, idle_timeout=None):
+    payload, err, _status = run_agent_status(definition, workspace, model, idle_timeout)
+    return payload, err
+
+
+# ---------------------------------------------------------------------------
+# Trials: pass@k / pass^k / flakiness
+# ---------------------------------------------------------------------------
+
+def pass_at_k(n, c, k):
+    """Unbiased estimator 1 - C(n-c,k)/C(n,k); 1.0 when n-c < k."""
+    if n <= 0 or k <= 0:
+        return 0.0
+    k = min(k, n)
+    if n - c < k:
+        return 1.0
+    return 1.0 - math.comb(n - c, k) / math.comb(n, k)
+
+
+def pass_pow_k(n, c, k):
+    """(c/n)^k: probability that k independent trials all pass."""
+    if n <= 0:
+        return 0.0
+    return (c / n) ** k
+
+
+def is_flaky(statuses):
+    """Mixed outcomes: at least one pass and at least one non-pass."""
+    passed = [s == "pass" for s in statuses]
+    return any(passed) and not all(passed)
+
+
+def eval_stats(eid, model, trial_records, k):
+    n = len(trial_records)
+    c = sum(1 for t in trial_records if t["status"] == "pass")
+    return {
+        "eval": eid, "model": model, "trials": n, "passes": c, "k": k,
+        "pass_at_k": pass_at_k(n, c, k), "pass_pow_k": pass_pow_k(n, c, k),
+        "flaky": is_flaky([t["status"] for t in trial_records]),
+        "results": [dict({"status": t["status"], "duration_s": t["duration_s"]},
+                         **t.get("report", {})) for t in trial_records],
+    }
+
+
+def models_summary(stats):
+    grouped = {}
+    for st in stats:
+        grouped.setdefault(st["model"], []).append(st)
+    summary = {}
+    for model, items in grouped.items():
+        durs = [r["duration_s"] for st in items for r in st["results"]]
+        summary[model] = {
+            "evals": len(items),
+            "flaky_fraction": sum(1 for i in items if i["flaky"]) / len(items),
+            "mean_duration_s": sum(durs) / len(durs) if durs else 0.0,
+        }
+    return summary
+
+
+def format_model_table(stats):
+    rows = ["model | eval | trials | passes | pass@k | pass^k | flaky | mean duration_s"]
+    for st in stats:
+        durs = [r["duration_s"] for r in st["results"]]
+        mean = sum(durs) / len(durs) if durs else 0.0
+        rows.append(f"{st['model']} | {st['eval']} | {st['trials']} | {st['passes']} | "
+                    f"{st['pass_at_k']:.3f} | {st['pass_pow_k']:.3f} | "
+                    f"{'yes' if st['flaky'] else 'no'} | {mean:.1f}")
+    return "\n".join(rows)
+
+
+def run_live_trials(definition, first_ws, trials, model, idle_timeout):
+    """Run `trials` live trials. Returns (trial_records, first_payload)."""
+    records, first_payload = [], None
+    for i in range(trials):
+        ws = first_ws if i == 0 else build_workspace(definition)
+        t0 = time.monotonic()
+        try:
+            payload, err, status = run_agent_status(definition, ws, model, idle_timeout)
+            failures, cost = [], 0.0
+            if err:
+                failures = [f"agent run failed: {err}"]
+            else:
+                if first_payload is None:
+                    first_payload = payload
+                cost = payload.get("total_cost_usd") or 0.0
+                failures = apply_checks(definition, payload.get("result") or "", ws,
+                                        payload.get("trajectory"))
+                if cost > definition.get("max_cost_usd", 10):
+                    failures.append(
+                        f"cost {cost:.2f} exceeded budget {definition['max_cost_usd']}")
+                status = "fail" if failures else "pass"
+        finally:
+            if ws is not first_ws:
+                shutil.rmtree(ws, ignore_errors=True)
+        rec = {"status": status, "failures": failures, "cost": cost,
+               "duration_s": round(time.monotonic() - t0, 3)}
+        if not err and payload.get("report"):
+            rec["report"] = payload["report"]
+        records.append(rec)
+    return records, first_payload
+
+
+def apply_checks(definition, result_text, workspace, trajectory=None):
     failures = []
     for check in definition["checks"]:
         ctype, why = check["type"], check.get("why", "")
@@ -327,13 +582,81 @@ def apply_checks(definition, result_text, workspace):
         elif ctype == "regex_absent":
             if re.search(check["pattern"], result_text):
                 failures.append(f"regex_absent {check['pattern']!r} matched — {why}")
+        elif ctype in ("tool_called", "tool_not_called", "max_steps"):
+            calls = trajectory if trajectory is not None else []
+            if ctype == "max_steps":
+                if len(calls) > check["limit"]:
+                    failures.append(
+                        f"max_steps {len(calls)} > limit {check['limit']} — {why}")
+            elif ctype == "tool_not_called":
+                if any(c["tool"] == check["tool"] for c in calls):
+                    failures.append(f"tool_not_called {check['tool']} was called — {why}")
+            else:
+                wanted = check.get("args_contains") or {}
+                if not any(c["tool"] == check["tool"] and all(
+                        sub in str(c["args"].get(key, ""))
+                        for key, sub in wanted.items()) for c in calls):
+                    failures.append(
+                        f"tool_called {check['tool']} {wanted or ''} never seen — {why}")
         elif ctype == "workspace_file_contains":
             path = os.path.join(workspace, check["path"])
             if not os.path.isfile(path):
                 failures.append(f"missing workspace file {check['path']} — {why}")
-            elif not re.search(check["pattern"], open(path).read()):
+            elif not re.search(check["pattern"], Path(path).read_text()):
                 failures.append(f"{check['path']} lacks {check['pattern']!r} — {why}")
     return failures
+
+
+def apply_solution(workspace, definition):
+    """Overlay `solution_files` (the reference solution) on a built workspace."""
+    for rel, content in definition.get("solution_files", {}).items():
+        path = os.path.join(workspace, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as fh:
+            fh.write(content)
+
+
+def validate_oracle(defs):
+    """Prove each definition's checks bind to its reference solution.
+
+    For definitions with `solution_files`: the bare fixture workspace must FAIL
+    the checks and the solution overlay must PASS them. Only workspace-state
+    checks can be judged without a model, so result-text checks are evaluated
+    against an empty result. Returns the list of problem strings (empty = ok).
+    """
+    problems, checked = [], 0
+    for d in defs:
+        if not d.get("solution_files"):
+            continue
+        checked += 1
+        base = build_workspace(d)
+        sol = build_workspace(d)
+        try:
+            if not apply_checks(d, "", base):
+                problems.append(f"{d['id']}: baseline fixture PASSES the checks "
+                                f"(checks do not bind)")
+            apply_solution(sol, d)
+            failures = apply_checks(d, "", sol)
+            if failures:
+                problems.append(f"{d['id']}: reference solution FAILS the checks: "
+                                f"{failures[0]}")
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+            shutil.rmtree(sol, ignore_errors=True)
+    return problems, checked
+
+
+def _flag_value(argv, name, cast, default):
+    """Value following `name` in argv, cast; ValueError names the flag."""
+    if name not in argv:
+        return default
+    idx = argv.index(name)
+    if idx + 1 >= len(argv):
+        raise ValueError(f"{name} needs a value")
+    try:
+        return cast(argv[idx + 1])
+    except ValueError:
+        raise ValueError(f"{name} {argv[idx + 1]!r}") from None
 
 
 def main(argv):
@@ -359,6 +682,30 @@ def main(argv):
         print("no eval definitions matched — refusing to report a vacuous pass",
               file=sys.stderr)
         return 2
+    try:
+        trials = _flag_value(argv, "--trials", int, 1)
+        k_arg = _flag_value(argv, "--k", int, None)
+        model_override = _flag_value(argv, "--model", str, None)
+        idle_timeout = _flag_value(argv, "--idle-timeout", float, None)
+    except ValueError as exc:
+        print(f"bad flag value: {exc}", file=sys.stderr)
+        return 2
+    if trials < 1 or (k_arg is not None and k_arg < 1) or (
+            idle_timeout is not None and idle_timeout <= 0):
+        print("--trials/--k must be >= 1 and --idle-timeout > 0", file=sys.stderr)
+        return 2
+    k = k_arg if k_arg is not None else trials
+    json_mode = "--json" in argv
+    out = sys.stderr if json_mode else sys.stdout
+    if "--validate-oracle" in argv:
+        problems, checked = validate_oracle(defs)
+        for prob in problems:
+            print(f"ORACLE FAIL {prob}", file=sys.stderr)
+        if problems:
+            return 1
+        print(f"oracle OK: {checked} definition(s) with solution_files validated; "
+              f"{len(defs) - checked} without solution_files skipped.")
+        return 0
     if "--dry-run" in argv:
         for d in defs:
             ws = build_workspace(d)
@@ -382,28 +729,44 @@ def main(argv):
         print("--inject runs no model; drop --replay/--record", file=sys.stderr)
         return 2
 
-    results, total_cost = [], 0.0
+    results, total_cost, stats = [], 0.0, []
     for d in defs:
         ws = build_workspace(d)
         label = fault and f"inject:{fault}" or (replay and "replay") or (
             record and "record") or d["tier"]
-        print(f"→ {d['id']} ({d['agent']}/{label}) ...", flush=True)
+        print(f"→ {d['id']} ({d['agent']}/{label}) ...", flush=True, file=out)
         try:
+            records = None
             if fault:
                 payload, err = inject_fault(fault, d)
             elif replay:
                 payload, err = load_cassette(d)
             else:
-                payload, err = run_agent(d, ws)
+                records, payload = run_live_trials(
+                    d, ws, trials, model_override, idle_timeout)
+                err = None
+                stats.append(eval_stats(
+                    d["id"], model_override or resolve_model(d), records, k))
+                total_cost += sum(r["cost"] for r in records)
+                bad = next((r for r in records if r["status"] != "pass"), None)
+                if payload is None or (record and bad):
+                    results.append((d["id"], bad["failures"] if bad else [], 0.0))
+                    continue
             if err:
                 results.append((d["id"], [f"agent run failed: {err}"], 0.0))
                 continue
             if record:
                 path = write_cassette(d, payload)
-                print(f"   recorded {os.path.relpath(path, ROOT)}")
+                print(f"   recorded {os.path.relpath(path, ROOT)}", file=out)
+            if records is not None:
+                bad = next((r for r in records if r["status"] != "pass"), None)
+                results.append((d["id"], bad["failures"] if bad else [],
+                                sum(r["cost"] for r in records)))
+                continue
             cost = payload.get("total_cost_usd") or 0.0
             total_cost += cost
-            failures = apply_checks(d, payload.get("result") or "", ws)
+            failures = apply_checks(d, payload.get("result") or "", ws,
+                                    payload.get("trajectory"))
             if cost > d.get("max_cost_usd", 10):
                 failures.append(f"cost {cost:.2f} exceeded budget {d['max_cost_usd']}")
             results.append((d["id"], failures, cost))
@@ -429,17 +792,21 @@ def main(argv):
         print(f"\nAll {len(results)} eval(s) rejected the injected {fault}.")
         return 0
 
-    print("\n===== EVAL REPORT =====")
+    print("\n===== EVAL REPORT =====", file=out)
     failed = 0
     for eid, failures, cost in results:
         status = "PASS" if not failures else "FAIL"
         failed += bool(failures)
-        print(f"[{status}] {eid}  (${cost:.2f})")
+        print(f"[{status}] {eid}  (${cost:.2f})", file=out)
         for f in failures:
-            print(f"    ✗ {f}")
-    print(f"\n{len(results) - failed}/{len(results)} passed · total cost ${total_cost:.2f}")
+            print(f"    ✗ {f}", file=out)
+    print(f"\n{len(results) - failed}/{len(results)} passed · total cost ${total_cost:.2f}",
+          file=out)
+    if stats and (trials > 1 or model_override or json_mode):
+        print("\n" + format_model_table(stats), file=out)
+    if json_mode:
+        print(json.dumps({"evals": stats, "models": models_summary(stats)}, indent=2))
     return 1 if failed else 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

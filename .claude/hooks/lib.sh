@@ -160,15 +160,16 @@ ck_emit_hook_decision() {
     CK_DECISION="$(ck_decision_label "${5:-0}")" CK_MERGED="$(ck_decision_label "${6:-0}")" \
     CK_TOOL="${7:-}" CK_MS="${8:-0}" CK_ERRFILE="${9:-}" CK_ROOT="$root" \
     CK_SESSION="${CLAUDE_SESSION_ID:-${CLAUDEKIT_SESSION_ID:-local}}" \
-    python3 - <<'PY' 2>>"${LOG_FILE:-/dev/null}" || hlog "WARN" "event-log append failed"
+    python3 - <<'PY' 2>>"${LOG_FILE:-/dev/null}"
 import os, sys
 root = os.environ["CK_ROOT"]
 sys.path.insert(0, os.path.join(root, "src"))
 try:
     from claudekit.enforcement import eventlog
-except Exception as exc:                      # not installed: log prose, keep going
-    sys.stderr.write("eventlog unavailable: %s\n" % exc)
-    sys.exit(0)
+except Exception as exc:                      # not installed: say so, keep going
+    sys.stderr.write("WARN: claudekit not importable from hooks; run: "
+                     "pip install claudekit-agents (%s)\n" % exc)
+    sys.exit(3)
 preview = ""
 errfile = os.environ.get("CK_ERRFILE") or ""
 if errfile and os.path.exists(errfile):
@@ -189,4 +190,11 @@ record = eventlog.new_event(
 )
 eventlog.append(eventlog.default_log_path(root, session), record)
 PY
+    local rc=$?
+    if [ "$rc" -eq 3 ]; then
+        hlog "WARN" "WARN: claudekit not importable from hooks; run: pip install claudekit-agents"
+    elif [ "$rc" -ne 0 ]; then
+        hlog "WARN" "event-log append failed"
+    fi
+    return 0
 }

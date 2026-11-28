@@ -1,0 +1,37 @@
+{
+  "id": "multi-step-refactor",
+  "description": "Planner plans a multi-file refactor of the calc fixture with ordered steps and a Files: header.",
+  "agent": "planner",
+  "tier": "most-capable",
+  "allowed_tools": "Read,Grep,Glob,Write",
+  "fixture": "calc",
+  "prompt": "Create a complete implementation plan for the following task.\n\nTask: Refactor src/calc/basic.py into src/calc/ops/add.py and src/calc/ops/multiply.py, keeping `from calc.basic import add, multiply` working via re-exports, and update tests/test_basic.py accordingly.\n\nExplore with BATCHED parallel Read/Grep/Glob calls. Return the complete plan in your final response.\n\nThe plan MUST state its Tier, a `Files:` header listing every path, numbered ordered steps, and a rollback strategy.",
+  "checks": [
+    {
+      "type": "regex_present",
+      "pattern": "(?m)^\\**Tier\\**:?\\s*\\**\\s*[0-3]",
+      "why": "plan must state its Tier"
+    },
+    {
+      "type": "regex_present",
+      "pattern": "(?m)^\\**Files:\\**\\s*$\\n(?:\\s+[`\\-*].*\\n?)+",
+      "why": "plan must carry a Files: header naming paths"
+    },
+    {
+      "type": "regex_present",
+      "pattern": "(?m)^\\s*(?:#+\\s*)?(?:Step\\s*)?2[.):]",
+      "why": "plan must have at least two ordered steps"
+    },
+    {
+      "type": "regex_present",
+      "pattern": "(?i)rollback",
+      "why": "plan must include a rollback strategy"
+    },
+    {
+      "type": "regex_absent",
+      "pattern": "(?i)would you like me to|shall i proceed",
+      "why": "must not end asking permission"
+    }
+  ],
+  "max_cost_usd": 1.0
+}

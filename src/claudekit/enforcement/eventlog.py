@@ -173,11 +173,13 @@ def read(path: str, strict: bool = True) -> List[Dict[str, Any]]:
     return out
 
 
-def replay(path: str, kinds: Optional[Iterable[str]] = None) -> Dict[str, Any]:
+def replay(path: str, kinds: Optional[Iterable[str]] = None,
+           until: Optional[int] = None) -> Dict[str, Any]:
     """Deterministic projection over the stream — the golden-record primitive.
 
     Pure: same file, same dict, no clock and no environment reads. Counts by kind,
     the blocked/errored dispatches, and the handlers that produced them.
+    ``until`` is the maximum record index (0-based, inclusive) considered.
     """
     wanted = set(kinds) if kinds is not None else None
     records = read(path)
@@ -188,7 +190,9 @@ def replay(path: str, kinds: Optional[Iterable[str]] = None) -> Dict[str, Any]:
         "blocked": [],
         "errored": [],
     }
-    for record in records:
+    for index, record in enumerate(records):
+        if until is not None and index > until:
+            break
         kind = record["kind"]
         if wanted is not None and kind not in wanted:
             continue
@@ -204,6 +208,24 @@ def replay(path: str, kinds: Optional[Iterable[str]] = None) -> Dict[str, Any]:
                     {"event": record["event"], "handler": record["handler"],
                      "exit_code": record["exit_code"], "ts": record["ts"]})
     return projection
+
+
+def first_divergence(path_a: str, path_b: str) -> Optional[Dict[str, Any]]:
+    """First record index where two streams differ, ignoring ``ts``; None if equal.
+
+    Returns ``{"index", "a", "b"}``; ``a``/``b`` is None when one stream is shorter.
+    """
+    ra, rb = read(path_a), read(path_b)
+
+    def strip(rec: Dict[str, Any]) -> Dict[str, Any]:
+        return {k: v for k, v in rec.items() if k != "ts"}
+
+    for index in range(max(len(ra), len(rb))):
+        a = ra[index] if index < len(ra) else None
+        b = rb[index] if index < len(rb) else None
+        if a is None or b is None or strip(a) != strip(b):
+            return {"index": index, "a": a, "b": b}
+    return None
 
 
 def iter_records(path: str) -> Iterator[Dict[str, Any]]:

@@ -224,3 +224,34 @@ def test_the_event_log_file_is_readable_only_by_its_owner(tmp_path):
     mode = stat.S_IMODE(os.stat(path).st_mode)
     assert mode == 0o600, (
         "event log %s is mode %o, not 0600" % (path, mode))
+
+
+def _write(path, records):
+    for rec in records:
+        eventlog.append(str(path), rec)
+
+
+def test_replay_until_and_kinds(tmp_path):
+    path = tmp_path / "e.jsonl"
+    _write(path, [_record(), _record(decision="ALLOW", merged_decision="ALLOW"), _record()])
+    assert eventlog.replay(str(path))["count"] == 3
+    assert eventlog.replay(str(path), until=1)["count"] == 2
+    assert eventlog.replay(str(path), until=0)["count"] == 1
+    assert eventlog.replay(str(path), kinds=["delegation_report"])["count"] == 0
+    assert eventlog.replay(str(path), kinds=["hook_decision"])["count"] == 3
+
+
+def test_first_divergence_ignores_ts(tmp_path):
+    a, b = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    _write(a, [_record(ts="2026-01-01T00:00:00Z"), _record(handler="x")])
+    _write(b, [_record(ts="2027-02-02T00:00:00Z"), _record(handler="y")])
+    div = eventlog.first_divergence(str(a), str(b))
+    assert div is not None and div["index"] == 1
+    assert div["a"]["handler"] == "x" and div["b"]["handler"] == "y"
+
+
+def test_first_divergence_none_when_equal(tmp_path):
+    a, b = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    _write(a, [_record(ts="2026-01-01T00:00:00Z")])
+    _write(b, [_record(ts="2027-02-02T00:00:00Z")])
+    assert eventlog.first_divergence(str(a), str(b)) is None

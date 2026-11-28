@@ -39,12 +39,13 @@ Any mismatch is refused with the field that moved named in the message
 (`skills(writing-plans)`, `agent_prompt`, …), so a stale cassette is actionable
 rather than a wall.
 
-## Not wired into CI
+## Wired into CI
 
-Deliberate, and the same call `scripts/check-silent-failure.py` made: the
-mechanism ships, the gate waits on ownership. With no cassettes recorded,
-`--replay` in CI would fail every run. Wire it up in the same change that lands
-the first recordings — `.ai/BACKLOG.md` tracks it.
+The `evals` job in `.github/workflows/ci.yml` runs `run-evals.py --dry-run`,
+`--inject refusal`, `--inject truncation` and `heldout-check.py --verify`, then
+`run-evals.py --replay` only when `evals/cassettes/*.json` exist, as an advisory
+step (`continue-on-error: true`). Recording cassettes costs real API money and
+is the owner's job; agents never record them.
 
 ## Proving the checks bind
 

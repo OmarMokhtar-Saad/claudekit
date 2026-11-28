@@ -162,3 +162,9 @@ class TestTheLimitationIsStatedWhereItIsRead:
         body = (REPO / ".claude" / "agents" / "flow-analyst.md").read_text(encoding="utf-8")
         assert ".claude/knowledge/heldout/" in body
         assert "heldout-check.py" in body
+
+
+def test_verify_still_clean_after_new_definitions():
+    """New eval definitions must not disturb the frozen held-out fixtures."""
+    result = run("--verify")
+    assert result.returncode == 0, result.stdout + result.stderr
