@@ -232,6 +232,10 @@ class TestHookWiringIsHonest:
         # Ships deliberately unwired and said so at docs/HOOKS.md long before this test
         # existed -- which is how that file came to contradict its own opening sentence.
         "post-implement.sh",
+        # Waits for the owner-applied settings.json row (post-edit-diagnostics.py docstring,
+        # line 11). REMOVE this entry in the same change that wires that row:
+        # test_the_inert_list_does_not_hide_a_wired_hook fails if it is left behind.
+        "post-edit-diagnostics.py",
     }
 
     @staticmethod
