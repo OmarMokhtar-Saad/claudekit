@@ -93,13 +93,13 @@ if [ "$SS_SOURCE" = "compact" ]; then
     # the previous-session dump, the footprint and the durable memory (~40 lines, measured
     # 2026-09-19) taxed every turn until the next compaction. On compact: one line here, the
     # concurrency check below (its lock is re-taken), then exit before the rest.
-    echo "ClaudeKit session compacted | $(date '+%Y-%m-%d %H:%M') | project: $(basename "$(pwd)") | startup context not re-injected"
+    echo "ClaudeKit session compacted | $(date '+%Y-%m-%d') | project: $(basename "$(pwd)") | startup context not re-injected"
 elif [ "${CK_SESSION_START_BRIEF:-0}" = "1" ]; then
     # Opt-in (project settings env): the header line only, then the same early exit as a
     # compaction. Build/test/lint are in CLAUDE.md, and /resume-session restores the rest.
-    echo "ClaudeKit session started | $(date '+%Y-%m-%d %H:%M') | project: $(basename "$(pwd)")"
+    echo "ClaudeKit session started | $(date '+%Y-%m-%d') | project: $(basename "$(pwd)")"
 else
-    echo "ClaudeKit session started | $(date '+%Y-%m-%d %H:%M')"
+    echo "ClaudeKit session started | $(date '+%Y-%m-%d')"
     echo "  Project: $(basename "$(pwd)")"
     [ "$PM" != "unknown" ] && echo "  Package manager: $PM"
     [ -n "$BUILD_CMD" ] && echo "  Build: $BUILD_CMD"
@@ -177,6 +177,21 @@ if [ -f "$HYG_SCRIPT" ]; then
         python3 "$HYG_SCRIPT" report --oneline 2>/dev/null
     fi
 fi
+    fi
+fi
+
+# --- opt-in smoke check: only when CK_SMOKE_CMD is set (env, never CLAUDE.md) ---
+# Silent on success. One fixed-shape line on failure; no git log (it changes per commit
+# and would break the cache prefix). Bounded by timeout 10; never blocks the session.
+if [ -n "${CK_SMOKE_CMD:-}" ]; then
+    SMOKE_OK=1
+    if command -v timeout >/dev/null 2>&1; then
+        timeout 10 bash -c "$CK_SMOKE_CMD" >/dev/null 2>&1 </dev/null || SMOKE_OK=0
+    else
+        bash -c "$CK_SMOKE_CMD" >/dev/null 2>&1 </dev/null || SMOKE_OK=0
+    fi
+    if [ "$SMOKE_OK" = "0" ]; then
+        echo "[ck smoke] FAILED: $CK_SMOKE_CMD"
     fi
 fi
 

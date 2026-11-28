@@ -235,3 +235,13 @@ def test_agent_description_example_budget(agent_file):
         f'(allowed {allowed}). Examples in descriptions are injected into every '
         f'context window — keep routing in the first sentence instead.'
     )
+
+
+def test_multiplier_comment_names_every_spawn():
+    src = open(FLOOR_MODULE, encoding="utf-8").read()
+    lines = src.splitlines()
+    idx = next(i for i, ln in enumerate(lines) if ln.startswith("CLAUDE_MD_MULTIPLIER"))
+    comment = lines[idx - 1]
+    assert comment.lstrip().startswith("#")
+    for name in ("planner", "reviewer", "plan-design-critic", "plan-readiness-critic"):
+        assert name in comment, name

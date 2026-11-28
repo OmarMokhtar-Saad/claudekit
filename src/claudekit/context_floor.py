@@ -44,7 +44,8 @@ BUDGETS: Dict[str, int] = {
     "pipeline agent bodies": 43000,
 }
 
-CLAUDE_MD_MULTIPLIER = 4  # main context + 3 pipeline subagent injections
+# Spawns that load CLAUDE.md: main + planner + reviewer + plan-design-critic + plan-readiness-critic (critics come from commands/review.md, not PIPELINE_AGENTS).
+CLAUDE_MD_MULTIPLIER = 4
 PIPELINE_AGENTS = ("planner.md", "reviewer.md")
 
 #: The category `ck skill new` charges a new skill's description against.
