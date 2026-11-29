@@ -1,6 +1,12 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-11-29 -- harness security integration S-I1 (branch `harness/sec-int`)
+Claude Sonnet 5.5. After #84, #86, #89. Wrote the CHANGELOG [Unreleased] entries and corrected the SESSION_STATE
+"registry row removed" claim; every claimed behaviour checked against the merged code. Owner still applies the Stop,
+SubagentStop and untrusted-ingest `settings.json` entries (staged in `tests/fixtures/owner_settings_pending.json`).
+Full DoD gate not run here.
+
 ## 2026-11-27 — plan-implementer on-demand trigger fix (branch `fix/plan-implementer-trigger`)
 Claude Opus 5.5. Full suite on main `f022759`: 1 failed, 11721 passed, 78 skipped, 1 xfailed (25:37). The failure,
 `test_on_demand_entries_declare_triggers`, came from #78's `golden-rule` line; reworded it (mutation-checked).
