@@ -1,18 +1,16 @@
 # Hooks
 
 ClaudeKit ships 52 hook scripts (plus `lib.sh`, a shared helper library).
-47 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
+49 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
 registry, an agent's frontmatter `hooks:` block (`panel-format-check.py` and
 `critic-read-scope.py` on the /review critics), or resolved by a gate wrapper. They enforce guardrails, capture telemetry, and automate housekeeping
 around the agent workflow.
 
-**Five ship unwired**, and the count must not be read as saying otherwise:
+**Three ship unwired**, and the count must not be read as saying otherwise:
 `auto-checkpoint.sh` and `check-comment-replacement.sh`, promoted out of
 `templates/hooks/` in task 008 batch 1 where nothing invoked them either -- promotion
 changed where they live, not whether they run -- and `post-implement.sh`, which has
-shipped unwired for far longer and is described as such further down this very file. `post-edit-diagnostics.py` and
-`loop-detect.py` are the fourth and fifth: each waits for the owner's settings.json row and is
-listed inert in the test until that row lands.
+shipped unwired for far longer and is described as such further down this very file.
 This page opened by claiming all of them were wired while contradicting itself at the
 `post-implement.sh` entry below, so the sentence was wrong before batch 1 and the
 promotion only widened the gap.
@@ -141,15 +139,12 @@ Unset defaults to `standard`.
 | `post-tool-use.sh` | PostToolUse (Edit/Write/Bash) | Records file modifications |
 | `command-log-audit.sh` | PostToolUse (Bash) | Appends an audit log of executed commands (background) |
 | `output_filter.py` (`.claude/hooks/output_filter.py`) | PostToolUse (Bash) | Rewrites noisy command **stdout** before Claude sees it (see below) |
-| `post-edit-diagnostics.py` | PostToolUse (Edit/Write/MultiEdit) | Advisory ruff diagnostics on the edited file. **Unwired**: owner settings row pending (E3) |
-| `loop-detect.py` | PostToolUse (all) | Advisory warning on the 3rd identical call in the last 20. **Unwired**: owner settings row pending (F3) |
+| `post-edit-diagnostics.py` | PostToolUse (Edit/Write/MultiEdit) | Advisory ruff diagnostics on the edited file. Wired in `settings.json` (matcher `Edit\|Write`) |
+| `loop-detect.py` | PostToolUse (all) | Advisory warning on the 3rd identical call in the last 20. Wired in `settings.json` |
 | `brief-contract-gate.py` | PreToolUse (Agent/Task, via dispatch) | Blocks only under `strict`; checks the subagent brief contract |
 
-Owner-applied settings rows (keep a `.bak`; rollback `cp .claude/settings.json.bak .claude/settings.json`):
-E2 (on hold until a real Grep payload is captured) changes the `output_filter.py` matcher `"Bash"` to `"Bash|Grep"`;
-E3 adds a PostToolUse row, matcher `"Edit|Write"`, command `python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/post-edit-diagnostics.py"`;
-F3 adds a PostToolUse row, matcher `""`, command `python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/loop-detect.py"`.
-Revert any of them by restoring the previous matcher or deleting the row.
+E2 is on hold until a real Grep payload is captured: it would change the `output_filter.py`
+matcher `"Bash"` to `"Bash|Grep"`. Revert by restoring `"Bash"`.
 
 ### Output filtering (`output_filter.py`)
 

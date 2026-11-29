@@ -117,7 +117,7 @@ def test_row_match_uses_delimited_token():
 
 
 def test_owner_stop_entry_blocks_end_to_end(tmp_path):
-    cmd = _pending()["Stop"][0]["hooks"][0]["command"]
+    cmd = next(c for c in _commands(_effective(), "Stop") if "reflection-gate.py" in c)
     project = tmp_path / "project"
     (project / ".claude").mkdir(parents=True)
     (project / ".claude" / "hooks").symlink_to(HOOKS, target_is_directory=True)

@@ -8,7 +8,7 @@ the next turn. Exit-0 stdout without that shape never reaches context.
 
 Fail-open everywhere: silent on a clean file, a missing ruff, a timeout, a non-.py path or a
 bad payload. ECC_HOOK_PROFILE=minimal disables it. JS/TS stays with format-typecheck.sh.
-Not dispatched (no dispatch-registry row); wired by an owner-applied settings.json row.
+Wired directly in settings.json; its dispatch-registry row is for parity (only PreToolUse is dispatched).
 """
 
 import json

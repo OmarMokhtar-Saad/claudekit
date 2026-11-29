@@ -59,19 +59,16 @@ sequenceDiagram
 |------|---------|
 | `post-tool-use.sh` | Reads stdin JSON; records modifications to `edited-files.log`, revalidates touched ops files, feeds cost tracking. |
 | `command-log-audit.sh` | Appends executed Bash commands to the audit log (async). |
-| `.claude/hooks/output_filter.py` | The one PostToolUse hook that **rewrites** rather than observes: returns `hookSpecificOutput.updatedToolOutput` with a filtered `stdout`. Wired at `settings.json:136`. |
-| `post-edit-diagnostics.py` | PostToolUse `Edit\|Write\|MultiEdit`, advisory: runs ruff (concise) on the edited file, at most 2000 chars of `additionalContext`, fail-open. **Unwired**: waits for the owner's settings row (E3). |
-| `loop-detect.py` | PostToolUse (all tools), advisory: warns on the 3rd identical call within the last 20; state in `.claude/runtime/loop-detect-<session>.json`. **Unwired**: waits for the owner's settings row (F3). |
+| `.claude/hooks/output_filter.py` | The one PostToolUse hook that **rewrites** rather than observes: returns `hookSpecificOutput.updatedToolOutput` with a filtered `stdout`. Wired in the PostToolUse block of `settings.json`. |
+| `post-edit-diagnostics.py` | PostToolUse `Edit\|Write\|MultiEdit`, advisory: runs ruff (concise) on the edited file, at most 2000 chars of `additionalContext`, fail-open. Wired in `settings.json` (matcher `"Edit|Write"`). |
+| `loop-detect.py` | PostToolUse (all tools), advisory: warns on the 3rd identical call within the last 20; state in `.claude/runtime/loop-detect-<session>.json`. Wired in `settings.json`. |
 | `brief-contract-gate.py` | PreToolUse `Agent\|Task` via the dispatch registry (`dispatch-registry.json:61`); blocks only under the `strict` profile; exempts `plan-design-critic` and `plan-readiness-critic`. |
 
 **Pointer-then-read (E5).** The memory store is capped (`MAX_STORE_BYTES=262144`); older entries move to
 `entries.archive.jsonl`. Keep pointers (ids, titles) in context and read the full entry on demand instead of loading
 bodies up front.
 
-**Owner-applied settings snippets** (keep a `.bak`; rollback of all: `cp .claude/settings.json.bak .claude/settings.json`).
-1. E2 (ON HOLD, apply only after a real Grep payload is captured): the `output_filter.py` PostToolUse row, matcher `"Bash"` -> `"Bash|Grep"`. Revert: `"Bash"`.
-2. E3: add a PostToolUse row, matcher `"Edit|Write"`, command `python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/post-edit-diagnostics.py"`, same shape as the neighbouring rows. Revert: delete the row.
-3. F3: add a PostToolUse row, matcher `""`, command `python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/loop-detect.py"`, same shape. Revert: delete the row.
+**On hold (E2).** Apply only after a real Grep payload is captured: the `output_filter.py` PostToolUse row, matcher `"Bash"` -> `"Bash|Grep"`. Revert: `"Bash"`.
 
 **Single-rewriter invariant (load-bearing).** The host runs PostToolUse hooks in parallel
 against the ORIGINAL tool output and resolves competing `updatedToolOutput` values

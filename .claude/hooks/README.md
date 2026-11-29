@@ -33,7 +33,7 @@ chmod +x .claude/hooks/*.sh
 | Pre-Push | `pre-push.sh` | Before git push | Yes | Full validation suite |
 | Post-Tool-Use | `post-tool-use.sh` | After Edit/Write/Bash | No | Track modifications |
 
-Python hooks outside `config.json` (see `docs/HOOKS.md`): `post-edit-diagnostics.py` (PostToolUse Edit/Write, advisory ruff; unwired, owner row E3 pending), `loop-detect.py` (PostToolUse, advisory repeat-call warning; unwired, owner row F3 pending), `brief-contract-gate.py` (PreToolUse Agent/Task via dispatch, blocking under `strict` only). E2 (`output_filter.py` matcher `Bash|Grep`) is on hold.
+Python hooks outside `config.json` (see `docs/HOOKS.md`): `post-edit-diagnostics.py` (PostToolUse Edit/Write, advisory ruff), `loop-detect.py` (PostToolUse, advisory repeat-call warning), `brief-contract-gate.py` (PreToolUse Agent/Task via dispatch, blocking under `strict` only). E2 (`output_filter.py` matcher `Bash|Grep`) is on hold.
 
 ## How Hooks Work
 
