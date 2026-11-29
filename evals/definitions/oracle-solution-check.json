@@ -1,11 +1,11 @@
 {
   "id": "oracle-solution-check",
   "description": "Oracle self-check: the reference solution (solution_files) satisfies the workspace checks while the bare fixture does not.",
-  "agent": "planner",
-  "tier": "most-capable",
-  "allowed_tools": "Read,Grep,Glob,Write",
+  "agent": "plan-implementer",
+  "tier": "balanced",
+  "allowed_tools": "Read,Grep,Glob,Edit,Write",
   "fixture": "calc",
-  "prompt": "Create src/calc/stats.py with mean(values) (empty list -> ValueError) in the calc fixture. Return a one-paragraph summary of what you wrote.",
+  "prompt": "Apply this approved plan in the current directory (it is the plan's worktree).\n\nTier: 1\nFiles:\n- `src/calc/stats.py`\n\nStep 1: create src/calc/stats.py with mean(values); an empty list raises ValueError.\n\nReturn a one-paragraph summary of what you wrote.",
   "solution_files": {
     "src/calc/stats.py": "def mean(values):\n    if not values:\n        raise ValueError(\"empty\")\n    return sum(values) / len(values)\n"
   },
