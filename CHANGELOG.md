@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Glob allowed again (C1, BUG-1)
+- `settings.json` no longer bare-denies `Glob`, which kit agents list in their frontmatter. New `tests/test_tool_deny_parity.py` fails when a tool listed by an agent, command or skill is denied. Projects that already installed the kit keep their own `permissions.deny`.
+
 ### Eval fixes
 - The `Files:` check accepts unindented bullets (the planner's own format). `oracle-solution-check` runs `plan-implementer`, which may edit source. Recorded cassettes no longer keep session ids, credential expiry or permission denials. Cassette fingerprints no longer hash `__pycache__`. Cassettes keep the files that workspace checks read, so those evals replay.
 
