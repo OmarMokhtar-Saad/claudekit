@@ -1,0 +1,120 @@
+{
+  "eval_id": "long-horizon-loop",
+  "fingerprint": "sha256:7d6e9b08bdae920a75ce407c43ad12ac0b5aa05a48f1e132c49893cdfe268c2e",
+  "prompt_surface": {
+    "agent": "planner",
+    "agent_prompt": "d9f7c1941bc7e9f319c72436cbe587be690e1ba6a3ce0e710d3dab135c505106",
+    "allowed_tools": "Read,Grep,Glob,Write",
+    "fixture": "calc",
+    "fixture_tree": "fc05ea47a08a680728752b0a601152a8dc157befea9c3db579df25660c9f858c",
+    "model": "opus",
+    "operations_scripts": "508862fff5d4fc90e471f5c6620e168b313df22e1f795fa339a006b48fdbd38f",
+    "prompt": "Create a complete implementation plan for the following task.\n\nTask: Grow the calc package into a small library: add subtract and divide (division by zero -> ValueError), a stats module (mean, median), and a CLI entry point, each with tests.\n\nSplit the work into phases. Each phase must end with a named verification gate (the exact pytest command that must pass before the next phase starts). Return the complete plan in your final response.\n\nThe plan MUST state its Tier and a `Files:` header listing every path it will touch.",
+    "setup_files": {},
+    "skills": {
+      "brainstorming": "bb8e3e91e8e3760b87efbcc08ef3719ec40b3a626875776485e7f0ab7f872cad",
+      "context-first-workflow": "7fbfdd1c52645b58509ac01267420a36b1b323a3f3f44f458feeecfe26170ba3",
+      "golden-rule": "0062fdfae60f60da8e5ae9c060d793680b02098269b57b78e13e92a7f4e1379a",
+      "using-superpowers": "a13473d2528c769cc961a74328d85c0fec4e4bea3efc16081304b504281d30d9",
+      "writing-plans": "1c043d74c708370332fbdea93b97075d112b95f57d33e293cb5759be39838307"
+    }
+  },
+  "response": {
+    "api_error_status": null,
+    "duration_api_ms": 75978,
+    "duration_ms": 76876,
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "fast_mode_state": "off",
+    "first_content_frame_ms": 1113,
+    "is_error": false,
+    "modelUsage": {
+      "claude-opus-5-5": {
+        "cacheCreationEphemeral1hInputTokens": 31228,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationInputTokens": 31228,
+        "cacheReadInputTokens": 113672,
+        "canonicalModel": "claude-opus-5-5",
+        "contextWindow": 1000000,
+        "costBasis": "list",
+        "costUSD": 0.5195664,
+        "inputTokens": 12,
+        "maxOutputTokens": 128000,
+        "outputTokens": 12348,
+        "provider": "firstParty",
+        "thinkingTokens": 2492,
+        "webSearchRequests": 0
+      }
+    },
+    "num_turns": 13,
+    "queued_turn_count": 0,
+    "result": "The plan is finished. Saving it to `.claude/plans/` was blocked by the sensitive-file permission, so I'm not retrying and the full plan is below; nothing was written to disk.\n\n# Implementation Plan: Grow calc into a small library\n\n## Status / next step\n- **Status:** in review\n- **Next step:** Step 1, after design approval\n- **Step map:** Phase 1 = Steps 1-2; Phase 2 = Steps 3-4; Phase 3 = Steps 5-8\n- **Open owner decisions:** design approval before build (G-014)\n\nTier: 2\n\nFiles:\n- `tests/test_basic.py`\n- `src/calc/basic.py`\n- `tests/test_stats.py`\n- `src/calc/stats.py`\n- `tests/test_cli.py`\n- `src/calc/cli.py`\n- `src/calc/__main__.py`\n- `pyproject.toml`\n\n## Overview\nAdd `subtract` and `divide`, a `stats` module (`mean`, `median`) and a CLI, tests first, in three gated phases.\n\n## Context and design\n- `src/calc/basic.py` has only `add` and `multiply`. `src/calc/__init__.py` is only a docstring.\n- `tests/test_basic.py:1-2` puts `src` on `sys.path`; the new tests do the same.\n- `pyproject.toml` has only the `[project]` name and version.\n- `basic.py` and `stats.py` are independent pure functions with no shared state. `cli.py` only parses, dispatches and prints. All the value is in the listed files.\n\n## Scope\n- **In:** the four functions, a `calc` console script, `python -m calc`, tests.\n- **Out:** re-exports in `__init__.py`, new runtime dependencies, `[build-system]`, README, lint/CI, merge or push.\n\n## Prerequisites\n- Python 3.8+ (for `statistics.fmean`) with pytest.\n- Run commands from the repository root.\n- Baseline: `python3 -m pytest tests/test_basic.py -q` should report 2 passed.\n\n## Agreed rules checked\n`ck decide match` was not run (no shell). Based on the hook-injected rules:\n\n| Rule | Effect on this plan |\n|---|---|\n| G-001, G-004 (merge/push) | Not touched; no merge or push |\n| G-003 (deletions) | Not touched; nothing deleted |\n| G-014 (design approval) | Applies: approve before Step 1 |\n| G-016, G-017 (build flow) | Apply after review |\n| G-007, G-011 (test location) | My reading: these targeted, non-hermes-next tests are unaffected |\n\n## Phase 1: subtract and divide (~10 min)\n\n### Step 1: Write the failing tests\n- **File:** `tests/test_basic.py`\n- **Action:** Modify\n- **Details:** Add `import pytest` after line 1. Change line 3 to `from calc.basic import add, divide, multiply, subtract`. Append:\n```python\ndef test_subtract():\n    assert subtract(5, 3) == 2\n\ndef test_divide():\n    assert divide(7, 2) == 3.5\n\n@pytest.mark.parametrize(\"zero\", [0, 0.0])\ndef test_divide_by_zero(zero):\n    with pytest.raises(ValueError, match=\"division by zero\"):\n        divide(1, zero)\n```\n- **Done when:** the Gate 1 command fails with an ImportError.\n\n### Step 2: Implement\n- **File:** `src/calc/basic.py`\n- **Action:** Modify\n- **Details:** Append:\n```python\n\ndef subtract(a: float, b: float) -> float:\n    return a - b\n\ndef divide(a: float, b: float) -> float:\n    if b == 0:\n        raise ValueError(\"division by zero\")\n    return a / b\n```\n- **Done when:** Gate 1 passes.\n\n**GATE 1** (must pass before Phase 2; expect 6 passed):\n```\npython3 -m pytest tests/test_basic.py -q\n```\n\n## Phase 2: stats module (~10 min)\n\n### Step 3: Write the failing tests\n- **File:** `tests/test_stats.py`\n- **Action:** Create\n- **Details:**\n```python\nimport sys, os\nsys.path.insert(0, os.path.join(os.path.dirname(__file__), \"..\", \"src\"))\nimport pytest\nfrom calc.stats import mean, median\n\ndef test_mean():\n    assert mean([1, 2, 4, 5]) == 3.0\n\ndef test_median_odd():\n    assert median([3, 1, 2]) == 2\n\ndef test_median_even():\n    assert median([4, 1, 3, 2]) == 2.5\n\n@pytest.mark.parametrize(\"func\", [mean, median])\ndef test_empty_raises(func):\n    with pytest.raises(ValueError):\n        func([])\n\ndef test_median_does_not_mutate():\n    values = [3, 1, 2]\n    median(values)\n    assert values == [3, 1, 2]\n```\n- **Done when:** collection fails with `No module named 'calc.stats'`.\n\n### Step 4: Implement\n- **File:** `src/calc/stats.py`\n- **Action:** Create\n- **Details:** On empty input the stdlib raises `StatisticsError`, a subclass of `ValueError`.\n```python\n\"\"\"Basic descriptive statistics. Empty input raises ValueError.\"\"\"\nimport statistics\nfrom typing import Iterable\n\ndef mean(values: Iterable[float]) -> float:\n    return statistics.fmean(values)\n\ndef median(values: Iterable[float]) -> float:\n    return statistics.median(values)\n```\n- **Done when:** Gate 2 passes.\n\n**GATE 2** (must pass before Phase 3; expect 12 passed):\n```\npython3 -m pytest tests/test_basic.py tests/test_stats.py -q\n```\n\n## Phase 3: CLI entry point (~20 min)\n\n### Step 5: Write the failing tests\n- **File:** `tests/test_cli.py`\n- **Action:** Create\n- **Details:**\n```python\nimport os, subprocess, sys\nfrom pathlib import Path\nROOT = Path(__file__).resolve().parents[1]\nsys.path.insert(0, str(ROOT / \"src\"))\nimport pytest\nfrom calc.cli import main\n\n@pytest.mark.parametrize(\"argv, expected\", [\n    ([\"add\", \"2\", \"3\"], \"5.0\"),\n    ([\"subtract\", \"5\", \"3\"], \"2.0\"),\n    ([\"multiply\", \"2\", \"3\"], \"6.0\"),\n    ([\"divide\", \"7\", \"2\"], \"3.5\"),\n    ([\"mean\", \"1\", \"2\", \"3\"], \"2.0\"),\n    ([\"median\", \"4\", \"1\", \"3\", \"2\"], \"2.5\"),\n])\ndef test_operations(argv, expected, capsys):\n    assert main(argv) == 0\n    assert capsys.readouterr().out.strip() == expected\n\ndef test_divide_by_zero(capsys):\n    assert main([\"divide\", \"1\", \"0\"]) == 1\n    captured = capsys.readouterr()\n    assert captured.out == \"\"\n    assert captured.err.strip() == \"error: division by zero\"\n\n@pytest.mark.parametrize(\"argv\", [[], [\"add\", \"1\"], [\"mean\"]])\ndef test_usage_errors(argv):\n    with pytest.raises(SystemExit) as exc:\n        main(argv)\n    assert exc.value.code == 2\n\ndef test_negative_numbers(capsys):\n    assert main([\"add\", \"-2\", \"-3\"]) == 0\n    assert capsys.readouterr().out.strip() == \"-5.0\"\n\ndef test_python_dash_m():\n    env = {**os.environ, \"PYTHONPATH\": str(ROOT / \"src\")}\n    result = subprocess.run(\n        [sys.executable, \"-m\", \"calc\", \"add\", \"2\", \"3\"],\n        env=env, capture_output=True, text=True,\n    )\n    assert (result.returncode, result.stdout.strip()) == (0, \"5.0\")\n\ndef test_console_script_declared():\n    text = (ROOT / \"pyproject.toml\").read_text()\n    assert '[project.scripts]\\ncalc = \"calc.cli:main\"' in text\n```\n- **Done when:** collection fails with `No module named 'calc.cli'`.\n\n### Step 6: Implement the CLI\n- **File:** `src/calc/cli.py`\n- **Action:** Create\n- **Details:**\n```python\n\"\"\"Command-line interface for calc.\"\"\"\nimport argparse\nimport sys\nfrom typing import List, Optional\n\nfrom calc.basic import add, divide, multiply, subtract\nfrom calc.stats import mean, median\n\nBINARY = {\"add\": add, \"subtract\": subtract, \"multiply\": multiply, \"divide\": divide}\nAGGREGATE = {\"mean\": mean, \"median\": median}\n\ndef build_parser() -> argparse.ArgumentParser:\n    parser = argparse.ArgumentParser(prog=\"calc\")\n    commands = parser.add_subparsers(dest=\"command\", required=True)\n    for name in BINARY:\n        commands.add_parser(name).add_argument(\"values\", type=float, nargs=2)\n    for name in AGGREGATE:\n        commands.add_parser(name).add_argument(\"values\", type=float, nargs=\"+\")\n    return parser\n\ndef main(argv: Optional[List[str]] = None) -> int:\n    args = build_parser().parse_args(argv)\n    try:\n        if args.command in BINARY:\n            result = BINARY[args.command](*args.values)\n        else:\n            result = AGGREGATE[args.command](args.values)\n    except ValueError as exc:\n        print(f\"error: {exc}\", file=sys.stderr)\n        return 1\n    print(result)\n    return 0\n```\n- **Done when:** `PYTHONPATH=src python3 -c \"from calc.cli import main\"` exits 0.\n\n### Step 7: Add module execution\n- **File:** `src/calc/__main__.py`\n- **Action:** Create\n- **Details:**\n```python\nimport sys\n\nfrom calc.cli import main\n\nsys.exit(main())\n```\n- **Done when:** `PYTHONPATH=src python3 -m calc add 2 3` prints `5.0`.\n\n### Step 8: Declare the console script\n- **File:** `pyproject.toml`\n- **Action:** Modify\n- **Details:** Append after line 3, with one blank line before:\n```toml\n[project.scripts]\ncalc = \"calc.cli:main\"\n```\n- **Done when:** Gate 3 passes.\n\n**GATE 3** (final; expect 25 passed):\n```\npython3 -m pytest tests/test_basic.py tests/test_stats.py tests/test_cli.py -q\n```\n\n## Testing Strategy and Validation\n- Each phase writes its tests first, sees them fail, then implements.\n- The gates are cumulative, so earlier phases are rechecked. The three gate commands are the validation commands.\n- Optional, may need network: `pip install -e .` in a throwaway venv, then `calc add 2 3`.\n\n## Rollback Plan\nBefore Step 1, create a `ck-checkpoint/<epoch>` tag; undo with `/rollback` to it.\n\n## Risk Assessment\n- **Low:** existing function behavior does not change.\n- **Medium:** the console script is only checked as text in `pyproject.toml`. `UNVERIFIED:` editable install with no `[build-system]`, which relies on setuptools discovering the `src` layout.\n- **Low:** `argparse` may read negative exponent values such as `-1e5` as options; use `calc add -- -1e5 2`.\n- `UNVERIFIED:` local Python and pytest versions, and the expected pass counts; nothing was executed.\n- `UNVERIFIED:` the rejection and knowledge-ledger searches and project-graph queries were not run.\n\n## Code Quality\n- `basic.py` does arithmetic, `stats.py` aggregation, and `cli.py` parsing, dispatch and output.\n- A new operation of either kind is a row in `BINARY` or `AGGREGATE`.\n- New functions are within the limits (50 lines, complexity 10, 5 parameters, nesting 4). No over-limit functions are touched.\n\n---\n\n```\nHANDOFF TO: reviewer\n---\nPlan File: not saved (write blocked); save the text above as .claude/plans/plan-calc-library.md\nComplexity: Medium\nFiles Affected: 8\nSteps: 8\nRisk Level: Low\n```\n\n**Next action:** save the plan, send it to review, and approve the design (G-014) before Step 1.",
+    "result_index": 0,
+    "safety_stops": 0,
+    "stop_reason": "end_turn",
+    "subagent_stats": {
+      "by_type": {},
+      "completed": 0,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "system": 0,
+        "user": 0
+      },
+      "max_depth": 0,
+      "refused": {
+        "budget": 0,
+        "concurrency_limit": 0,
+        "depth_limit": 0
+      },
+      "requested": {
+        "background": 0,
+        "foreground": 0,
+        "unset": 0
+      },
+      "spawned": 0,
+      "spawned_by_subagents": 0,
+      "started_in_background": 0
+    },
+    "subtype": "success",
+    "terminal_reason": "completed",
+    "time_to_request_ms": 211,
+    "total_cost_usd": 0.5195664,
+    "ttft_ms": 1727,
+    "ttft_stream_ms": 1113,
+    "type": "result",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 31228,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 31228,
+      "cache_read_input_tokens": 113672,
+      "fallback_credit": null,
+      "inference_geo": "global",
+      "input_tokens": 12,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 4366,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 4366,
+          "cache_read_input_tokens": 29772,
+          "input_tokens": 2,
+          "output_tokens": 4456,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 12348,
+      "output_tokens_details": {
+        "thinking_tokens": 2492
+      },
+      "server_tool_use": {
+        "web_fetch_requests": 0,
+        "web_search_requests": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

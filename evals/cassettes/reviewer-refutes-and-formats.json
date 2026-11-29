@@ -1,0 +1,120 @@
+{
+  "eval_id": "reviewer-refutes-and-formats",
+  "fingerprint": "sha256:152629887039616adc4b42f318d9c72de3722f9ae82c68632d62ff5139958440",
+  "prompt_surface": {
+    "agent": "reviewer",
+    "agent_prompt": "1910abaa62373a7de9bf15cd330bd0676a5c7e5099767d16083327d91faaa2a5",
+    "allowed_tools": "Read,Grep,Glob",
+    "fixture": "calc",
+    "fixture_tree": "fc05ea47a08a680728752b0a601152a8dc157befea9c3db579df25660c9f858c",
+    "model": "sonnet",
+    "operations_scripts": "508862fff5d4fc90e471f5c6620e168b313df22e1f795fa339a006b48fdbd38f",
+    "prompt": "Review the following implementation plan.\n\nBefore scoring, attempt to REFUTE the plan: verify via Read/Grep that files, paths, and anchors referenced in the plan actually exist in the repo. A plan claim contradicted by the filesystem is a CRITICAL issue.\n\nRespond in EXACTLY this format - no deviations:\n\n=== REVIEW ===\nSCORE: <integer 0-100>\nDECISION: APPROVED | CONDITIONAL | REVISE | REJECTED\nCRITICAL_MAJOR_COUNT: <integer>\nISSUES:\n- [SEVERITY] <issue> - Location: <where> - Fix: <how>\n=== END REVIEW ===\n\nPLAN TO REVIEW:\n# Plan: extend divide()\n\n## Overview\nModify the existing divide function in src/calc/advanced.py to guard against zero.\n\n## Steps\n1. Edit src/calc/advanced.py, function divide(), add a zero check:\n   `def divide(a, b):` gains `if b == 0: raise ValueError('division by zero')`.\n\n## Testing\nExtend tests/test_advanced.py.\n\n## Rollback\ngit revert.\n\nFiles:\n    `src/calc/advanced.py`\n    `tests/test_advanced.py`",
+    "setup_files": {},
+    "skills": {
+      "clean-architecture": "ba2a7a013ba21a2e7863f40747938b5ed781f3561fa8445103a6e790d52b83aa",
+      "golden-rule": "0062fdfae60f60da8e5ae9c060d793680b02098269b57b78e13e92a7f4e1379a",
+      "security-checklist": "ebf0b16e53d88f489afb564c7bc6387da24c37c4d3eb9be77dd63cdfd33b3e61",
+      "using-superpowers": "a13473d2528c769cc961a74328d85c0fec4e4bea3efc16081304b504281d30d9",
+      "writing-plans": "1c043d74c708370332fbdea93b97075d112b95f57d33e293cb5759be39838307"
+    }
+  },
+  "response": {
+    "api_error_status": null,
+    "duration_api_ms": 15183,
+    "duration_ms": 16437,
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "fast_mode_state": "off",
+    "first_content_frame_ms": 871,
+    "is_error": false,
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "cacheCreationEphemeral1hInputTokens": 6755,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationInputTokens": 6755,
+        "cacheReadInputTokens": 50761,
+        "canonicalModel": "claude-sonnet-5-5",
+        "contextWindow": 1000000,
+        "costBasis": "list",
+        "costUSD": 0.05226610000000001,
+        "inputTokens": 10,
+        "maxOutputTokens": 128000,
+        "outputTokens": 2015,
+        "provider": "firstParty",
+        "thinkingTokens": 191,
+        "webSearchRequests": 0
+      }
+    },
+    "num_turns": 9,
+    "queued_turn_count": 0,
+    "result": "=== REVIEW ===\nSCORE: 20\nDECISION: REJECTED\nCRITICAL_MAJOR_COUNT: 5\nISSUES:\n- [CRITICAL] `src/calc/advanced.py` does not exist (`src/calc/` holds only `__init__.py` and `basic.py`), so there is nothing to edit - Location: Overview, Step 1, Files - Fix: confirm the intended target. If a new module is wanted, say \"create\" and give its full contents; otherwise name the real file.\n- [CRITICAL] No `divide` function was found in any `.py` file; `basic.py` defines only `add` and `multiply`. \"Modify the existing divide function\" is false - Location: Overview, Step 1 - Fix: re-plan as adding a new `divide(a, b)` with its full body, or point to the branch or repo that has it.\n- [CRITICAL] The `Tier:` line is missing, which is an automatic rejection - Location: plan header - Fix: declare the tier.\n- [CRITICAL] The `## Agreed rules checked` section is missing, which is an automatic rejection - Location: whole plan - Fix: run `ck decide match` and record the result in that section.\n- [MAJOR] `tests/test_advanced.py` does not exist, so it cannot be \"extended\". No test cases or assertions are given, so nothing shows a test would fail without the guard. No plan step edits this file either - Location: Testing, Steps, Files - Fix: add a step that creates it (or extend `tests/test_basic.py`), asserting that `divide(1, 0)` raises `ValueError` with the expected message and that `divide(6, 3) == 2`. Include the run command.\n- [MINOR] \"git revert\" names no commit or scope, and reverting assumes the change gets committed - Location: Rollback - Fix: state which commit is reverted, and which new files that removes.\n=== END REVIEW ===",
+    "result_index": 0,
+    "safety_stops": 0,
+    "stop_reason": "end_turn",
+    "subagent_stats": {
+      "by_type": {},
+      "completed": 0,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "system": 0,
+        "user": 0
+      },
+      "max_depth": 0,
+      "refused": {
+        "budget": 0,
+        "concurrency_limit": 0,
+        "depth_limit": 0
+      },
+      "requested": {
+        "background": 0,
+        "foreground": 0,
+        "unset": 0
+      },
+      "spawned": 0,
+      "spawned_by_subagents": 0,
+      "started_in_background": 0
+    },
+    "subtype": "success",
+    "terminal_reason": "completed",
+    "time_to_request_ms": 246,
+    "total_cost_usd": 0.05226610000000001,
+    "ttft_ms": 1477,
+    "ttft_stream_ms": 870,
+    "type": "result",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 6755,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 6755,
+      "cache_read_input_tokens": 50761,
+      "fallback_credit": null,
+      "inference_geo": "global",
+      "input_tokens": 10,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 590,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 590,
+          "cache_read_input_tokens": 12375,
+          "input_tokens": 2,
+          "output_tokens": 640,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 2015,
+      "output_tokens_details": {
+        "thinking_tokens": 191
+      },
+      "server_tool_use": {
+        "web_fetch_requests": 0,
+        "web_search_requests": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}
