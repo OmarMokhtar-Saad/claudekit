@@ -107,7 +107,8 @@ def _digest_tree(root):
     if not os.path.isdir(root):
         return "absent"
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames.sort()
+        # Bytecode differs per checkout and the model never reads it.
+        dirnames[:] = sorted(d for d in dirnames if d != "__pycache__")
         for fname in sorted(filenames):
             path = os.path.join(dirpath, fname)
             sha.update(os.path.relpath(path, root).replace(os.sep, "/").encode())
@@ -172,13 +173,19 @@ def cassette_path(definition):
     return os.path.join(CASSETTES_DIR, definition["id"] + ".json")
 
 
+# Local-machine response fields no check reads; cassettes are committed publicly.
+PRIVATE_RESPONSE_FIELDS = ("credential_expires_at", "permission_denials",
+                           "session_id", "uuid")
+
+
 def write_cassette(definition, payload):
     os.makedirs(CASSETTES_DIR, exist_ok=True)
     cassette = {
         "eval_id": definition["id"],
         "fingerprint": fingerprint(definition),
         "prompt_surface": prompt_surface(definition),
-        "response": payload,
+        "response": {k: v for k, v in payload.items()
+                     if k not in PRIVATE_RESPONSE_FIELDS},
     }
     path = cassette_path(definition)
     tmp = path + ".tmp"

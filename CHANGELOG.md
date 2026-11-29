@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Eval fixes
+- The `Files:` check accepts unindented bullets (the planner's own format). `oracle-solution-check` runs `plan-implementer`, which may edit source. Recorded cassettes no longer keep session ids, credential expiry or permission denials. Cassette fingerprints no longer hash `__pycache__`.
+
 ### Harness ops (ops-docs, ops-context, ops-evals, ops-agents)
 - **ops-docs.** Stale path and comment claims fixed (`output_filter.py` docstring and `output-filters.json` `_README`, the `context_floor.py` multiplier comment) and pinned by `tests/test_stale_docs.py`. `session-start.sh` prints the date without the clock time, so the start line no longer changes the cache prefix every minute. Opt-in startup smoke: with `CK_SMOKE_CMD` set in the environment, `session-start.sh` runs it (limited to 10 s where `timeout(1)` exists) and prints one `[ck smoke] FAILED` line on failure; silent otherwise.
 - **ops-context.** `output_filter.py` spills a truncated Bash output middle to a file and leaves a locator in the marker. New `post-edit-diagnostics.py` (PostToolUse, advisory): bounded `ruff` findings for an edited `.py` file. `compaction-cadence.py` restates the live task (`.claude/runtime/todo.md`, else the newest plan's Status / Next step lines) after a compaction. The delegation report shows a cache hit rate. `memory.add()` enforces a 262144-byte whole-store cap by moving the oldest non-FRESH entries to `entries.archive.jsonl` (nothing is deleted; it raises when only FRESH entries remain).

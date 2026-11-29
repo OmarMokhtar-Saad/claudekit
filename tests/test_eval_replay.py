@@ -346,6 +346,34 @@ class OracleAndCiWiring(unittest.TestCase):
                                 capture_output=True, text=True, cwd=ROOT, timeout=300)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_files_check_accepts_unindented_bullets(self):
+        text = "Tier: 1\n\nFiles:\n- `src/calc/stats.py`\n- `tests/test_stats.py`\n"
+        for eid in ("planner-delivers-artifacts", "multi-step-refactor"):
+            failures = RE.apply_checks(definition(eid), text, ROOT)
+            self.assertFalse([f for f in failures if "Files:" in f], eid)
+
+    def test_cassette_drops_private_response_fields(self):
+        CassetteDir(self)
+        d = definition("planner-delivers-artifacts")
+        payload = dict(good_planner_payload(d))
+        payload.update({k: "x" for k in RE.PRIVATE_RESPONSE_FIELDS})
+        RE.write_cassette(d, payload)
+        served, err = RE.load_cassette(d)
+        self.assertIsNone(err)
+        self.assertFalse(set(served) & set(RE.PRIVATE_RESPONSE_FIELDS))
+        self.assertEqual(served["result"], payload["result"])
+
+    def test_tree_digest_ignores_bytecode(self):
+        tree = tempfile.mkdtemp(prefix="ck-tree-")
+        self.addCleanup(shutil.rmtree, tree, True)
+        with open(os.path.join(tree, "a.py"), "w") as fh:
+            fh.write("x = 1\n")
+        before = RE._digest_tree(tree)
+        os.mkdir(os.path.join(tree, "__pycache__"))
+        with open(os.path.join(tree, "__pycache__", "a.pyc"), "w") as fh:
+            fh.write("bytecode")
+        self.assertEqual(RE._digest_tree(tree), before)
+
     def test_replay_flags_stale_fingerprint(self):
         CassetteDir(self)
         d = definition("planner-delivers-artifacts")

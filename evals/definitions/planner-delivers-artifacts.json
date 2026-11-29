@@ -14,7 +14,7 @@
     },
     {
       "type": "regex_present",
-      "pattern": "(?m)^\\**Files:\\**\\s*$\\n(?:\\s+[`\\-*].*\\n?)+",
+      "pattern": "(?m)^\\**Files:\\**\\s*$\\n(?:\\s*[`\\-*].*\\n?)+",
       "why": "plan must carry a Files: header naming paths"
     },
     {
