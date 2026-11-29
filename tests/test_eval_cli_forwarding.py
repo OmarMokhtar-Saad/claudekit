@@ -64,3 +64,20 @@ def test_existing_flags_unchanged(captured):
     assert argv[0] == sys.executable
     assert argv[1].endswith("run-evals.py")
     assert argv[2:] == ["--list", "--dry-run", "--only", "x"]
+
+
+@pytest.mark.skipif(
+    "--trials" not in (REPO / "scripts" / "run-evals.py").read_text(encoding="utf-8"),
+    reason="run-evals.py lacks --trials",
+)
+def test_dry_run_trials_json_end_to_end():
+    import os
+
+    env = dict(os.environ, PYTHONPATH=str(REPO / "src"), CK_RAW_OUTPUT="1")
+    proc = subprocess.run(
+        [sys.executable, "-c", "from claudekit.cli.main import main; main()", "eval", "--dry-run", "--trials", "3", "--json"],
+        cwd=REPO, env=env, capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    # --dry-run prints a text summary and ignores --json (run-evals.py:712); no model call.
+    assert "No agents were run" in proc.stdout

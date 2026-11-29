@@ -140,7 +140,16 @@ Unset defaults to `standard`.
 |------|-------|---------|
 | `post-tool-use.sh` | PostToolUse (Edit/Write/Bash) | Records file modifications |
 | `command-log-audit.sh` | PostToolUse (Bash) | Appends an audit log of executed commands (background) |
-| `operations/scripts/output_filter.py` | PostToolUse (Bash) | Rewrites noisy command **stdout** before Claude sees it (see below) |
+| `output_filter.py` (`.claude/hooks/output_filter.py`) | PostToolUse (Bash) | Rewrites noisy command **stdout** before Claude sees it (see below) |
+| `post-edit-diagnostics.py` | PostToolUse (Edit/Write/MultiEdit) | Advisory ruff diagnostics on the edited file. **Unwired**: owner settings row pending (E3) |
+| `loop-detect.py` | PostToolUse (all) | Advisory warning on the 3rd identical call in the last 20. **Unwired**: owner settings row pending (F3) |
+| `brief-contract-gate.py` | PreToolUse (Agent/Task, via dispatch) | Blocks only under `strict`; checks the subagent brief contract |
+
+Owner-applied settings rows (keep a `.bak`; rollback `cp .claude/settings.json.bak .claude/settings.json`):
+E2 (on hold until a real Grep payload is captured) changes the `output_filter.py` matcher `"Bash"` to `"Bash|Grep"`;
+E3 adds a PostToolUse row, matcher `"Edit|Write"`, command `python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/post-edit-diagnostics.py"`;
+F3 adds a PostToolUse row, matcher `""`, command `python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/loop-detect.py"`.
+Revert any of them by restoring the previous matcher or deleting the row.
 
 ### Output filtering (`output_filter.py`)
 

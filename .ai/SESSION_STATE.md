@@ -1,6 +1,12 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-11-29 -- harness ops integration (I1, worktree `claudekit-wt-ops-int`).**
+Merged: ops-docs #82, ops-context #83, ops-evals #81, ops-agents acdffc80. Docs now carry rows for
+`post-edit-diagnostics.py` and `loop-detect.py` (unwired) and `brief-contract-gate.py`, the E5 pointer-then-read note and
+the E2/E3/F3 owner snippets. NO owner settings rows applied (reflection-gate, untrusted-ingest-gate, loop-detect,
+post-edit-diagnostics); E2 is on hold. The plan's "SESSION_STATE.md:108 fix" could not be located and was skipped.
+
 **2026-11-29 -- harness security integration (branch `harness/sec-int`, S-I1).**
 Branches sec-a (#84), sec-b (#86), sec-g (#89) are merged. Wiring state read from `.claude/settings.json`: the three
 credential `permissions.deny` entries are applied; the Stop and SubagentStop `reflection-gate` entries (owner decision
