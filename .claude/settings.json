@@ -7,7 +7,6 @@
       "Artifact",
       "ArtifactComments",
       "ArtifactData",
-      "Glob",
       "TodoWrite",
       "CronCreate",
       "CronDelete",

@@ -15,7 +15,7 @@ KIT_SETTINGS = ROOT / ".claude" / "settings.json"
 sys.path.insert(0, str(ROOT / "src"))
 from claudekit import skill_fit  # noqa: E402
 
-EXPECTED_DENY = {"Artifact", "Glob", "TodoWrite", "NotebookEdit", "Workflow"}
+EXPECTED_DENY = {"Artifact", "TodoWrite", "NotebookEdit", "Workflow"}
 
 
 def install(target, *args):
