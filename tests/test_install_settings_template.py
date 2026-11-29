@@ -75,3 +75,10 @@ def test_project_values_for_the_three_keys_win_on_reinstall(tmp_path):
     # verbatim: the kit's entries are not merged back in behind the project's choice
     assert got["skillOverrides"] == {"anthropic-skills:docx": "off", "brainstorming": "on"}
     assert got["hooks"] == json.loads(KIT_SETTINGS.read_text())["hooks"]
+
+
+def test_template_denies_credential_reads():
+    # Owner-applied settings entries (plan B3-lite (b)); red until applied.
+    kit = json.loads(KIT_SETTINGS.read_text())
+    deny = set(kit["permissions"]["deny"])
+    assert {"Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(**/.env)"} <= deny

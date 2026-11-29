@@ -189,7 +189,7 @@ def _baseline_source(ref: str, repo_root: Path) -> Optional[str]:
 
 
 # One trigger per DANGEROUS_PATTERNS label. Combinatorics over ALPHABET reach exactly ONE of
-# the seventeen, so without these a change deleting sixteen dangerous patterns passed the gate -
+# the twenty-seven, so without these a change deleting sixteen dangerous patterns passed the gate -
 # measured in review, not hypothesised. `test_every_dangerous_pattern_has_a_probe` fails when a
 # pattern is added here without one, so the corpus cannot silently fall behind the module.
 PATTERN_PROBES = [
@@ -211,6 +211,16 @@ PATTERN_PROBES = [
     "git checkout -- .",
     "git checkout .",
     "git stash drop",
+    "git push --force origin main",
+    "echo key >> ~/.ssh/config",
+    "echo key >> authorized_keys",
+    "docker run --privileged alpine",
+    "kubectl delete ns prod",
+    "npm publish",
+    "python3 -c 'import shutil; shutil.rmtree(\"x\")'",
+    "node -e 'require(\"fs\").rmSync(\"x\")'",
+    "find . -ok rm {} ;",
+    "git branch -D main",
 ]
 
 
@@ -225,7 +235,7 @@ def protection_probes(baseline) -> List[str]:
     """
     blocklist = getattr(baseline, "BLOCKLIST", None)
     if not blocklist:
-        # Silently probing only the 17 pattern triggers would be the C1 blind spot again, one
+        # Silently probing only the 27 pattern triggers would be the C1 blind spot again, one
         # attribute rename away. A baseline with no blocklist cannot be compared for blocklist
         # protections at all, so say so: run() turns this into a SKIP naming the cause, and
         # --require-baseline decides whether a skip is acceptable.

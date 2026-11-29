@@ -292,3 +292,45 @@ class TestDeleteMarker:
         _git(proj, 'add', 'app.py')
         for cmd in ('rm -rf build', 'git rm --cached app.py'):
             assert _hook(proj, 'shell-write-gate.py', _bash(proj, cmd), profile).returncode == 0
+
+
+@pytest.mark.parametrize('profile', PROFILES)
+class TestNonKitHookPaths:
+    """B4: hook paths are denied outright in non-kit repos; the kit is unchanged."""
+
+    def test_hook_edit_denied_in_nonkit(self, proj, profile):
+        payload = _edit(proj, path='.claude/hooks/lib.sh', old='a', new='b')
+        r = _hook(proj, 'plan-gate.sh', payload, profile)
+        assert r.returncode == 2 and 'PROTECTED PATH' in r.stderr
+
+    def test_git_hooks_denied_in_nonkit(self, proj, profile):
+        payload = _edit(proj, path='.git/hooks/pre-commit', old='a', new='b')
+        r = _hook(proj, 'plan-gate.sh', payload, profile)
+        assert r.returncode == 2 and 'PROTECTED PATH' in r.stderr
+
+    def test_approved_plan_authorises_github_workflow_edit(self, proj, profile):
+        wf = proj / '.github' / 'workflows'
+        wf.mkdir(parents=True)
+        (wf / 'ci.yml').write_text('a: 1\n')
+        _approve(proj, files='`.github/workflows/ci.yml`')
+        payload = _edit(proj, path='.github/workflows/ci.yml', old='a: 1', new='a: 2')
+        assert _hook(proj, 'plan-gate.sh', payload, profile).returncode == 0
+
+    def test_kit_repo_allows_hook_edit(self, proj, profile):
+        (proj / 'pyproject.toml').write_text('[project]\nname = "claudekit-agents"\n')
+        # written directly: the hook itself denies writes to plan-gate.globs
+        (proj / '.claude' / 'plan-gate.globs').write_text('.claude/hooks/*\n')
+        payload = _edit(proj, path='.claude/hooks/lib.sh', old='a', new='b')
+        r = _hook(proj, 'plan-gate.sh', payload, profile)
+        assert r.returncode == 2
+        assert 'NO APPROVED PLAN COVERS THIS EDIT' in r.stderr
+        assert 'PROTECTED PATH' not in r.stderr
+        _approve(proj, files='`.claude/hooks/lib.sh`')
+        assert _hook(proj, 'plan-gate.sh', payload, profile).returncode == 0
+
+    def test_approved_plan_does_not_override_hooks_deny(self, proj, profile):
+        _approve(proj, files='`.claude/hooks/lib.sh`, `.git/hooks/pre-commit`')
+        for rel in ('.claude/hooks/lib.sh', '.git/hooks/pre-commit'):
+            payload = _edit(proj, path=rel, old='a', new='b')
+            r = _hook(proj, 'plan-gate.sh', payload, profile)
+            assert r.returncode == 2 and 'PROTECTED PATH' in r.stderr, rel

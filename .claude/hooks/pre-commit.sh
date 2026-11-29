@@ -221,6 +221,35 @@ run_build() {
     return 0
 }
 
+# Advisory only (never changes the exit code; no auto review per the Token Policy):
+# WARN when the commit stages a non-doc file and the newest recorded plan review is
+# missing or is not APPROVED with score >= 90.
+check_review_record() {
+    local staged verdict
+    staged=$(git diff --cached --name-only 2>/dev/null | grep -vE '\.(md|txt|rst)$' || true)
+    [ -z "$staged" ] && return 0
+    command -v python3 &>/dev/null || return 0
+    verdict=$(python3 -c "
+import glob, json, os, sys
+best = None
+for f in glob.glob(os.path.join(sys.argv[1], '.claude', 'reports', 'reviews', '*.plan.json')):
+    try:
+        d = json.load(open(f))
+    except Exception:
+        continue
+    if isinstance(d, dict) and (best is None or str(d.get('recorded_utc', '')) > str(best.get('recorded_utc', ''))):
+        best = d
+if best is None:
+    print('no recorded plan review')
+elif best.get('decision') != 'APPROVED' or not isinstance(best.get('score'), int) or best['score'] < 90:
+    print('newest plan review is %s/%s' % (best.get('score'), best.get('decision')))
+" "$CK_ROOT" 2>/dev/null || true)
+    if [ -n "$verdict" ]; then
+        log "WARN" "review-record: $verdict (need APPROVED >= 90 before committing code); advisory only"
+    fi
+    return 0
+}
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -233,6 +262,9 @@ main() {
     if ! check_secrets; then
         exit_code=1
     fi
+
+    # Advisory review-record check (warns only)
+    check_review_record
 
     # Run build if source files changed
     if ! run_build; then
