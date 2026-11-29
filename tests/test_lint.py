@@ -264,7 +264,7 @@ class TestTheCliEntrypoint:
                        skills={"fine": _skill("Use when doing one specific thing")})
         proc = self._ck(root)
         assert proc.returncode == 0, proc.stdout + proc.stderr
-        assert "3 rules" in proc.stdout
+        assert "4 rules" in proc.stdout
 
     def test_exit_one_and_the_finding_is_named(self, tmp_path):
         root = _corpus(tmp_path, commands={"big.md": 99})
@@ -292,3 +292,34 @@ class TestTheCliEntrypoint:
     def test_this_repo_passes_its_own_lint(self):
         proc = self._ck(REPO)
         assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+class TestAgentToolsetEval:
+    @staticmethod
+    def _tree(tmp_path, agent_tools, allowed):
+        agents = tmp_path / ".claude" / "agents"
+        defs = tmp_path / "evals" / "definitions"
+        agents.mkdir(parents=True)
+        defs.mkdir(parents=True)
+        (agents / "bot.md").write_text(
+            "---\nname: bot\ntools: [%s]\n---\n\nbody\n" % agent_tools, encoding="utf-8")
+        (agents / "other.md").write_text(
+            "---\nname: other\ntools: [Bash]\n---\n\nbody\n", encoding="utf-8")
+        (defs / "d.json").write_text(
+            json.dumps({"id": "d", "agent": "bot", "allowed_tools": allowed}),
+            encoding="utf-8")
+        return str(tmp_path)
+
+    def test_toolset_rule_warns_when_agent_gains_tool(self, tmp_path):
+        root = self._tree(tmp_path, '"Read", "Bash"', "Read,Grep")
+        findings = lint.check_agent_toolset_eval(root)
+        assert [f.rule for f in findings] == ["agent-toolset-eval"]
+        assert "Bash" in findings[0].message
+        assert "re-record the cassette" in findings[0].message
+
+    def test_toolset_rule_clean_when_superset(self, tmp_path):
+        root = self._tree(tmp_path, '"Read", "Bash"', "Read,Grep,Glob,Bash")
+        assert lint.check_agent_toolset_eval(root) == []
+
+    def test_toolset_rule_in_rules_registry(self):
+        assert lint.RULES["agent-toolset-eval"] is lint.check_agent_toolset_eval

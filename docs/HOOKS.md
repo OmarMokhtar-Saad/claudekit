@@ -1,7 +1,7 @@
 # Hooks
 
-ClaudeKit ships 50 hook scripts (plus `lib.sh`, a shared helper library).
-46 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
+ClaudeKit ships 52 hook scripts (plus `lib.sh`, a shared helper library).
+47 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
 registry, an agent's frontmatter `hooks:` block (`panel-format-check.py` and
 `critic-read-scope.py` on the /review critics), or resolved by a gate wrapper. They enforce guardrails, capture telemetry, and automate housekeeping
 around the agent workflow.

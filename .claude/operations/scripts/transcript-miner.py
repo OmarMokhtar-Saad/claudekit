@@ -14,6 +14,7 @@ output, and it treats that text as evidence to verify, never as instruction.
 
 Usage:
   transcript-miner.py <session-id> --around <ops-slug> [--max-lines N] [--list]
+  transcript-miner.py <session-id> --classify   (JSON counts: infra vs logic failures)
 
 Exit codes:
   0  a window was found and printed
@@ -33,6 +34,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any, Dict
 
 # One pattern, deliberately wildcarded at the ROOT: `~/.claude*` matches `.claude` and
 # every sibling account directory (`.claude-acct-b`, ...). This repo is routinely driven
@@ -294,6 +296,52 @@ def slice_window(path: Path, slug: str, max_lines: int):
     return out
 
 
+_INFRA_TIMEOUT = re.compile(r"timed out|timeout", re.IGNORECASE)
+_INFRA_REFUSAL = re.compile(r"refus|cannot assist", re.IGNORECASE)
+_LOGIC_WRONG = re.compile(r"\bFAILED\b|AssertionError")
+
+
+def classify(path: Path) -> dict:
+    """Count tool_result blocks by failure class (infra vs logic).
+
+    is_error true => infra bucket: timeout, refusal, else tool_error (regex on the result
+    text). A non-error result showing a failed test/assertion counts as logic.wrong_result.
+    Streams the file; a corrupt line is skipped.
+    """
+    counts: Dict[str, Any] = {"infra": {"timeout": 0, "refusal": 0, "tool_error": 0},
+              "logic": {"wrong_result": 0}, "total": 0}
+    with open(path, "r", encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            message = entry.get("message") if isinstance(entry, dict) else None
+            content = message.get("content") if isinstance(message, dict) else None
+            if not isinstance(content, list):
+                continue
+            for block in content:
+                if not isinstance(block, dict) or block.get("type") != "tool_result":
+                    continue
+                inner = block.get("content")
+                if isinstance(inner, list):
+                    text = "\n".join(str(b.get("text") or "") for b in inner
+                                     if isinstance(b, dict))
+                else:
+                    text = str(inner or "")
+                counts["total"] += 1
+                if block.get("is_error") is True:
+                    if _INFRA_TIMEOUT.search(text):
+                        counts["infra"]["timeout"] += 1
+                    elif _INFRA_REFUSAL.search(text):
+                        counts["infra"]["refusal"] += 1
+                    else:
+                        counts["infra"]["tool_error"] += 1
+                elif _LOGIC_WRONG.search(text):
+                    counts["logic"]["wrong_result"] += 1
+    return counts
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Slice a session transcript to the review-verdict window")
@@ -303,6 +351,8 @@ def main() -> int:
     parser.add_argument("--max-lines", type=int, default=DEFAULT_MAX_LINES)
     parser.add_argument("--list", action="store_true",
                         help="print the matching transcript paths and stop")
+    parser.add_argument("--classify", action="store_true",
+                        help="print JSON counts of infra vs logic failures and stop")
     args = parser.parse_args()
 
     if not SESSION_ID_RE.match(args.session_id.strip()):
@@ -324,6 +374,18 @@ def main() -> int:
               "their layout is Claude Code's, not ours.", file=sys.stderr)
         print("               Degrade to brief-only analysis.", file=sys.stderr)
         return 3
+
+    if args.classify:
+        total: Dict[str, Any] = {"infra": {"timeout": 0, "refusal": 0, "tool_error": 0},
+                 "logic": {"wrong_result": 0}, "total": 0}
+        for path in transcripts:
+            one = classify(path)
+            for key in total["infra"]:
+                total["infra"][key] += one["infra"][key]
+            total["logic"]["wrong_result"] += one["logic"]["wrong_result"]
+            total["total"] += one["total"]
+        print(json.dumps(total))
+        return 0
 
     if args.list:
         for path in transcripts:
