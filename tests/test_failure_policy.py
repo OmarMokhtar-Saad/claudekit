@@ -31,6 +31,9 @@ FAIL_OPEN_BY_DESIGN = {
 # Shrink-only: blocking hooks found open in discovery and NOT fixed by this plan.
 UNRESOLVED_FAIL_OPEN: set = {"panel-guard", "team-edit-gate"}
 
+# Hooks that are inert outside the strict profile; fail-closed is asserted where they run.
+STRICT_ONLY = {"brief-contract-gate"}
+
 MALFORMED = "{not json"
 
 
@@ -43,7 +46,8 @@ def _run(row):
     scratch = Path(os.environ.get("TMPDIR", "/tmp"))
     cwd = Path(_tmpdir())
     (cwd / ".claude" / "hooks").mkdir(parents=True)
-    env = dict(os.environ, ECC_HOOK_PROFILE="standard", CLAUDE_PROJECT_DIR=str(cwd),
+    profile = "strict" if row["id"] in STRICT_ONLY else "standard"
+    env = dict(os.environ, ECC_HOOK_PROFILE=profile, CLAUDE_PROJECT_DIR=str(cwd),
                CLAUDEKIT_HOOK_LOG=str(cwd / "hooks.log"))
     del scratch
     argv = [row["runner"], str(HOOKS / row["file"])] + list(row.get("args", []))

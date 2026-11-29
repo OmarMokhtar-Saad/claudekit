@@ -1,7 +1,7 @@
 ---
 name: spawn
 description: Launch parallel background agents for concurrent task execution
-usage: /spawn <task-description> [--status] [--collect] [--max=N]
+usage: /spawn <task-description> [--status] [--collect] [--max=N (1-5)]
 args:
   task-description:
     description: Natural language description of the task to spawn
@@ -13,9 +13,9 @@ args:
     description: Collect and merge results from completed agents
     required: false
   max:
-    description: Maximum concurrent agents (default 10)
+    description: Maximum concurrent agents (default 5; hard cap 5)
     required: false
-    default: "10"
+    default: "5"
 ---
 
 # /spawn - Parallel Agent Launcher
@@ -28,15 +28,30 @@ The agent type is automatically determined from the task description:
 
 | Keywords in Task | Agent Type | Description |
 |------------------|------------|-------------|
-| test, spec, coverage | `test-agent` | Writes and runs tests |
-| fix, bug, error, issue | `fix-agent` | Diagnoses and fixes bugs |
-| review, audit, check | `review-agent` | Reviews code quality |
-| refactor, clean, improve | `refactor-agent` | Restructures code |
-| document, docs, readme | `docs-agent` | Writes documentation |
-| security, vulnerability, CVE | `security-agent` | Security analysis |
-| performance, optimize, speed | `perf-agent` | Performance optimization |
-| deploy, ship, release | `deploy-agent` | Deployment operations |
-| general (no match) | `task-agent` | General-purpose agent |
+| test, spec, coverage | `tester` | Writes and runs tests |
+| fix, bug, error, issue | `debugger` | Diagnoses and fixes bugs |
+| review, audit, check | `code-reviewer` | Reviews code quality |
+| refactor, clean, improve | `refactor-cleaner` | Restructures code |
+| document, docs, readme | `docs` | Writes documentation |
+| security, vulnerability, CVE | `security-scanner` | Security analysis |
+| performance, optimize, speed | `performance-optimizer` | Performance optimization |
+| deploy, ship, release | `gitOps` | Deployment operations |
+| general (no match) | `coordinator` | General-purpose agent |
+
+## Effort scaling
+
+| Task shape | Agents |
+|------------|--------|
+| One simple, self-contained task | 1 |
+| Comparison or independent options | 2-4 |
+| Hard ceiling (worktree cap) | 5 |
+
+## Brief Contract
+
+Every spawned agent gets a brief with `## Objective`, `## Done when`, `## Scope` and
+`## Report` headings. The Report section says: reply at most 300 words (conclusion,
+file:line refs, key facts); anything longer goes to a scratchpad file and the reply gives
+its path.
 
 ## Actions
 
@@ -45,7 +60,7 @@ The agent type is automatically determined from the task description:
 **Algorithm:**
 1. Parse the task description.
 2. Auto-detect the agent type from keywords.
-3. Check current agent count against max limit (default 10).
+3. Check current agent count against max limit (default 5).
 4. If at limit, report error and list running agents.
 5. Generate agent ID: `agent-<type>-<timestamp>-<random4>`.
 6. Create agent work branch: `spawn/<agent-id>`.
@@ -58,7 +73,7 @@ The agent type is automatically determined from the task description:
    ```json
    {
      "id": "agent-test-1710000000-a1b2",
-     "type": "test-agent",
+     "type": "tester",
      "task": "Write unit tests for src/auth/",
      "status": "running",
      "branch": "spawn/agent-test-1710000000-a1b2",
@@ -76,15 +91,7 @@ The agent type is automatically determined from the task description:
 1. Read `.claude/spawn-registry.json`.
 2. For each registered agent, check if the process is still running.
 3. Update status: `running`, `completed`, `failed`, `timeout`.
-4. Display a status board:
-   ```
-   SPAWN STATUS BOARD
-   ==================
-   ID                            | Type          | Status    | Duration | Task
-   agent-test-1710000000-a1b2    | test-agent    | running   | 2m 30s   | Write unit tests for src/auth/
-   agent-fix-1710000100-c3d4     | fix-agent     | completed | 5m 12s   | Fix auth token refresh bug
-   agent-review-1710000200-e5f6  | review-agent  | failed    | 1m 03s   | Review PR #42 changes
-   ```
+4. Display a status board (columns: ID, Type, Status, Duration, Task).
 5. Show summary: total, running, completed, failed.
 
 ### `--collect`: Collect Results
@@ -96,21 +103,7 @@ The agent type is automatically determined from the task description:
    a. Read the agent's log file for results.
    b. Check if the agent's branch has commits.
    c. Generate a diff summary of changes on the branch.
-4. Present a unified results report:
-   ```
-   SPAWN RESULTS
-   =============
-
-   ## agent-test-1710000000-a1b2 (test-agent) - COMPLETED
-   Branch: spawn/agent-test-1710000000-a1b2
-   Changes: 3 files added, 1 modified
-   Summary: Added 15 unit tests for auth module. Coverage increased 12% -> 78%.
-
-   ## agent-fix-1710000100-c3d4 (fix-agent) - COMPLETED
-   Branch: spawn/agent-fix-1710000100-c3d4
-   Changes: 2 files modified
-   Summary: Fixed token refresh race condition. Added retry logic.
-   ```
+4. Present a unified results report: per agent its ID, type, branch, changed files and a one-line summary.
 5. Offer to merge completed branches into the current branch.
 6. Mark collected agents as `collected` in the registry.
 
@@ -121,14 +114,14 @@ The agent type is automatically determined from the task description:
 ```json
 {
   "version": 1,
-  "max_concurrent": 10,
+  "max_concurrent": 5,
   "agents": []
 }
 ```
 
 ## Constraints
 
-- Maximum 10 concurrent agents (configurable with `--max`).
+- Maximum 5 concurrent agents (the worktree cap, `MAX_WORKTREES` in worktree-manager.py; `--max` can only lower it).
 - Each agent gets its own git branch to avoid conflicts.
 - Agents inherit the project's `.claude/settings.json` and skills.
 - Agent logs are stored in `.claude/spawn-logs/` for debugging.

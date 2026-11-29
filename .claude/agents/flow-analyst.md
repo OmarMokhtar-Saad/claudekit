@@ -70,6 +70,13 @@ Two orthogonal axes per brief:
   shows; leaving a round unclassified is a correct answer and `stats --by-type` reports
   it as unclassified rather than imputing it.
 
+**Infra vs logic.** Before blaming a brief, separate failures the agent could not have
+fixed from failures it caused: `transcript-miner.py <session-id> --classify` prints JSON
+counts (`infra`: timeout / refusal / tool_error; `logic`: wrong_result; `total`). Infra
+failures are not defects of the brief; count them apart and never fold them into a defect
+type. Judge calibration: seed a known error into a sample and check you flag it before
+trusting your own calls. Red-then-green stays documented only; it is not a gate here.
+
 **Exclude every row whose `verdict_origin` is `gate-token`, `reconstructed` OR `owner` from
 any score-trend claim** (`reconstructed` rows come from `rejections backfill`: mined out of a
 transcript, never recorded at the time, and `source: backfill` marks them; `owner` rows are a

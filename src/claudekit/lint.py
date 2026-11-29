@@ -28,6 +28,7 @@ import json
 import os
 import re
 from itertools import combinations
+from typing import List
 
 #: A command added after the ratchet was recorded must fit the spec's target.
 NEW_COMMAND_BUDGET = 40
@@ -349,10 +350,67 @@ def check_duplicate_triggers(root):
     return findings
 
 
+_AGENT_TOOLS_RE = re.compile(r'(?m)^tools:[ \t]*(\S.*?)[ \t]*$')
+
+
+def _agent_tools(text):
+    """Tools in an agent's frontmatter `tools:` line (agents use `tools:`, not
+    `allowed-tools:`, so `declared_tools` does not see them)."""
+    match = _AGENT_TOOLS_RE.search(_frontmatter(text))
+    if not match:
+        return set()
+    tools = set()
+    for raw in match.group(1).replace("|", ",").split(","):
+        name = _normalise_tool(raw)
+        if name:
+            tools.add(name)
+    return tools
+
+
+def check_agent_toolset_eval(root):
+    """An eval definition must allow every tool its agent declares.
+
+    A cassette recorded with a narrower tool set than the agent now holds no longer
+    tests the agent. Agents without a definition are not flagged.
+    """
+    findings: List[Finding] = []
+    defs_dir = os.path.join(root, "evals", "definitions")
+    if not os.path.isdir(defs_dir):
+        return findings
+    for name in sorted(os.listdir(defs_dir)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(defs_dir, name)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        agent = data.get("agent") if isinstance(data, dict) else None
+        if not isinstance(agent, str) or not agent:
+            continue
+        agent_path = os.path.join(root, ".claude", "agents", agent + ".md")
+        try:
+            with open(agent_path, encoding="utf-8") as handle:
+                declared = _agent_tools(handle.read())
+        except OSError:
+            continue
+        raw = data.get("allowed_tools") or ""
+        allowed = {_normalise_tool(t) for t in str(raw).replace("|", ",").split(",")}
+        missing = sorted(declared - allowed)
+        if missing:
+            findings.append(Finding(
+                "agent-toolset-eval", os.path.relpath(path, root),
+                "agent %s declares %s but allowed_tools omits them; widen the "
+                "definition and re-record the cassette." % (agent, ", ".join(missing))))
+    return findings
+
+
 RULES = {
     "command-budget": check_command_budget,
     "skill-agent-costume": check_skill_agent_costume,
     "duplicate-triggers": check_duplicate_triggers,
+    "agent-toolset-eval": check_agent_toolset_eval,
 }
 
 

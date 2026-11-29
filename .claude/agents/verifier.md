@@ -145,7 +145,9 @@ release prep, or the coordinator asks for an audit-grade pass).
 3. Identify any newly failing tests (regressions)
 4. Identify new test files and run them separately
 5. Assess test quality by applying the verification-gap-lens Demonstration and mutation proof
-6. Score based on results
+6. Run one end-to-end check of the changed behaviour; save its output under `.claude/runtime/` and report it on the `Artifact:` line (command + output path)
+7. Read logs through `tail -n 80 <file>`, never whole
+8. Score based on results
 ```
 
 ### Phase 4: Coverage Analysis
@@ -281,6 +283,7 @@ TESTS:
   Failed:    <N>
   Skipped:   <N>
   New Tests: <N> added, <N> passing
+  Artifact:  <end-to-end command> -> <captured-output path under .claude/runtime/>
   Score: [████████████████████████░] 95/100
 
 COVERAGE:
