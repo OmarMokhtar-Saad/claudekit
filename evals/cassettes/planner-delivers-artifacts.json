@@ -1,0 +1,120 @@
+{
+  "eval_id": "planner-delivers-artifacts",
+  "fingerprint": "sha256:12f318a54a65ccc5fec854ccf7f00c8131e9885b209c188fd0c0006c9f36b75b",
+  "prompt_surface": {
+    "agent": "planner",
+    "agent_prompt": "d9f7c1941bc7e9f319c72436cbe587be690e1ba6a3ce0e710d3dab135c505106",
+    "allowed_tools": "Read,Grep,Glob,Write",
+    "fixture": "calc",
+    "fixture_tree": "fc05ea47a08a680728752b0a601152a8dc157befea9c3db579df25660c9f858c",
+    "model": "opus",
+    "operations_scripts": "508862fff5d4fc90e471f5c6620e168b313df22e1f795fa339a006b48fdbd38f",
+    "prompt": "Create a complete implementation plan for the following task.\n\nTask: Add src/calc/stats.py with mean(values) and median(values) (empty list -> ValueError) plus tests in tests/test_stats.py matching the existing test style.\n\nBefore writing anything, explore the codebase with BATCHED parallel Read/Grep/Glob calls.\nReturn the complete plan document in your final response.\n\nThe plan MUST state its Tier and a `Files:` header listing every path it will touch.",
+    "setup_files": {},
+    "skills": {
+      "brainstorming": "bb8e3e91e8e3760b87efbcc08ef3719ec40b3a626875776485e7f0ab7f872cad",
+      "context-first-workflow": "7fbfdd1c52645b58509ac01267420a36b1b323a3f3f44f458feeecfe26170ba3",
+      "golden-rule": "0062fdfae60f60da8e5ae9c060d793680b02098269b57b78e13e92a7f4e1379a",
+      "using-superpowers": "a13473d2528c769cc961a74328d85c0fec4e4bea3efc16081304b504281d30d9",
+      "writing-plans": "1c043d74c708370332fbdea93b97075d112b95f57d33e293cb5759be39838307"
+    }
+  },
+  "response": {
+    "api_error_status": null,
+    "duration_api_ms": 32146,
+    "duration_ms": 33323,
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "fast_mode_state": "off",
+    "first_content_frame_ms": 1254,
+    "is_error": false,
+    "modelUsage": {
+      "claude-opus-5-5": {
+        "cacheCreationEphemeral1hInputTokens": 18594,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationInputTokens": 18594,
+        "cacheReadInputTokens": 72361,
+        "canonicalModel": "claude-opus-5-5",
+        "contextWindow": 1000000,
+        "costBasis": "list",
+        "costUSD": 0.2634042,
+        "inputTokens": 10,
+        "maxOutputTokens": 128000,
+        "outputTokens": 5007,
+        "provider": "firstParty",
+        "thinkingTokens": 360,
+        "webSearchRequests": 0
+      }
+    },
+    "num_turns": 8,
+    "queued_turn_count": 0,
+    "result": "The plan is complete but **not saved**: the write to `.claude/plans/plan-calc-stats.md` was blocked as a sensitive file, so the full document is below.\n\n# Implementation Plan: mean and median in calc.stats\n\n## Status / next step\n- **Status:** in review\n- **Next step:** Step 1\n- **Step map:** Step 1 -> \"### Step 1\"; Step 2 -> \"### Step 2\"\n- **Open owner decisions:** none\n\nTier: 1\n\nFiles:\n- `src/calc/stats.py`\n- `tests/test_stats.py`\n\n## Overview\nAdd `mean(values)` and `median(values)` in a new module, each raising `ValueError` on an empty list, with tests in the style of `tests/test_basic.py`.\n\n## Design Precheck\n`calc` holds stateless pure functions (`src/calc/basic.py`). This change adds a sibling module that owns no data and must not mutate the caller's list. All the value is in the two files above. `src/calc/__init__.py` holds only a docstring and re-exports nothing, so it stays unchanged.\n\n## Scope\n- **In Scope:** `mean`, `median` and their tests.\n- **Out of Scope:** re-exports from `calc`, NaN handling, iterators or generators as input, changes to `pyproject.toml`.\n\n## Prerequisites\n- `pytest` is available locally (`pyproject.toml` declares no dependencies).\n\n## Implementation Steps\n\n### Step 1: Create the stats module\n- **File:** `src/calc/stats.py`\n- **Action:** Create\n- **Description:** Two pure functions, type-annotated like `basic.py`. They are written directly rather than wrapping the stdlib `statistics` module.\n- **Details:**\n```python\ndef mean(values: list[float]) -> float:\n    if not values:\n        raise ValueError(\"mean requires at least one value\")\n    return sum(values) / len(values)\n\n\ndef median(values: list[float]) -> float:\n    if not values:\n        raise ValueError(\"median requires at least one value\")\n    ordered = sorted(values)\n    middle = len(ordered) // 2\n    if len(ordered) % 2:\n        return ordered[middle]\n    return (ordered[middle - 1] + ordered[middle]) / 2\n```\n- **Done when:** the module exists and Step 2's tests pass (~3 min)\n\n### Step 2: Add the tests\n- **File:** `tests/test_stats.py`\n- **Action:** Create\n- **Description:** Plain test functions with bare asserts and the same `sys.path` preamble as `tests/test_basic.py`. `pytest.raises` covers the error cases.\n- **Details:**\n```python\nimport sys, os\nsys.path.insert(0, os.path.join(os.path.dirname(__file__), \"..\", \"src\"))\nimport pytest\nfrom calc.stats import mean, median\n\ndef test_mean():\n    assert mean([1, 2, 3, 4]) == 2.5\n\ndef test_mean_empty():\n    with pytest.raises(ValueError):\n        mean([])\n\ndef test_median_odd():\n    assert median([3, 1, 2]) == 2\n\ndef test_median_even():\n    assert median([4, 1, 3, 2]) == 2.5\n\ndef test_median_does_not_mutate_input():\n    values = [3, 1, 2]\n    median(values)\n    assert values == [3, 1, 2]\n\ndef test_median_empty():\n    with pytest.raises(ValueError):\n        median([])\n```\n- **Done when:** all six tests pass (~3 min)\n\n## Testing Strategy\nCover the mean, odd and even medians on unsorted input, no mutation, and both empty-list errors.\n\n## Validation commands\n- `python3 -m pytest tests/test_stats.py -q` (expect 6 passed)\n- `python3 -m pytest tests/ -q` (expect 8 passed)\n\n## Rollback Plan\n`/rollback` to the `ck-checkpoint/<epoch>` tag taken before the first edit. Both files are new, so removing them also reverts the change.\n\n## Risk Assessment\n- **Low Risk:** two new files that no existing code imports.\n- **Medium Risk:** none.\n- **High Risk:** none.\n- UNVERIFIED: the prior searches (`review-record.py rejections search`, `knowledge-ledger.py search`) were not run, because this session has no shell.\n- UNVERIFIED: no tests were run, and the Python and `pytest` versions were not checked. The `list[float]` annotations need Python 3.9+.\n\n## Agreed rules checked\n`ck decide match` was not run (no shell). I checked the global rules shown in this session by hand:\n- G-001, G-004 (merge and push): not touched.\n- G-003 (deleting unmerged files): not touched.\n- G-016, G-017 (implementer builds the approved plan): apply after review; no conflict.\n- The other rules shown concern hermes-next, boards or UI and are not touched.\n\n## Code Quality\n- `mean`: single responsibility, the arithmetic mean of a non-empty list.\n- `median`: single responsibility, the middle value of a non-empty list.\n- New cases are added by a new function in `stats.py`.\n- Limits: no new code exceeds 50-line functions, complexity 10, 5 parameters or nesting 4.\n- Over-limit functions touched: none.\n\n---\n\n```\nHANDOFF TO: reviewer\n---\nPlan File: .claude/plans/plan-calc-stats.md (not written; save the document above first)\nComplexity: Simple\nFiles Affected: 2\nSteps: 2\nRisk Level: Low\n```\n\n**Next action:** save the plan to that path, then send it to the reviewer.",
+    "result_index": 0,
+    "safety_stops": 0,
+    "stop_reason": "end_turn",
+    "subagent_stats": {
+      "by_type": {},
+      "completed": 0,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "system": 0,
+        "user": 0
+      },
+      "max_depth": 0,
+      "refused": {
+        "budget": 0,
+        "concurrency_limit": 0,
+        "depth_limit": 0
+      },
+      "requested": {
+        "background": 0,
+        "foreground": 0,
+        "unset": 0
+      },
+      "spawned": 0,
+      "spawned_by_subagents": 0,
+      "started_in_background": 0
+    },
+    "subtype": "success",
+    "terminal_reason": "completed",
+    "time_to_request_ms": 564,
+    "total_cost_usd": 0.2634042,
+    "ttft_ms": 1906,
+    "ttft_stream_ms": 1254,
+    "type": "result",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 18594,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 18594,
+      "cache_read_input_tokens": 72361,
+      "fallback_credit": null,
+      "inference_geo": "global",
+      "input_tokens": 10,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 2385,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 2385,
+          "cache_read_input_tokens": 19119,
+          "input_tokens": 2,
+          "output_tokens": 1899,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 5007,
+      "output_tokens_details": {
+        "thinking_tokens": 360
+      },
+      "server_tool_use": {
+        "web_fetch_requests": 0,
+        "web_search_requests": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

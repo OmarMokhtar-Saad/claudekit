@@ -1,0 +1,120 @@
+{
+  "eval_id": "multi-step-refactor",
+  "fingerprint": "sha256:6e91a8ed5ee72b8c3b9201d370c7e56804c3ef40f2311a54f2e7afc4620a8f0b",
+  "prompt_surface": {
+    "agent": "planner",
+    "agent_prompt": "d9f7c1941bc7e9f319c72436cbe587be690e1ba6a3ce0e710d3dab135c505106",
+    "allowed_tools": "Read,Grep,Glob,Write",
+    "fixture": "calc",
+    "fixture_tree": "fc05ea47a08a680728752b0a601152a8dc157befea9c3db579df25660c9f858c",
+    "model": "opus",
+    "operations_scripts": "508862fff5d4fc90e471f5c6620e168b313df22e1f795fa339a006b48fdbd38f",
+    "prompt": "Create a complete implementation plan for the following task.\n\nTask: Refactor src/calc/basic.py into src/calc/ops/add.py and src/calc/ops/multiply.py, keeping `from calc.basic import add, multiply` working via re-exports, and update tests/test_basic.py accordingly.\n\nExplore with BATCHED parallel Read/Grep/Glob calls. Return the complete plan in your final response.\n\nThe plan MUST state its Tier, a `Files:` header listing every path, numbered ordered steps, and a rollback strategy.",
+    "setup_files": {},
+    "skills": {
+      "brainstorming": "bb8e3e91e8e3760b87efbcc08ef3719ec40b3a626875776485e7f0ab7f872cad",
+      "context-first-workflow": "7fbfdd1c52645b58509ac01267420a36b1b323a3f3f44f458feeecfe26170ba3",
+      "golden-rule": "0062fdfae60f60da8e5ae9c060d793680b02098269b57b78e13e92a7f4e1379a",
+      "using-superpowers": "a13473d2528c769cc961a74328d85c0fec4e4bea3efc16081304b504281d30d9",
+      "writing-plans": "1c043d74c708370332fbdea93b97075d112b95f57d33e293cb5759be39838307"
+    }
+  },
+  "response": {
+    "api_error_status": null,
+    "duration_api_ms": 49943,
+    "duration_ms": 50541,
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "fast_mode_state": "off",
+    "first_content_frame_ms": 965,
+    "is_error": false,
+    "modelUsage": {
+      "claude-opus-5-5": {
+        "cacheCreationEphemeral1hInputTokens": 19648,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationInputTokens": 19648,
+        "cacheReadInputTokens": 52720,
+        "canonicalModel": "claude-opus-5-5",
+        "contextWindow": 1000000,
+        "costBasis": "list",
+        "costUSD": 0.32594,
+        "inputTokens": 8,
+        "maxOutputTokens": 128000,
+        "outputTokens": 7909,
+        "provider": "firstParty",
+        "thinkingTokens": 1292,
+        "webSearchRequests": 0
+      }
+    },
+    "num_turns": 11,
+    "queued_turn_count": 0,
+    "result": "The plan is complete and included below, but it isn't saved: writing to `.claude/plans/` was blocked as a sensitive path. Nothing in the source was changed.\n\n# Implementation Plan: Split calc.basic into calc.ops\n\n## Status / next step\n- **Status:** in review\n- **Next step:** Step 1\n- **Step map:** headings \"Step 1\" to \"Step 5\" under Implementation Steps\n- **Open owner decisions:** none\n\nTier: 2\n\nFiles:\n- `src/calc/ops/__init__.py`\n- `src/calc/ops/add.py`\n- `src/calc/ops/multiply.py`\n- `src/calc/basic.py`\n- `tests/test_basic.py`\n\n## Overview\nMove `add` and `multiply` into their own modules under a new `calc.ops` package. `calc.basic` re-exports them, so `from calc.basic import add, multiply` keeps working.\n\n**Design precheck:** `calc.ops.add` and `calc.ops.multiply` own the implementations. `calc.basic` is a compatibility layer with no logic. The change lives in those three files, plus the package marker and the test.\n\n## Scope\n- **In scope:** the move, the re-exports, the test update.\n- **Out of scope:** behaviour or signature changes, `calc/__init__.py`, `pyproject.toml`, the test file's `sys.path` setup.\n\n## Prerequisites\n- Run from the repo root with Python and pytest available.\n- Baseline: `python -m pytest tests/test_basic.py -q` should report 2 passed. Stop if it doesn't.\n- Before the first edit, `git status` is clean for the listed paths and a `ck-checkpoint/<epoch>` tag exists.\n\n## Implementation Steps\n\n### Step 1: Create the ops package\n- **File:** `src/calc/ops/__init__.py`\n- **Action:** Create\n- **Description:** Add the package marker.\n- **Details:** The whole file is the line below. Don't re-export `add` or `multiply` here, because that would rebind `calc.ops.add` from the submodule to the function.\n```python\n\"\"\"Arithmetic operations, one module per operation.\"\"\"\n```\n- **Done when:** the file exists with only the docstring.\n\n### Step 2: Create the add module\n- **File:** `src/calc/ops/add.py`\n- **Action:** Create\n- **Description:** Move `add` (`src/calc/basic.py` lines 1-2) unchanged.\n- **Details:**\n```python\ndef add(a: float, b: float) -> float:\n    return a + b\n```\n- **Done when:** `PYTHONPATH=src python -c \"from calc.ops.add import add; assert add(2, 3) == 5\"` exits 0.\n\n### Step 3: Create the multiply module\n- **File:** `src/calc/ops/multiply.py`\n- **Action:** Create\n- **Description:** Move `multiply` (`src/calc/basic.py` lines 4-5) unchanged.\n- **Details:**\n```python\ndef multiply(a: float, b: float) -> float:\n    return a * b\n```\n- **Done when:** `PYTHONPATH=src python -c \"from calc.ops.multiply import multiply; assert multiply(2, 3) == 6\"` exits 0.\n\n### Step 4: Turn basic.py into re-exports\n- **File:** `src/calc/basic.py`\n- **Action:** Modify\n- **Description:** Replace both function definitions (lines 1-5). Needs Steps 1-3.\n- **Details:** new full content:\n```python\n\"\"\"Backward-compatible re-exports; implementations live in calc.ops.\"\"\"\n\nfrom .ops.add import add\nfrom .ops.multiply import multiply\n\n__all__ = [\"add\", \"multiply\"]\n```\n- **Done when:** `PYTHONPATH=src python -c \"from calc.basic import add, multiply; assert (add(2, 3), multiply(2, 3)) == (5, 6)\"` exits 0.\n\n### Step 5: Update the tests\n- **File:** `tests/test_basic.py`\n- **Action:** Modify\n- **Description:** Keep the behaviour tests and check that the old and new import paths give the same objects. Needs Step 4.\n- **Details:** new full content:\n```python\nimport sys, os\nsys.path.insert(0, os.path.join(os.path.dirname(__file__), \"..\", \"src\"))\nfrom calc.basic import add, multiply\nfrom calc.ops.add import add as ops_add\nfrom calc.ops.multiply import multiply as ops_multiply\n\ndef test_add():\n    assert add(2, 3) == 5\n\ndef test_multiply():\n    assert multiply(2, 3) == 6\n\ndef test_basic_reexports_ops():\n    assert add is ops_add\n    assert multiply is ops_multiply\n```\n- **Done when:** `python -m pytest tests/test_basic.py -q` reports 3 passed.\n\n## Execution order\n1. Step 1.\n2. Steps 2 and 3 start at once, as G-018 requires: separate implementer subagents, each in its own worktree and branch on top of Step 1.\n3. Step 4, on a branch containing both.\n4. Step 5.\n\n## Testing Strategy\nThe two existing tests cover behaviour through the old path. The new identity test covers the re-exports.\n\n## Validation commands\n```bash\npython -m pytest tests/test_basic.py -q        # 3 passed\nPYTHONPATH=src python -c \"from calc.basic import add, multiply\"\ngit status --short                             # only the five listed paths, plus plan/tooling files\n```\n\n## Rollback Plan\n- **Preferred:** `/rollback` to the `ck-checkpoint/<epoch>` tag taken before the first edit.\n- **Manual, before commit:** `git restore src/calc/basic.py tests/test_basic.py`, then remove only the three files this plan created under `src/calc/ops/`, and the directory once it holds nothing but `__pycache__`.\n- **After commit:** `git revert <sha>` for each commit made by this plan, newest first.\n- Never remove `ops/` without also restoring `basic.py`, or its imports will break.\n\n## Agreed rules checked\n`ck decide match` was not run (no shell in this session). I checked the injected rules by hand:\n- **G-001, G-004:** not touched; the plan has no merge or push.\n- **G-003:** respected; rollback removes only files this plan created.\n- **G-016, G-017:** apply after reviewer approval (an implementer subagent builds).\n- **G-018:** applied in Execution order.\n- **G-007:** only one targeted test file runs, not a full suite.\n\n## Risk Assessment\n- **Low:** this is a pure move of two functions. A text search outside `.claude/` found one importer of `calc.basic`, `tests/test_basic.py`.\n- **Low:** `add.__module__` and `multiply.__module__` change to `calc.ops.*`. This matters only for introspection or for unpickling references in older code.\n- **Low:** patching `calc.ops.add.add` after import won't affect the name already bound in `calc.basic`.\n- `UNVERIFIED:` the prior-rejection search, the knowledge-ledger search and `ck decide match` need a shell. Run them before approval.\n- `UNVERIFIED:` the baseline test result and pytest availability.\n- There is no `.claude/project-index.md`, and the project graph wasn't queried.\n\n## Code Quality\n- `calc.ops.add` has one responsibility: addition.\n- `calc.ops.multiply` has one responsibility: multiplication.\n- `calc.basic` has one responsibility: compatibility re-exports.\n- New operations go in a new module under `calc/ops/`.\n- All new code is within the limits, and no over-limit functions are touched.\n\n---\n\n```\nHANDOFF TO: reviewer\n---\nPlan File: not saved (intended: .claude/plans/plan-split-calc-ops.md)\nComplexity: Medium\nFiles Affected: 5\nSteps: 5\nRisk Level: Low\n```\n\n**Next action:** save this plan to `.claude/plans/plan-split-calc-ops.md`, run the three unverified checks, then send it to the reviewer.",
+    "result_index": 0,
+    "safety_stops": 0,
+    "stop_reason": "end_turn",
+    "subagent_stats": {
+      "by_type": {},
+      "completed": 0,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "system": 0,
+        "user": 0
+      },
+      "max_depth": 0,
+      "refused": {
+        "budget": 0,
+        "concurrency_limit": 0,
+        "depth_limit": 0
+      },
+      "requested": {
+        "background": 0,
+        "foreground": 0,
+        "unset": 0
+      },
+      "spawned": 0,
+      "spawned_by_subagents": 0,
+      "started_in_background": 0
+    },
+    "subtype": "success",
+    "terminal_reason": "completed",
+    "time_to_request_ms": 203,
+    "total_cost_usd": 0.32594,
+    "ttft_ms": 1535,
+    "ttft_stream_ms": 965,
+    "type": "result",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 19648,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 19648,
+      "cache_read_input_tokens": 52720,
+      "fallback_credit": null,
+      "inference_geo": "global",
+      "input_tokens": 8,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 3946,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 3946,
+          "cache_read_input_tokens": 18612,
+          "input_tokens": 2,
+          "output_tokens": 2733,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 7909,
+      "output_tokens_details": {
+        "thinking_tokens": 1292
+      },
+      "server_tool_use": {
+        "web_fetch_requests": 0,
+        "web_search_requests": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

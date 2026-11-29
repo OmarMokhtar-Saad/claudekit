@@ -178,6 +178,34 @@ PRIVATE_RESPONSE_FIELDS = ("credential_expires_at", "permission_denials",
                            "session_id", "uuid")
 
 
+def _checked_paths(definition):
+    """Paths the eval's own checks read; nothing else is recorded or restored."""
+    return [c["path"] for c in definition["checks"]
+            if c.get("type") == "workspace_file_contains"]
+
+
+def snapshot_workspace(definition, workspace):
+    """{path: text} for the checked files the agent left behind."""
+    files = {}
+    for rel in _checked_paths(definition):
+        path = os.path.join(workspace, rel)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as fh:
+                files[rel] = fh.read()
+    return files
+
+
+def restore_workspace(definition, payload, workspace):
+    """Put the recorded files back so a replay can run the workspace checks."""
+    files = payload.get("workspace_files") or {}
+    for rel in _checked_paths(definition):
+        if rel in files:
+            path = os.path.join(workspace, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(files[rel])
+
+
 def write_cassette(definition, payload):
     os.makedirs(CASSETTES_DIR, exist_ok=True)
     cassette = {
@@ -751,6 +779,8 @@ def main(argv):
                 payload, err = inject_fault(fault, d)
             elif replay:
                 payload, err = load_cassette(d)
+                if not err:
+                    restore_workspace(d, payload, ws)
             else:
                 records, payload = run_live_trials(
                     d, ws, trials, model_override, idle_timeout)
@@ -766,6 +796,9 @@ def main(argv):
                 results.append((d["id"], [f"agent run failed: {err}"], 0.0))
                 continue
             if record:
+                files = snapshot_workspace(d, ws)
+                if files:
+                    payload = dict(payload, workspace_files=files)
                 path = write_cassette(d, payload)
                 print(f"   recorded {os.path.relpath(path, ROOT)}", file=out)
             if records is not None:

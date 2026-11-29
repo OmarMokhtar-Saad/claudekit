@@ -374,6 +374,21 @@ class OracleAndCiWiring(unittest.TestCase):
             fh.write("bytecode")
         self.assertEqual(RE._digest_tree(tree), before)
 
+    def test_replay_restores_the_files_the_checks_read(self):
+        CassetteDir(self)
+        d = definition("oracle-solution-check")
+        src, dst = (tempfile.mkdtemp(prefix="ck-ws-") for _ in range(2))
+        for tree in (src, dst):
+            self.addCleanup(shutil.rmtree, tree, True)
+        RE.apply_solution(src, d)
+        files = RE.snapshot_workspace(d, src)
+        RE.write_cassette(d, {"result": "done", "workspace_files": files})
+        served, err = RE.load_cassette(d)
+        self.assertIsNone(err)
+        self.assertTrue(RE.apply_checks(d, "done", dst))
+        RE.restore_workspace(d, served, dst)
+        self.assertEqual(RE.apply_checks(d, "done", dst), [])
+
     def test_replay_flags_stale_fingerprint(self):
         CassetteDir(self)
         d = definition("planner-delivers-artifacts")
