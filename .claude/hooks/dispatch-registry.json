@@ -87,7 +87,9 @@
       {"id": "batch-reads-nudge", "file": "batch-reads-nudge.py", "runner": "python3", "tier": "advisory", "matcher": "Bash"},
       {"id": "context-budget-advise", "file": "context-budget-gate.py", "runner": "python3", "tier": "advisory", "matcher": "Read|Grep|Glob|Write|Edit|NotebookEdit|Bash|Agent|Task", "args": ["--advise"]},
       {"id": "web-park", "file": "web-park.py", "runner": "python3", "tier": "advisory", "matcher": "WebFetch|WebSearch"},
-      {"id": "team-event-log", "file": "team-event-log.py", "runner": "python3", "tier": "advisory", "matcher": ""}
+      {"id": "team-event-log", "file": "team-event-log.py", "runner": "python3", "tier": "advisory", "matcher": ""},
+      {"id": "loop-detect", "file": "loop-detect.py", "runner": "python3", "tier": "advisory", "matcher": ""},
+      {"id": "post-edit-diagnostics", "file": "post-edit-diagnostics.py", "runner": "python3", "tier": "advisory", "matcher": "Edit|Write"}
     ],
     "UserPromptSubmit": [
       {"id": "pre-plan", "file": "pre-plan.sh", "runner": "bash", "tier": "advisory", "matcher": ""},
