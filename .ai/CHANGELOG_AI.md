@@ -1,6 +1,11 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-11-29 -- harness ops integration I1 (worktree `claudekit-wt-ops-int`)
+Claude Sonnet 5.5. After #81, #82, #83 and ops-agents. Fixed RESEARCH.md replay claim, stale output_filter paths, added
+hook rows and owner snippets (E2 on hold, E3, F3) in `.ai/HOOKS.md`, `docs/HOOKS.md`, `.claude/hooks/README.md`; added
+tests. No settings rows applied. Full DoD gate not run here.
+
 ## 2026-11-29 -- harness security integration S-I1 (branch `harness/sec-int`)
 Claude Sonnet 5.5. After #84, #86, #89. Wrote the CHANGELOG [Unreleased] entries and corrected the SESSION_STATE
 "registry row removed" claim; every claimed behaviour checked against the merged code. Owner still applies the Stop,
