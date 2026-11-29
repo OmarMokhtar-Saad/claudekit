@@ -107,7 +107,8 @@ def _digest_tree(root):
     if not os.path.isdir(root):
         return "absent"
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames.sort()
+        # Bytecode differs per checkout and the model never reads it.
+        dirnames[:] = sorted(d for d in dirnames if d != "__pycache__")
         for fname in sorted(filenames):
             path = os.path.join(dirpath, fname)
             sha.update(os.path.relpath(path, root).replace(os.sep, "/").encode())

@@ -363,6 +363,17 @@ class OracleAndCiWiring(unittest.TestCase):
         self.assertFalse(set(served) & set(RE.PRIVATE_RESPONSE_FIELDS))
         self.assertEqual(served["result"], payload["result"])
 
+    def test_tree_digest_ignores_bytecode(self):
+        tree = tempfile.mkdtemp(prefix="ck-tree-")
+        self.addCleanup(shutil.rmtree, tree, True)
+        with open(os.path.join(tree, "a.py"), "w") as fh:
+            fh.write("x = 1\n")
+        before = RE._digest_tree(tree)
+        os.mkdir(os.path.join(tree, "__pycache__"))
+        with open(os.path.join(tree, "__pycache__", "a.pyc"), "w") as fh:
+            fh.write("bytecode")
+        self.assertEqual(RE._digest_tree(tree), before)
+
     def test_replay_flags_stale_fingerprint(self):
         CassetteDir(self)
         d = definition("planner-delivers-artifacts")
