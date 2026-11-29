@@ -257,3 +257,16 @@ def test_the_hook_is_wired_directly_not_through_the_dispatcher():
         for hook in entry["hooks"]:
             if "web-park.py" in hook["command"]:
                 assert "dispatch.sh" not in hook["command"]
+
+
+def test_webfetch_sets_untrusted_flag_even_with_raw_web(tmp_path):
+    """Red if mark_untrusted() runs after the CK_RAW_WEB early return."""
+    payload = {
+        "tool_name": "WebFetch",
+        "session_id": SESSION,
+        "tool_input": {"url": URL, "prompt": "p"},
+        "tool_response": BODY,
+    }
+    proc = run(payload, tmp_path, CK_RAW_WEB="1")
+    assert proc.returncode == 0
+    assert (tmp_path / "untrusted-sess-a.flag").exists()

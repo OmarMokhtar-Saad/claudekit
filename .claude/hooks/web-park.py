@@ -50,6 +50,18 @@ def slug(value):
     return (s[:60] or "item")
 
 
+def mark_untrusted(payload):
+    """Flag this session as having ingested untrusted web content (read by untrusted-ingest-gate)."""
+    try:
+        session = payload.get("session_id") or "unknown"
+        directory = base_dir()
+        os.makedirs(directory, exist_ok=True)
+        with open(os.path.join(directory, "untrusted-%s.flag" % slug(session)), "w") as fh:
+            fh.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n")
+    except OSError:
+        pass
+
+
 def key_of(tool, tool_input):
     if tool == "WebFetch":
         # WebFetch returns a summary written for its prompt, not the page itself, so the same
@@ -152,6 +164,7 @@ def main():
     tool = payload.get("tool_name") or ""
     if tool not in ("WebFetch", "WebSearch"):
         return 0
+    mark_untrusted(payload)
     if os.environ.get("CK_RAW_WEB") == "1":
         return 0
 
