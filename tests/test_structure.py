@@ -236,6 +236,9 @@ class TestHookWiringIsHonest:
         # line 11). REMOVE this entry in the same change that wires that row:
         # test_the_inert_list_does_not_hide_a_wired_hook fails if it is left behind.
         "post-edit-diagnostics.py",
+        # Same: waits for the owner-applied PostToolUse row (tests/fixtures/
+        # owner_settings_pending.json). REMOVE when that row is wired.
+        "loop-detect.py",
     }
 
     @staticmethod
