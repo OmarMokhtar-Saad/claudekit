@@ -1,6 +1,14 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-11-29 -- harness security integration (branch `harness/sec-int`, S-I1).**
+Branches sec-a (#84), sec-b (#86), sec-g (#89) are merged. Wiring state read from `.claude/settings.json`: the three
+credential `permissions.deny` entries are applied; the Stop and SubagentStop `reflection-gate` entries (owner decision
+2026-11-28) and the PreToolUse `untrusted-ingest-gate` entry are NOT yet in settings.json, they are staged in
+`tests/fixtures/owner_settings_pending.json` (the parity test unions them). Owner applies them; then trim the fixture
+(`test_pending_entries_absent_from_settings` fails otherwise). PostToolUse and PreCompact reflection-gate rows are
+`docs_only`. Prose only here; counts are generator-owned.
+
 **2026-11-27 -- full suite + on-demand trigger fix (main f022759, branch `fix/plan-implementer-trigger`).**
 Full suite on `f022759`: 1 failed, 11721 passed, 78 skipped, 1 xfailed. The one failure was
 `TestContextBudget::test_on_demand_entries_declare_triggers` (`plan-implementer.md` golden-rule line from #78);
@@ -133,7 +141,7 @@ before the gate); reviewer 56/56 APPROVED at 95–96; one simple plan→review�
 loop 436 writes, 0 reads; guards re-sent ~35M at blocks (a block at 443K is the dearest turn in a session).
 Shipped via ops (`ops-token-remediation-ck.json` + `-followup.json`): planner loses Bash, maxTurns 15/8/12 now
 bound by the context gate, five agents drop `memory:`, reflection-gate off Stop/SubagentStop/PreCompact/
-PostToolUse + its registry row, command-log-audit hook removed (3,137 parse failures, never worked), CHANGELOG,
+PostToolUse + its registry row (CORRECTED 2026-11-29: the registry row was kept; Stop and SubagentStop were re-wired by owner decision 2026-11-28, PostToolUse and PreCompact rows are `docs_only`), command-log-audit hook removed (3,137 parse failures, never worked), CHANGELOG,
 test constant + agent-memory README trimmed. Account-level (both settings.json): `[1m]` dropped, autocompact
 150K, warp plugin off. qa-agents: same frontmatter ops executed (362 tests green); its hook edits (vendored
 `cli.py` still resolves config cwd-relative — root cause of the adb/ImportError blocks — plus hook unwiring)

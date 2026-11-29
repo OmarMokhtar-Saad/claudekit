@@ -12,6 +12,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Force pushes to a protected target are blocked.** `block-no-verify.sh` walks each `git push` segment: a forced push (`--force`, a short cluster containing `f`, or a `+refspec`) aimed at `main`, `master`, `HEAD`, `--all`/`--mirror` or no explicit refspec is denied; `--force-with-lease` and other forced pushes only warn. The command validator carries a backstop row for `main`/`master`, so the block holds under `ECC_HOOK_PROFILE=minimal`.
+- **Eight more dangerous-command rules in the validator** (ten patterns): force push to main/master, writes into `~/.ssh`, `~/.aws` or `authorized_keys`, privileged or host-mounted `docker run`, `kubectl delete namespace`, `npm publish` (not `--dry-run`), destructive `python -c` / `node -e` bodies, `find -ok`, and deleting the `main`/`master` branch. Still a denylist speed bump, not a sandbox.
+- **Hook files are protected in non-kit projects.** `plan-gate` denies edits to `.claude/hooks/*` and `.git/hooks/*` outright where no globs file makes them Tier 3 (an approved plan does not override it). The kit repo itself is unchanged.
+- **Credential reads are denied in `settings.json`**: `permissions.deny` gains `Read(~/.ssh/**)`, `Read(~/.aws/**)` and `Read(**/.env)`. They do not cover reads through Bash.
+- **Added: untrusted-ingest advisory.** `web-park.py` flags a session that fetched web content (also with `CK_RAW_WEB=1`); the new advisory `untrusted-ingest-gate.py` then adds a note to network or destructive Bash commands and to Write/Edit/MultiEdit in that session. It never blocks. It reaches the model only through the direct `settings.json` entry (the dispatched row is a no-op), which the owner applies.
+- **Added: `test-protect-gate.py`.** A `tester` agent may not edit `tests/**`, `*_test.*`, `test_*.py` or `evals/definitions/**` unless an approved plan lists the path; a malformed payload blocks (exit 2).
+- **Docs:** `docs/HOOKS.md` states "speed bump, not a sandbox": hooks run with the full session environment, there is no enforced secret sentinel, and `permissions.deny` `Read(...)` entries do not cover Bash reads.
+
+### Changed
+- **Stop and SubagentStop re-wiring (owner decision 2026-11-28).** `reflection-gate` is registered again on Stop and SubagentStop (exit 2 is honoured on both); it stays off PreCompact and PostToolUse (`docs_only` rows in the dispatch registry). The `settings.json` entries are staged in `tests/fixtures/owner_settings_pending.json` and take effect once the owner applies them; `tests/test_settings_registry_parity.py` fails on any registry row that is neither wired nor `docs_only`.
+- **Plan-adherence advisory.** On Stop, `reflection-gate` warns once per session when the newest valid approved plan record (APPROVED, score >= 90, sha matches, <= 7 days) lists files never touched, or its plan file has unchecked `- [ ]` items. The Stop block downgrades to an advisory when the context is at or above `CK_CONTEXT_WARN`.
+- **Review-record advisory in `pre-commit.sh`:** staging a non-doc file with no APPROVED >= 90 plan review record logs a WARN. The exit code never changes.
+- Fail-open hooks are documented in `.claude/hooks/README.md` (Failure policy), pinned by a shrink-only baseline in `tests/test_failure_policy.py`.
+
 ### Fixed
 - `session-start.sh`: `CK_SMOKE_CMD` is now limited to 10 s on systems without `timeout(1)` (stock macOS); it ran unbounded there.
 - `plan-implementer` agent: the on-demand `golden-rule` entry now states its trigger as `— load only if ...`, so `test_on_demand_entries_declare_triggers` passes again (regression from #78, found by the full suite on `f022759`).
