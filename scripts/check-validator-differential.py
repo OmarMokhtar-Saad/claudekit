@@ -221,6 +221,15 @@ PATTERN_PROBES = [
     "node -e 'require(\"fs\").rmSync(\"x\")'",
     "find . -ok rm {} ;",
     "git branch -D main",
+    "echo x >| /etc/passwd",
+    "echo x >| /dev/sda",
+    "find . -fprint /tmp/x",
+    "git checkout -f main",
+    "git rebase -x id main",
+    "git submodule foreach id",
+    "git diff --ext-diff",
+    "git -c core.pager=sh log",
+    "git config core.hooksPath /tmp/h",
 ]
 
 

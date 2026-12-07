@@ -49,6 +49,15 @@ BLOCKLIST = {
     "shred", "srm",
 }
 
+# Git config keys that make git run a program. Shared by the `git -c` and
+# `git config` rows below.
+_GIT_RISKY_KEY = (
+    r'(?:alias\.|core\.(?:hookspath|sshcommand|fsmonitor|pager|editor|askpass)|'
+    r'credential\.[\w.-]*helper|gpg\.(?:[\w-]+\.)?program|diff\.external|'
+    r'diff\.[\w.-]+\.(?:textconv|command)|filter\.[\w.-]+\.(?:clean|smudge|process)|'
+    r'merge\.[\w.-]+\.driver|sequence\.editor|pager\.[\w-]+)'
+)
+
 # Whole-command dangerous patterns. Anchored/scoped so they don't fire on prose
 # or legitimate arguments. Command *chaining* is handled structurally by
 # segmentation below, not here.
@@ -66,7 +75,8 @@ DANGEROUS_PATTERNS = [
     # ARGUMENT no longer trip anything, so `python3 -c "...eval(payload)"` and
     # `git commit -m "then exec the thing"` now pass. Disclosed in CHANGELOG.
     (r'\bfind\b[^;&|]*\s-delete\b', "find -delete"),
-    (r'\bfind\b[^;&|]*\s-exec\b', "find -exec"),
+    (r'\bfind\b[^;&|]{0,500}\s-exec(?:dir)?\b', "find -exec/-execdir"),
+    (r'\bfind\b[^;&|]{0,500}\s-f(?:print0?|printf|ls)\b', "find -fprint writes a file"),
     (r'\bos\.system\s*\(', "python os.system()"),
     (r'\bsubprocess\.(?:Popen|call|run|check_output|check_call)\b', "python subprocess"),
     (r'\b__import__\s*\(', "python __import__()"),
@@ -88,7 +98,11 @@ DANGEROUS_PATTERNS = [
      "force push to main/master"),
     (r'(?:>>?|\btee\b)\s*(?:-a\s+)?\S*\.(?:ssh|aws)/', "write into ~/.ssh or ~/.aws"),
     (r'(?:>>?|\btee\b)[^;&|]*authorized_keys', "write to authorized_keys"),
-    (r'\bdocker\b[^;&|]*\brun\b[^;&|]*(?:--privileged\b|(?:\s-v|\s--volume)[=\s]*/:|docker\.sock)',
+    (r'\bdocker\b[^;&|]{0,500}\brun\b(?:(?!\brun\b)[^;&|]){0,500}(?:--privileged\b'
+     r'|(?:\s-v|\s--volume)[=\s]*/:|docker\.sock'
+     r'|(?:\s-v|\s--volume)[=\s]*/(?:etc|usr|bin|sbin|lib|lib64|boot|sys|proc|root)(?=[/:\s]|$)'
+     r'|--mount[^;&|]{0,500}(?:source|src)=/(?:etc|usr|bin|sbin|lib|lib64|boot|sys|proc|root)(?=[/,\s]|$)'
+     r'|--pid[=\s]host\b)',
      "docker run privileged/host mount"),
     (r'\bkubectl\b[^;&|]*\bdelete\b[^;&|]*\s(?:ns|namespaces?)(?:\s|/|$)',
      "kubectl delete namespace"),
@@ -100,6 +114,24 @@ DANGEROUS_PATTERNS = [
     (r'\bgit\b[^;&|]*\bbranch\b[^;&|]*\s(?:-[a-zA-Z]*D\b|--delete\b[^;&|]*--force\b'
      r'|--force\b[^;&|]*--delete\b)[^;&|]*(?:^|[\s:+])(?:refs/heads/)?(?:main|master)(?=$|[\s;&|])',
      "delete main/master branch"),
+    # Hardening round 2 (plan-security-guard-hardening). Every gap is bounded
+    # ({0,500}) so no row is super-linear on keyword-repeating input.
+    (r'>\|\s*/(?:etc|usr|sys|proc)/', "clobber redirect into a system dir"),
+    (r'>\|\s*/dev/(?!null\b|stdout\b|stderr\b)', "clobber redirect to a device file"),
+    (r'\bgit\b[^;&|]{0,500}\b(?:checkout|switch)\b[^;&|]{0,500}'
+     r'\s(?:-[a-zA-Z]*f[a-zA-Z]*|--force|--discard-changes)(?=\s|$)',
+     "git checkout/switch -f discards uncommitted work"),
+    (r'\bgit\b[^;&|]{0,500}\brebase\b[^;&|]{0,500}\s(?:-[a-zA-Z]*x[a-zA-Z]*|--exec)(?=[\s=]|$)',
+     "git rebase -x runs commands"),
+    (r'\bgit\b[^;&|]{0,500}\bsubmodule\b[^;&|]{0,500}\bforeach\b',
+     "git submodule foreach runs commands"),
+    (r'\bgit\b[^;&|]{0,500}\s--ext-diff\b', "git --ext-diff runs a program"),
+    (r'(?i:\bgit\b[^;&|]{0,500}\s(?:-c|--config-env)[=\s]*["\']?' + _GIT_RISKY_KEY + ')',
+     "git -c sets a code-running config key"),
+    (r'(?i:\bgit\b[^;&|]{0,500}\sconfig\b(?![^;&|]{0,500}\s(?:--get(?:-all|-regexp|-urlmatch)?'
+     r'|--list|-l|--unset(?:-all)?|--show-origin|--show-scope)(?=\s|$))'
+     r'[^;&|]{0,500}\s["\']?' + _GIT_RISKY_KEY + ')',
+     "git config sets a code-running key"),
 ]
 
 # `git restore` needs its own check: worktree restore destroys uncommitted work,
