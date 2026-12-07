@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from _worktree_fixtures import SEAM_ANCHOR, WtEnv, mutate_script
+from _worktree_fixtures import SEAM_ANCHOR, WtEnv, mutate_script, requires_merge_tree
 
 REPO = Path(__file__).resolve().parents[1]
 WTM = REPO / ".claude" / "operations" / "scripts" / "worktree-manager.py"
@@ -202,6 +202,7 @@ class TestLifecycleMutationControls:
             out.write_text(text.replace(SEAM_ANCHOR, seam + SEAM_ANCHOR), encoding="utf-8")
         return out
 
+    @requires_merge_tree
     def test_X11a_not_on_origin_read_as_merged_deletes_local_only_work(self, wt_env):
         path = wt_env.make_wt("a", commits=1)
         wt_env.git("merge", "-q", "--no-ff", "-m", "local only", "agent/a")

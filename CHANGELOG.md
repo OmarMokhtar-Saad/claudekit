@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Git floor for worktree tests
+- Worktree squash-detection tests need git >= 2.38 (`merge-tree --write-tree`) and now skip on older git; `CONTRIBUTING.md` states the minimum. A guard test fails if the probe wrongly skips on a modern git.
+
 ### Glob allowed again (C1, BUG-1)
 - `settings.json` no longer bare-denies `Glob`, which kit agents list in their frontmatter. New `tests/test_tool_deny_parity.py` fails when a tool listed by an agent, command or skill is denied. Projects that already installed the kit keep their own `permissions.deny`.
 
