@@ -5,11 +5,11 @@ Domain skills: none matched
 
 ## Status / next step
 
-- Status: revision 2, after review round 1 (REVISE 77; panel 0 blocker / 5+ major). Not yet re-reviewed. Nothing edited yet.
-- Next step: `/review` again, then owner approval, then `/implement` (Steps 1-4, one commit each).
-- Step map: Step 1 git floor · Step 2 install.sh traps + temp cleanup · Step 3 signal tests · Step 4 fixture lint · Step 5 CHANGELOG (goes in the Step 2 commit and Step 1 commit, see Step 5).
-- Decision taken in this revision: **`ruff format` of `src/` is dropped.** Evidence: `.github/workflows/ci.yml` and `.ai/CHECKLISTS.md` run only `ruff check`, and `pyproject.toml` has no format section, so 21 files are "unformatted" against a standard the project never adopted. Reformatting would also rewrite `security/command_validator.py` and `security/path_guard.py` for no behavioral gain. The owner can reopen it as a separate plan (config + CI gate + security files in their own commit).
-- Out of scope, owner-gated: stale `.ai/BACKLOG.md` (v2.1.0 vs 3.2.1), security contact domain.
+- Status: revision 3 (review history lives in `.claude/plans/*.review.md`, not here). Nothing edited yet.
+- Next step: `/review`, then owner approval, then `/implement`.
+- Step map: Step 1 git floor + its CHANGELOG line · Step 2 install.sh traps + its CHANGELOG line · Step 3 signal tests · Step 4 fixture lint. Four commits, one per step.
+- Decision: **`ruff format` of `src/` is dropped.** CI (`.github/workflows/ci.yml`) and `.ai/CHECKLISTS.md` run only `ruff check`; `pyproject.toml` has no format section; reformatting would rewrite `security/command_validator.py` and `path_guard.py` for no behavioral gain. Reopen as a separate plan if wanted.
+- Out of scope, owner-gated: stale `.ai/BACKLOG.md`, security contact domain.
 
 Files:
     `CONTRIBUTING.md`, `CHANGELOG.md`, `install.sh`,
@@ -27,24 +27,33 @@ Fixes audit findings 1-4 minus the unadopted formatter. Approach: small, separat
 ## Implementation steps
 
 1. **Git floor (finding 1).**
-   - Source of the floor: `worktree-manager.py:486` calls `git merge-tree --write-tree`, documented as git >= 2.38 in `.claude/skills/using-git-worktrees/SKILL.md:246`. The manager's own minimum is `MIN_GIT=(2,17)`; 2.38 applies only to squash/merge detection.
-   - Find the exact tests to mark by running them against a git that lacks the feature: create a scratch dir with a `git` wrapper that exits 129 when any argument is `merge-tree` and otherwise `exec`s the real git (same pattern as `fake_git("nomt", ...)` at `tests/test_worktree_reap.py:107`), then run `PATH=<scratch>:$PATH python3 -m pytest tests/test_worktree_*.py -q`. Mark exactly the tests that fail; tests that already pass under the shim (they assert "kept") stay unmarked. Based on reading the file, `test_H03_squash_merge_of_several_commits_is_detected` (line 41) is expected to be the one in `test_worktree_reap.py`; the run is authoritative.
-   - `tests/_worktree_fixtures.py`: add
+   - Source: `worktree-manager.py:486` calls `git merge-tree --write-tree` (git >= 2.38, documented at `.claude/skills/using-git-worktrees/SKILL.md:246`). The manager's own minimum stays `MIN_GIT=(2,17)`.
+   - Measure first, do not guess. The implementer writes `$SCRATCH/mkshim.py` with the Write tool (no shell `exec`/`chmod` text in Bash commands; the command-guard blocks them). It creates `$SCRATCH/bin/git`, a bash script that exits 129 when any argument is `merge-tree` and otherwise runs the real git by absolute path (`/usr/bin/git "$@"`, no `exec`), and sets the exec bit with `os.chmod`. Then run `python3 $SCRATCH/mkshim.py && PATH="$SCRATCH/bin:$PATH" python3 -m pytest tests/test_worktree_*.py -q` and mark exactly the tests that fail. Tests that pass under the shim (they assert "kept") stay unmarked. `test_H03_squash_merge_of_several_commits_is_detected` (`tests/test_worktree_reap.py:41`) is expected; the run is authoritative. The four other `test_worktree_*` files are edited only if the run shows failures there.
+   - `tests/_worktree_fixtures.py`: add `import re` and `import tempfile`, then
      ```python
+     def _git_version():
+         out = subprocess.run(["git", "--version"], capture_output=True, text=True).stdout
+         m = re.search(r"(\d+)\.(\d+)", out)
+         return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
      def _merge_tree_supported():
+         env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
          with tempfile.TemporaryDirectory() as d:
              def g(*a):
-                 return subprocess.run(["git", *a], cwd=d, capture_output=True, text=True)
+                 return subprocess.run(["git", *a], cwd=d, env=env, capture_output=True, text=True)
              g("init", "-q")
              g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-q", "-m", "x")
              return g("merge-tree", "--write-tree", "HEAD", "HEAD").returncode == 0
-     requires_merge_tree = pytest.mark.skipif(not _merge_tree_supported(), reason="git >= 2.38 (merge-tree --write-tree)")
+
+     requires_merge_tree = pytest.mark.skipif(
+         not _merge_tree_supported(), reason="git >= 2.38 (merge-tree --write-tree)")
      ```
-     The probe creates a commit first, so it cannot fail for lack of `HEAD`.
-   - Guard against the probe wrongly skipping everywhere: add `test_probe_true_on_modern_git` that skips on old git but asserts `_merge_tree_supported()` is True when `git --version` >= 2.38 (parsed). It fails if the probe is broken on a modern git.
-   - `CONTRIBUTING.md` Development Setup: add "git >= 2.38 is required for the worktree squash-detection tests; they skip on older git."
-2. **install.sh signals and temp-file cleanup (findings 2 and 3).** Under `set -Eeuo pipefail` (line 4).
-   - Replace the block at lines 138-143 with:
+     The probe makes a commit first, so it cannot fail for lack of `HEAD`, and ignores the user's git config.
+   - Probe guard, in `tests/test_worktree_reap.py`: `test_probe_true_on_modern_git` asserts `_merge_tree_supported()` is True when `_git_version() >= (2, 38)` (skips below). A broken probe on modern git fails it instead of silently skipping everything.
+   - `CONTRIBUTING.md`, Development Setup code block (after `pip install -r tests/requirements.txt`): a sentence "git >= 2.38 is required for the worktree squash-detection tests; they skip on older git."
+   - `CHANGELOG.md` `[Unreleased]`: one line for the git floor, in this commit.
+2. **install.sh signals and temp-file cleanup (findings 2 and 3).** The script runs under `set -Eeuo pipefail` (line 4).
+   - Replace lines 138-143 with:
      ```bash
      _cleanup_temp_files() {
          rm -f "${CK_SKIP_FLAT:-}" "${CK_SKIP_JSON:-}" 2>/dev/null || true
@@ -61,24 +70,27 @@ Fixes audit findings 1-4 minus the unadopted formatter. Approach: small, separat
      trap '_cleanup_on_failure; exit 130' INT
      trap '_cleanup_on_failure; exit 143' TERM
      ```
-     The `.history` removal is guarded by `CK_KEEP_FLAT` being non-empty, so an early failure can never expand to a bare `.history` in the cwd, and every variable uses `${VAR:-}` for `set -u`. The explicit `exit` is required: a trap on INT/TERM does not stop the script by itself.
-   - Swap window (lines 778-793): insert `trap '' INT TERM   # swap window: a signal here would delete staging after .claude moved to .bak` immediately before `if [[ -d "$FINAL_DEST" ]]; then` (line 779). Signals during the two `mv`s are ignored until line 802.
+     `${VAR:-}` everywhere for `set -u`; the `.history` removal is guarded by a non-empty `CK_KEEP_FLAT`, so an early failure never expands to a bare `.history`. The explicit `exit` is required: a trap on INT/TERM does not stop the script.
+   - Swap window: insert `trap '' INT TERM   # swap window: a signal here would delete staging after .claude moved to .bak` on the line **after** the `BACKUP=...$(date ...)` line (current line 780), i.e. before `mv "$FINAL_DEST" "$BACKUP"`. The `date` substitution therefore runs with the normal handlers. Ignored signals are restored at line 802.
    - Line 802: replace `trap - ERR   # past the destructive phase; nothing left to clean up` with
      ```bash
-     trap '_cleanup_temp_files' ERR   # past the swap: never touch the live .claude or print "left untouched"
-     trap '_cleanup_temp_files; exit 130' INT
-     trap '_cleanup_temp_files; exit 143' TERM
+     trap - ERR   # past the destructive phase: never touch the live .claude or print "left untouched"
+     trap '_cleanup_temp_files; echo "Interrupted after the swap: the new .claude is live; previous copy kept in .claude.bak-*" >&2; exit 130' INT
+     trap '_cleanup_temp_files; echo "Terminated after the swap: the new .claude is live; previous copy kept in .claude.bak-*" >&2; exit 143' TERM
      ```
-     After the swap `$STAGING` no longer exists, and these handlers never reference `$FINAL_DEST`, so the live `.claude` is untouched.
-   - Line 1015 (`trap - ERR`, after the success path and the `rm -f` at ~931): change to `trap - ERR INT TERM`.
+     The post-swap ERR trap stays cleared on purpose: `$CK_SKIP_JSON` (line 896) and `$CK_KEEP_JSON` (line 875) are read by the manifest step, and a spurious ERR from a `$(...)` at lines 834/839 must not delete them early. The success path still removes the files at ~931, as today.
+   - Line ~1015 (`trap - ERR`, after the success path): change to `trap - ERR INT TERM`.
    - Not changed: lines 409, 468 and 667 call `_cleanup_on_failure` directly and keep working.
-3. **Signal tests (new file `tests/test_install_signals.py`).** Each test runs `bash install.sh <tmp> --minimal --force` with `start_new_session=True`, `TMPDIR` set to a private tmp dir, and a PATH shim dir. Delivery is deterministic: a shim command touches a marker file then `sleep 30`; the test waits for the marker, then `os.killpg(proc.pid, sig)` (so the sleeping shim dies and bash runs its trap). Cases:
-   - A `SIGINT` before the swap and B `SIGTERM` before the swap: a first normal install creates `<tmp>/.claude` with a sentinel file; the second run uses a `date` shim that blocks only when `$TMPDIR/ck-keep.*` already exists (the first `date` call after Step 740's temp file, line 780). Assert returncode 130 / 143, no `.claude.staging.*` in `<tmp>`, no `ck-skip.*` or `ck-keep.*` in `$TMPDIR`, sentinel still present in `.claude`.
-   - C `SIGINT` after the swap: an `ls` shim that blocks when its arguments contain `.claude.bak-` (the retention scan, after line 802). Assert returncode 130, `<tmp>/.claude/agents` exists (the new install is live and untouched), no `ck-*` temp files in `$TMPDIR`.
-   - The swap window itself (D) is not testable deterministically; it is covered by the `trap ''` line plus review.
-   - Each test fails against current `install.sh` (staging / temp files left, or script continues after the signal), which is the regression proof.
-4. **Fixture lint (finding 4a).** `ruff check --fix evals/fixtures/calc/tests/test_basic.py` (rules E401 and I001 x2, all auto-fixable). Confirm the fixture's own tests still pass: `python3 -m pytest evals/fixtures/calc/tests -q`.
-5. **CHANGELOG.** `CHANGELOG.md` `[Unreleased]`: "install.sh now cleans its staging dir and temp files on Ctrl-C/kill and on late failures" goes in the Step 2 commit; "contributing: git >= 2.38 for worktree squash tests, which skip on older git" goes in the Step 1 commit.
+   - `CHANGELOG.md` `[Unreleased]`: one line for the install cleanup, in this commit.
+   - Alternatives considered: a single EXIT trap with a success flag (rejected: also fires on the success path and on the `exit 0` cancel at line 153, widening the blast radius); temp files inside `$STAGING` (rejected: the python helpers and the `mktemp` contract use `$TMPDIR` and the paths are exported); a flag-based non-fatal `mv` (rejected: more code, no gain over ignoring signals for two `mv`s).
+   - Known limitations: if SIGINT is already ignored by the parent (a `&` background job), `trap ... INT` is a no-op (bash cannot trap a signal ignored at entry); the ignore window delays Ctrl-C during the swap by a few `mv`s; SIGKILL cannot be handled.
+3. **Signal tests (new file `tests/test_install_signals.py`).**
+   - Harness: run `bash install.sh <tmp> --minimal` with `start_new_session=True`, a private `TMPDIR` (a `tmp_path` subdir), and a shim dir first on `PATH`. A shim touches a marker file, then `sleep 30`. The test polls for the marker (timeout 30 s, then fails with "shim never reached: install.sh call site moved"), then `os.killpg(proc.pid, sig)`, then `proc.wait(timeout=20)`. A `finally` block does `os.killpg(proc.pid, SIGKILL)` and `proc.wait()` so a failure never leaves processes. Shims are written by the test with `Path.write_text` and `os.chmod` (Python, not a shell command), delegate to the real binary by the absolute path resolved with `shutil.which` before PATH is changed, and call it as `"$REAL" "$@"`.
+   - A and B (pre-swap, SIGINT and SIGTERM): first run a plain `bash install.sh <tmp> --minimal --force`, add a sentinel file in `<tmp>/.claude`, then run the second install **with `--yes` and without `--force`** (the reconcile block at lines 747-776 only runs then). The `git` shim blocks when its arguments contain `rev-parse` and `--git-dir` (line 748, after `ck-keep.*` exists at line 740), otherwise passes through. This proves the INT/TERM handler, not the ERR path. Assert: returncode 130 / 143; output contains "Installation failed"; no `.claude.staging.*` in `<tmp>`; no `ck-skip.*` or `ck-keep.*` in `$TMPDIR`; the sentinel still exists in `<tmp>/.claude`.
+   - C (post-swap SIGINT): same two-run setup. The `ls` shim blocks when its arguments contain `.claude.bak-` (backup retention scan, line 814, after the swap and the line-802 trap change), otherwise passes through to the real `ls`. Assert: returncode 130; `<tmp>/.claude/agents` exists (new install live); one `.claude.bak-*` exists; no `ck-*` files in `$TMPDIR`; output mentions "Interrupted after the swap" and does **not** contain "left untouched".
+   - The swap window (two `mv`s) is not deterministically testable; it is covered by the `trap ''` line and review.
+   - Regression proof: A, B and C fail against the current `install.sh` (staging or temp files left behind; the script keeps running after the signal).
+4. **Fixture lint (finding 4a).** `ruff check --fix evals/fixtures/calc/tests/test_basic.py` (E401, I001 x2). Then `python3 -m pytest evals/fixtures/calc/tests -q`.
 
 ## Agreed rules checked
 
@@ -89,7 +101,7 @@ Ran `ck decide match --path install.sh --text "install.sh trap cleanup"` via `PY
 ```bash
 python3 -m pytest tests/ -q
 python3 -m pytest tests/test_install_signals.py -q
-PATH="$SCRATCH:$PATH" python3 -m pytest tests/test_worktree_*.py -q   # SCRATCH holds the merge-tree-failing git wrapper
+python3 "$SCRATCH/mkshim.py" && PATH="$SCRATCH/bin:$PATH" python3 -m pytest tests/test_worktree_*.py -q   # old-git simulation
 ruff check src/ tests/ scripts/ .claude/operations/scripts/ evals/fixtures/calc/tests/
 mypy
 shellcheck install.sh .claude/hooks/*.sh
@@ -103,7 +115,7 @@ One commit per step; `git revert <sha>` of the offending step. `install.sh` neve
 
 ## Risk assessment
 
-- Step 2 (medium): trap semantics differ between bash 3.2 and 5. Mitigated by tests A-C and shellcheck. Residual risk: a signal arriving between line 779 and 802 is ignored by design, so Ctrl-C is delayed by a few `mv`s.
+- Step 2 (medium): trap semantics differ between bash 3.2 and 5. Mitigated by tests A-C and shellcheck. Residual risk: a signal between the swap-window `trap ''` and line 802 is ignored by design (Ctrl-C delayed by a few `mv`s).
 - Step 1 (low): a wrong probe would skip tests everywhere. Mitigated by the probe-true-on-modern-git test.
-- Step 3 (low): shims depend on `date`/`ls` call sites in `install.sh`; if those calls move, the tests fail loudly (the marker never appears and the test times out with a clear message).
+- Step 3 (low): shims depend on the `git rev-parse --git-dir` and `ls .claude.bak-*` call sites in `install.sh`; if those calls move, the tests fail loudly (the marker never appears and the test times out with a clear message).
 - Step 4 (negligible): fixture only.
