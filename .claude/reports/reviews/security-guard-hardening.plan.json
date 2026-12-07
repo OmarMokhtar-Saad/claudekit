@@ -1,0 +1,26 @@
+{
+  "plan_path": ".claude/plans/plan-security-guard-hardening.md",
+  "plan_sha256": "e3dad60dcc4360bf5e350ee05efc447a79c8b1a8d296eef8fd0a4b9475c5633a",
+  "files": [
+    "src/claudekit/security/command_validator.py",
+    "src/claudekit/security/path_guard.py",
+    "tests/test_security_hardening.py",
+    "CHANGELOG.md"
+  ],
+  "score": 85,
+  "decision": "REVISE",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MAJOR] The \"Agreed rules checked\" section was not produced by `ck decide match`. The plan says `ck` is not installed and substitutes a read-through of the hard rules. The decision-ledger skill (.claude/skill",
+    "[MAJOR] Step 1 is not exact enough to implement or to check. Only the clobber, `find` and `checkout -f` rows have regex text. The rows for `git -c`/`git config` keys, `rebase -x`, `submodule foreach`, `--ext-",
+    "[MAJOR] The plan has no Code Quality section. It is a code-changing plan, and reviewer-reference.md treats that as MAJOR. The section should cover the size and complexity of the new rows and the `_matches_pro",
+    "[MINOR] The Risk section promises \"one long-input timing check\", but Step 3 lists no such test. Wall-clock assertions are also flaky in CI. \u2014 Location: Risk assessment vs Step 3 \u2014 Fix: drop the claim, or spec",
+    "[MINOR] The `_matches_protected` change is only partly specified. The existing `endswith(\"/\")` branch (path_guard.py:124) runs before the `\"/\" in pattern` branch and tests `\".git/hooks\" in parts`, which can n",
+    "[MINOR] CLAUDE.md asks for `.ai/SESSION_STATE.md` and `.ai/CHANGELOG_AI.md` updates before a work period ends. Neither is in `Files:` or mentioned as out of scope. \u2014 Location: Files: / Step 4 \u2014 Fix: add them "
+  ],
+  "recorded_utc": "2026-12-07T19:57:49Z",
+  "rounds": [],
+  "round": 1
+}
