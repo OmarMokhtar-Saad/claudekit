@@ -18,31 +18,32 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 
 | State | Plans |
 |---|---:|
-| `open` | 155 |
-| `executed` | 30 |
+| `open` | 186 |
+| `executed` | 1 |
 | `legacy` | 5 |
-| **total** | **190** |
+| **total** | **192** |
 
 ## Plans
 
 | Plan | State |
 |---|---|
-| `.claude/plans/plan-008-b3c1-simplifier-merge.md` | `executed` |
-| `.claude/plans/plan-008-b3c2-silent-failure-merge.md` | `executed` |
-| `.claude/plans/plan-008-b3c3-language-checklists.md` | `executed` |
-| `.claude/plans/plan-008-b3c4-docs-merge.md` | `executed` |
-| `.claude/plans/plan-008-b3c5-tdd-fold.md` | `executed` |
-| `.claude/plans/plan-008-b3c6-model-router-fold.md` | `executed` |
-| `.claude/plans/plan-008-b3c7-harness-fold.md` | `executed` |
+| `.claude/plans/plan-008-b3c1-simplifier-merge.md` | `open` |
+| `.claude/plans/plan-008-b3c2-silent-failure-merge.md` | `open` |
+| `.claude/plans/plan-008-b3c3-language-checklists.md` | `open` |
+| `.claude/plans/plan-008-b3c4-docs-merge.md` | `open` |
+| `.claude/plans/plan-008-b3c5-tdd-fold.md` | `open` |
+| `.claude/plans/plan-008-b3c6-model-router-fold.md` | `open` |
+| `.claude/plans/plan-008-b3c7-harness-fold.md` | `open` |
 | `.claude/plans/plan-008-batch1-one-tree.md` | `open` |
-| `.claude/plans/plan-008-paper-trail.md` | `executed` |
+| `.claude/plans/plan-008-paper-trail.md` | `open` |
 | `.claude/plans/plan-adapt-eject-interaction.md` | `open` |
 | `.claude/plans/plan-agent-skill-roles.md` | `open` |
 | `.claude/plans/plan-agent-token-caps.md` | `open` |
 | `.claude/plans/plan-agent-tool-grants.md` | `open` |
-| `.claude/plans/plan-approval-gate-ops-dir-layout.md` | `executed` |
+| `.claude/plans/plan-approval-gate-ops-dir-layout.md` | `open` |
 | `.claude/plans/plan-approval-machinery.md` | `open` |
-| `.claude/plans/plan-backlog-triage-pass.md` | `executed` |
+| `.claude/plans/plan-audit-findings-fixes.md` | `open` |
+| `.claude/plans/plan-backlog-triage-pass.md` | `open` |
 | `.claude/plans/plan-backup-history.md` | `open` |
 | `.claude/plans/plan-bash-payload-gate.md` | `open` |
 | `.claude/plans/plan-callsite-audit-line-level.md` | `open` |
@@ -53,12 +54,12 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-ck-adapt.md` | `open` |
 | `.claude/plans/plan-ck-fleet.md` | `open` |
 | `.claude/plans/plan-ck-implement.md` | `open` |
-| `.claude/plans/plan-cli-live-findings.md` | `executed` |
-| `.claude/plans/plan-close2.md` | `executed` |
+| `.claude/plans/plan-cli-live-findings.md` | `open` |
+| `.claude/plans/plan-close2.md` | `open` |
 | `.claude/plans/plan-code-review-on-request.md` | `executed` |
 | `.claude/plans/plan-code-review-triage.md` | `open` |
-| `.claude/plans/plan-command-bash-parse-gate.md` | `executed` |
-| `.claude/plans/plan-command-bash-placeholders.md` | `executed` |
+| `.claude/plans/plan-command-bash-parse-gate.md` | `open` |
+| `.claude/plans/plan-command-bash-placeholders.md` | `open` |
 | `.claude/plans/plan-context-budget-gate.md` | `open` |
 | `.claude/plans/plan-context-budget-lazy-skills.md` | `open` |
 | `.claude/plans/plan-context-economy-rules.md` | `open` |
@@ -80,7 +81,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-e2e-pipeline-test-task.md` | `open` |
 | `.claude/plans/plan-egm-review-panel.md` | `open` |
 | `.claude/plans/plan-enforcement-runtime.md` | `open` |
-| `.claude/plans/plan-enforcement-trio.md` | `executed` |
+| `.claude/plans/plan-enforcement-trio.md` | `open` |
 | `.claude/plans/plan-eval-replay-engine.md` | `open` |
 | `.claude/plans/plan-fable-behavior-corpus.md` | `open` |
 | `.claude/plans/plan-findings-and-plan-lifecycle.md` | `open` |
@@ -96,8 +97,8 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-graph-render-diff.md` | `open` |
 | `.claude/plans/plan-harness-findings.md` | `open` |
 | `.claude/plans/plan-headless-flow.md` | `open` |
-| `.claude/plans/plan-hook-live-findings.md` | `executed` |
-| `.claude/plans/plan-hook-log-dedup.md` | `executed` |
+| `.claude/plans/plan-hook-live-findings.md` | `open` |
+| `.claude/plans/plan-hook-log-dedup.md` | `open` |
 | `.claude/plans/plan-hook-profiles.md` | `open` |
 | `.claude/plans/plan-hook-stdin-and-reflection.md` | `open` |
 | `.claude/plans/plan-implement-subagent.md` | `open` |
@@ -105,7 +106,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-install-preservation-and-xpipe-policy.md` | `open` |
 | `.claude/plans/plan-install-receipts.md` | `open` |
 | `.claude/plans/plan-installer-python-hooks.md` | `open` |
-| `.claude/plans/plan-intermittent-sighting.md` | `executed` |
+| `.claude/plans/plan-intermittent-sighting.md` | `open` |
 | `.claude/plans/plan-iron-law-enforcement-hook.md` | `open` |
 | `.claude/plans/plan-iron-law-scope-and-hook-count.md` | `open` |
 | `.claude/plans/plan-issue-ledger.md` | `open` |
@@ -116,7 +117,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-memory-scaffold-fleet.md` | `open` |
 | `.claude/plans/plan-memory-store.md` | `open` |
 | `.claude/plans/plan-model-routing-token-orchestration.md` | `open` |
-| `.claude/plans/plan-omniroute-adoption.md` | `executed` |
+| `.claude/plans/plan-omniroute-adoption.md` | `open` |
 | `.claude/plans/plan-open-issues.md` | `open` |
 | `.claude/plans/plan-ops-approval-gate.md` | `open` |
 | `.claude/plans/plan-ops-content-by-path.md` | `open` |
@@ -142,7 +143,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-protected-docs-scope.md` | `open` |
 | `.claude/plans/plan-pypi-rename.md` | `open` |
 | `.claude/plans/plan-qa-agents-hardening.md` | `open` |
-| `.claude/plans/plan-queued-ops-gate.md` | `executed` |
+| `.claude/plans/plan-queued-ops-gate.md` | `open` |
 | `.claude/plans/plan-receipts-regressions.md` | `open` |
 | `.claude/plans/plan-reflection-ledger-isolation.md` | `open` |
 | `.claude/plans/plan-reflection-lifecycle-gates.md` | `open` |
@@ -172,17 +173,18 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-review-panel-fixes.md` | `open` |
 | `.claude/plans/plan-review-panel-followups.md` | `open` |
 | `.claude/plans/plan-review-record-ops-root.md` | `open` |
-| `.claude/plans/plan-review-round-2.md` | `executed` |
+| `.claude/plans/plan-review-round-2.md` | `open` |
 | `.claude/plans/plan-review-round-history.md` | `open` |
 | `.claude/plans/plan-review-truthfulness-batch.md` | `open` |
-| `.claude/plans/plan-round-3-and-gate-residuals.md` | `executed` |
-| `.claude/plans/plan-round-4-derived-corpus.md` | `executed` |
-| `.claude/plans/plan-round-5-sixth-axis.md` | `executed` |
+| `.claude/plans/plan-round-3-and-gate-residuals.md` | `open` |
+| `.claude/plans/plan-round-4-derived-corpus.md` | `open` |
+| `.claude/plans/plan-round-5-sixth-axis.md` | `open` |
 | `.claude/plans/plan-run-command-op.md` | `open` |
 | `.claude/plans/plan-runtime-review-gate-and-config-healing.md` | `open` |
-| `.claude/plans/plan-scanner-coverage.md` | `executed` |
-| `.claude/plans/plan-session-close-fix.md` | `executed` |
-| `.claude/plans/plan-session-close.md` | `executed` |
+| `.claude/plans/plan-scanner-coverage.md` | `open` |
+| `.claude/plans/plan-security-guard-hardening.md` | `open` |
+| `.claude/plans/plan-session-close-fix.md` | `open` |
+| `.claude/plans/plan-session-close.md` | `open` |
 | `.claude/plans/plan-shellcheck-version-drift.md` | `open` |
 | `.claude/plans/plan-silent-failure-lint.md` | `open` |
 | `.claude/plans/plan-skill-fit-2.md` | `open` |
@@ -193,12 +195,12 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-subagent-spend-wind-down.md` | `open` |
 | `.claude/plans/plan-task-014-supply-chain-hardening.md` | `open` |
 | `.claude/plans/plan-team-coordination.md` | `open` |
-| `.claude/plans/plan-token-dash.md` | `executed` |
+| `.claude/plans/plan-token-dash.md` | `open` |
 | `.claude/plans/plan-token-efficiency.md` | `open` |
 | `.claude/plans/plan-token-remediation-ck.md` | `open` |
 | `.claude/plans/plan-token-spend-remediation.md` | `open` |
 | `.claude/plans/plan-token-waste-workflow-fixes.md` | `open` |
-| `.claude/plans/plan-triage-refresh.md` | `executed` |
+| `.claude/plans/plan-triage-refresh.md` | `open` |
 | `.claude/plans/plan-uninstall-partial-owned-deadend.md` | `open` |
 | `.claude/plans/plan-update-followups.md` | `open` |
 | `.claude/plans/plan-update-preserves-modified-files.md` | `open` |
