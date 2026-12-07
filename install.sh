@@ -135,12 +135,21 @@ BACKUP=""
 
 # Cleanup on failure removes ONLY the staging dir. The user's real .claude is
 # never touched until the atomic swap succeeds — no more rm -rf of live data.
-_cleanup_on_failure() {
-    [[ -d "$STAGING" ]] && rm -rf "$STAGING"
+_cleanup_temp_files() {
     rm -f "${CK_SKIP_FLAT:-}" "${CK_SKIP_JSON:-}" 2>/dev/null || true
+    if [[ -n "${CK_KEEP_FLAT:-}" ]]; then
+        rm -f "$CK_KEEP_FLAT" "${CK_KEEP_JSON:-}" "${CK_KEEP_REPORT:-}" "$CK_KEEP_FLAT.history" 2>/dev/null || true
+    fi
+}
+_cleanup_on_failure() {
+    [[ -d "${STAGING:-}" ]] && rm -rf "$STAGING"
+    _cleanup_temp_files
     print_err "Installation failed. Your existing .claude (if any) was left untouched."
 }
 trap '_cleanup_on_failure' ERR
+# A trap on INT/TERM does not stop the script by itself, hence the explicit exit.
+trap '_cleanup_on_failure; exit 130' INT
+trap '_cleanup_on_failure; exit 143' TERM
 rm -rf "$STAGING" 2>/dev/null || true
 
 # Check for existing installation
@@ -776,6 +785,9 @@ if [[ -d "$FINAL_DEST" ]] && [[ "$FORCE" != true ]]; then
 fi
 
 # ---- Atomic swap: back up any existing .claude, move staging into place ----
+# Swap window: a signal here would delete staging after .claude moved to .bak. Ignored
+# until the traps are re-set below.
+trap '' INT TERM
 if [[ -d "$FINAL_DEST" ]]; then
     BACKUP="$TARGET_DIR/.claude.bak-$(date +%Y%m%d-%H%M%S)"
     mv "$FINAL_DEST" "$BACKUP"
@@ -799,7 +811,10 @@ if [[ -s "$CK_KEEP_REPORT" ]]; then
 else
     rm -f "$FINAL_DEST/runtime/kit-update.json"
 fi
-trap - ERR   # past the destructive phase; nothing left to clean up
+trap - ERR   # past the destructive phase: never touch the live .claude or print "left untouched"
+# Post-swap: the ERR trap stays cleared (the manifest step still reads the temp files).
+trap '_cleanup_temp_files; echo "Interrupted after the swap: the new .claude is live; the previous copy is kept in .claude.bak-*" >&2; exit 130' INT
+trap '_cleanup_temp_files; echo "Terminated after the swap: the new .claude is live; the previous copy is kept in .claude.bak-*" >&2; exit 143' TERM
 
 # ---- Backup retention: every install/update leaves a .claude.bak-<ts>; keep the newest N ----
 # Measured 2026-09-17: fleet projects carried 11-27 untracked backup dirs each (2.8 MB+ per
@@ -1012,7 +1027,7 @@ fi
 print_ok ".gitignore updated"
 
 # Disable cleanup trap on success
-trap - ERR
+trap - ERR INT TERM
 
 # Summary
 echo ""

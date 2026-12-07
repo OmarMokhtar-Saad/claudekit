@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### install.sh cleanup on interrupt
+- `install.sh` now removes its staging dir and `ck-skip.*`/`ck-keep.*` temp files on Ctrl-C, `kill` and late failures; an interrupt after the swap keeps the new `.claude` and its backup. New `tests/test_install_signals.py`.
+
 ### Git floor for worktree tests
 - Worktree squash-detection tests need git >= 2.38 (`merge-tree --write-tree`) and now skip on older git; `CONTRIBUTING.md` states the minimum. A guard test fails if the probe wrongly skips on a modern git.
 
