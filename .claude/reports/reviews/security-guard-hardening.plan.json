@@ -1,26 +1,42 @@
 {
   "plan_path": ".claude/plans/plan-security-guard-hardening.md",
-  "plan_sha256": "e3dad60dcc4360bf5e350ee05efc447a79c8b1a8d296eef8fd0a4b9475c5633a",
+  "plan_sha256": "43cc0551222fb9b8663e619703ee0655d02a1140a5f43627bf96677574401346",
   "files": [
     "src/claudekit/security/command_validator.py",
     "src/claudekit/security/path_guard.py",
     "tests/test_security_hardening.py",
-    "CHANGELOG.md"
+    "tests/test_path_guard_hardening.py",
+    "CHANGELOG.md",
+    ".ai/SESSION_STATE.md",
+    ".ai/CHANGELOG_AI.md"
   ],
-  "score": 85,
+  "score": 86,
   "decision": "REVISE",
   "reviewer_role": "reviewer",
   "role_source": "transcript",
   "verdict_origin": "rubric",
   "findings": [
-    "[MAJOR] The \"Agreed rules checked\" section was not produced by `ck decide match`. The plan says `ck` is not installed and substitutes a read-through of the hard rules. The decision-ledger skill (.claude/skill",
-    "[MAJOR] Step 1 is not exact enough to implement or to check. Only the clobber, `find` and `checkout -f` rows have regex text. The rows for `git -c`/`git config` keys, `rebase -x`, `submodule foreach`, `--ext-",
-    "[MAJOR] The plan has no Code Quality section. It is a code-changing plan, and reviewer-reference.md treats that as MAJOR. The section should cover the size and complexity of the new rows and the `_matches_pro",
-    "[MINOR] The Risk section promises \"one long-input timing check\", but Step 3 lists no such test. Wall-clock assertions are also flaky in CI. \u2014 Location: Risk assessment vs Step 3 \u2014 Fix: drop the claim, or spec",
-    "[MINOR] The `_matches_protected` change is only partly specified. The existing `endswith(\"/\")` branch (path_guard.py:124) runs before the `\"/\" in pattern` branch and tests `\".git/hooks\" in parts`, which can n",
-    "[MINOR] CLAUDE.md asks for `.ai/SESSION_STATE.md` and `.ai/CHANGELOG_AI.md` updates before a work period ends. Neither is in `Files:` or mentioned as out of scope. \u2014 Location: Files: / Step 4 \u2014 Fix: add them "
+    "[MAJOR] The backtracking test cannot fail for the new git rows. It is the plan's only stated mitigation for catastrophic backtracking (Risk assessment). The inputs `\"git \" + \"a \" * 50000` and `\"find \" + \"x\" *",
+    "[MINOR] The end-to-end test says to copy the payload shape from `tests/test_security_hooks.py`. That file has no `command-guard`, `subprocess` or `ECC_HOOK_PROFILE` references (grep returned none). The file t",
+    "[MINOR] Row 5 accepts an optional quote before the key (`[\"\\']?`) but row 6 does not. `git config \"core.hooksPath\" /tmp/h` and `git config 'alias.x' '!sh'` therefore bypass row 6. \u2014 Location: Step 1, rows 5 a",
+    "[MINOR] The lowercase-everything change makes `extra_protected` and every existing pattern case-insensitive. The plan states this and relies on `tests/test_security.py` to catch a flip. It also says any pinni"
   ],
-  "recorded_utc": "2026-12-07T19:57:49Z",
-  "rounds": [],
-  "round": 1
+  "recorded_utc": "2026-12-07T20:01:07Z",
+  "rounds": [
+    {
+      "score": 85,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] The \"Agreed rules checked\" section was not produced by `ck decide match`. The plan says `ck` is not installed and substitutes a read-through of the hard rules. The decision-ledger skill (.claude/skill",
+        "[MAJOR] Step 1 is not exact enough to implement or to check. Only the clobber, `find` and `checkout -f` rows have regex text. The rows for `git -c`/`git config` keys, `rebase -x`, `submodule foreach`, `--ext-",
+        "[MAJOR] The plan has no Code Quality section. It is a code-changing plan, and reviewer-reference.md treats that as MAJOR. The section should cover the size and complexity of the new rows and the `_matches_pro",
+        "[MINOR] The Risk section promises \"one long-input timing check\", but Step 3 lists no such test. Wall-clock assertions are also flaky in CI. \u2014 Location: Risk assessment vs Step 3 \u2014 Fix: drop the claim, or spec",
+        "[MINOR] The `_matches_protected` change is only partly specified. The existing `endswith(\"/\")` branch (path_guard.py:124) runs before the `\"/\" in pattern` branch and tests `\".git/hooks\" in parts`, which can n",
+        "[MINOR] CLAUDE.md asks for `.ai/SESSION_STATE.md` and `.ai/CHANGELOG_AI.md` updates before a work period ends. Neither is in `Files:` or mentioned as out of scope. \u2014 Location: Files: / Step 4 \u2014 Fix: add them "
+      ],
+      "recorded_utc": "2026-12-07T19:57:49Z",
+      "verdict_origin": "rubric"
+    }
+  ],
+  "round": 2
 }
