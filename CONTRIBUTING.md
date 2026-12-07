@@ -28,6 +28,8 @@ pip install -r tests/requirements.txt
 python3 -m pytest tests/ -v
 ```
 
+git >= 2.38 is required for the worktree squash-detection tests; they skip on older git.
+
 #### Working on ClaudeKit itself (hook enforcement)
 
 ClaudeKit's own `.claude/settings.json` ships enforcement hooks that block direct

@@ -12,6 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security guard hardening
+- `CommandValidator` now blocks: the `>|` clobber redirect into system dirs and devices; `find` exec-style and file-writing options (`-execdir`, `-fprint`); `git checkout/switch -f`; `git rebase -x`; `git submodule foreach`; `git diff --ext-diff`; code-running keys via `git -c` / `git config` (`core.pager`, `core.hooksPath`, `core.sshCommand` and similar); and `docker run` mounts of system dirs or `--pid=host`. All new gaps are bounded to 500 characters, so a command with a longer gap between keyword and flag is not caught. The key rows can false-positive on commands that merely mention such a key.
+- `PathGuard` protects more: `.env.*` (templates such as `.env.example` stay writable), `.envrc`, `.npmrc`, `.pypirc`, `.netrc`, SSH private-key names, `.kube/`, `.aws/config`, `.git/hooks/`, `.github/workflows/` and the Claude settings files. Matching is now case-insensitive for every pattern, including `extra_protected`.
+- Still allowed on purpose: force pushes to non-main branches and `--force-with-lease`, `npx`, `npm run`, and env-var routes (`GIT_SSH_COMMAND`, `GIT_EXTERNAL_DIFF`). `PathGuard` is a library and `check-path` CLI only; no hook calls it. Both guards remain a denylist speed bump, not a sandbox.
+
+### install.sh cleanup on interrupt
+- `install.sh` now removes its staging dir and `ck-skip.*`/`ck-keep.*` temp files on Ctrl-C, `kill` and late failures; an interrupt after the swap keeps the new `.claude` and its backup. New `tests/test_install_signals.py`.
+
+### Git floor for worktree tests
+- Worktree squash-detection tests need git >= 2.38 (`merge-tree --write-tree`) and now skip on older git; `CONTRIBUTING.md` states the minimum. A guard test fails if the probe wrongly skips on a modern git.
+
 ### Glob allowed again (C1, BUG-1)
 - `settings.json` no longer bare-denies `Glob`, which kit agents list in their frontmatter. New `tests/test_tool_deny_parity.py` fails when a tool listed by an agent, command or skill is denied. Projects that already installed the kit keep their own `permissions.deny`.
 

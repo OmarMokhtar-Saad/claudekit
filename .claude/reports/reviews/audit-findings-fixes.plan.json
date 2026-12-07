@@ -1,0 +1,31 @@
+{
+  "plan_path": ".claude/plans/plan-audit-findings-fixes.md",
+  "plan_sha256": "3214983aeb9390fdb6822acd861953aa3a3517d9e0dfac3af631fe15ef29ab6c",
+  "files": [
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "install.sh",
+    "tests/_worktree_fixtures.py",
+    "tests/test_worktree_reap.py",
+    "tests/test_worktree_manager.py",
+    "tests/test_worktree_containment.py",
+    "tests/test_worktree_archive.py",
+    "tests/test_worktree_concurrency.py",
+    "tests/test_install_signals.py",
+    "evals/fixtures/calc/tests/test_basic.py"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The swap-window `trap '' INT TERM` goes inside the `if [[ -d \"$FINAL_DEST\" ]]` branch (install.sh:779-792), so a fresh install gets no protection around the bare `mv \"$STAGING\" \"$FINAL_DEST\"` at line ",
+    "[MINOR] The plan says the ignore window delays Ctrl-C by \"a few mvs\". The window also covers `cp -Rp \"$BACKUP/runtime/.\" ...` (install.sh:787), which can be large for projects with big runtime logs. \u2014 Locatio",
+    "[MINOR] The Step 3 A/B shim blocks on args containing both `rev-parse` and `--git-dir`. install.sh:353 also calls `git ... rev-parse` earlier, and I did not see its remaining arguments. The shim should not ma",
+    "[MINOR] Step 4 states the fixture lints as E401 and I001 x2 and says nothing about E402. `from calc.basic import ...` follows a `sys.path.insert`, so E402 may fire if it is selected. The plan's validation com"
+  ],
+  "recorded_utc": "2026-12-07T19:14:21Z",
+  "rounds": [],
+  "round": 1
+}

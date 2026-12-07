@@ -1,6 +1,11 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-07 -- security guard hardening (branch `claude/brave-pasteur-x9t2sk`).**
+Second-audit findings fixed in `command_validator.py` and `path_guard.py` per plan-security-guard-hardening (APPROVED 91). Open
+owner decisions: `git push --force-with-lease` to main stays allowed (pinned by two tests); `PathGuard` is not hook-wired; env-var
+git routes are out of scope. Pre-existing and unrelated: `test_A03_unwritable_archive_dir_deletes_nothing` fails as root.
+
 **2026-11-29 -- harness ops integration (I1, worktree `claudekit-wt-ops-int`).**
 Merged: ops-docs #82, ops-context #83, ops-evals #81, ops-agents acdffc80. Docs now carry rows for
 `post-edit-diagnostics.py` and `loop-detect.py` (unwired) and `brief-contract-gate.py`, the E5 pointer-then-read note and

@@ -1,6 +1,12 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-07 -- security guard hardening (branch `claude/brave-pasteur-x9t2sk`)
+Claude Sonnet 5.5. Plan `.claude/plans/plan-security-guard-hardening.md` (rev 4, APPROVED 91). Added validator rows and
+widened `PathGuard`; tests in `tests/test_security_hardening.py` and `tests/test_path_guard_hardening.py`. Deviation: probes
+for the new rows added to `scripts/check-validator-differential.py` (its test requires one per pattern). Follow-ups: older
+unbounded `[^;&|]*` rows may be super-linear; `--force-with-lease` to main and wiring `PathGuard` into a hook are owner decisions.
+
 ## 2026-11-29 -- harness ops integration I1 (worktree `claudekit-wt-ops-int`)
 Claude Sonnet 5.5. After #81, #82, #83 and ops-agents. Fixed RESEARCH.md replay claim, stale output_filter paths, added
 hook rows and owner snippets (E2 on hold, E3, F3) in `.ai/HOOKS.md`, `docs/HOOKS.md`, `.claude/hooks/README.md`; added

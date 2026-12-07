@@ -18,10 +18,10 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 
 | State | Plans |
 |---|---:|
-| `open` | 155 |
+| `open` | 157 |
 | `executed` | 30 |
 | `legacy` | 5 |
-| **total** | **190** |
+| **total** | **192** |
 
 ## Plans
 
@@ -42,6 +42,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-agent-tool-grants.md` | `open` |
 | `.claude/plans/plan-approval-gate-ops-dir-layout.md` | `executed` |
 | `.claude/plans/plan-approval-machinery.md` | `open` |
+| `.claude/plans/plan-audit-findings-fixes.md` | `open` |
 | `.claude/plans/plan-backlog-triage-pass.md` | `executed` |
 | `.claude/plans/plan-backup-history.md` | `open` |
 | `.claude/plans/plan-bash-payload-gate.md` | `open` |
@@ -181,6 +182,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-run-command-op.md` | `open` |
 | `.claude/plans/plan-runtime-review-gate-and-config-healing.md` | `open` |
 | `.claude/plans/plan-scanner-coverage.md` | `executed` |
+| `.claude/plans/plan-security-guard-hardening.md` | `open` |
 | `.claude/plans/plan-session-close-fix.md` | `executed` |
 | `.claude/plans/plan-session-close.md` | `executed` |
 | `.claude/plans/plan-shellcheck-version-drift.md` | `open` |

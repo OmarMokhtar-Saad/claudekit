@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from _worktree_fixtures import requires_merge_tree
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / ".claude" / "operations" / "scripts" / "worktree-manager.py"
@@ -360,6 +361,7 @@ class TestCreateLocks:
         assert proc.returncode == 0, proc.stderr
         assert not wt_env.wt("a").exists()
 
+    @requires_merge_tree
     def test_list_reports_locked_and_merged(self, wt_env):
         wt_env.make_wt("a", commits=1, locked=True)
         wt_env.make_wt("b", commits=1)

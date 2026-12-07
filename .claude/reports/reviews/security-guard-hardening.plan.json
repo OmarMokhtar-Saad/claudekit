@@ -1,0 +1,54 @@
+{
+  "plan_path": ".claude/plans/plan-security-guard-hardening.md",
+  "plan_sha256": "cf17cae77a91d7906404d99223ed97211cf13c870487645e06d195d039b60da2",
+  "files": [
+    "src/claudekit/security/command_validator.py",
+    "src/claudekit/security/path_guard.py",
+    "tests/test_security_hardening.py",
+    "tests/test_path_guard_hardening.py",
+    "CHANGELOG.md",
+    ".ai/SESSION_STATE.md",
+    ".ai/CHANGELOG_AI.md"
+  ],
+  "score": 91,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Replacing the existing unbounded find -exec row (command_validator.py:69) with `{0,500}` weakens a pre-existing protection. `find <over 500 chars of paths> -exec rm {} +` would now pass, and no test p",
+    "[MINOR] The row 6 read/unset exemption lookahead matches `--list`, `-l`, `--show-origin` and similar tokens anywhere later in the command. A write with such a token appended (`git config core.pager sh --show-",
+    "[MINOR] `.git/hooks/` blocks only paths beneath the directory, because the window must be followed by another component. A write to the `.git/hooks` entry itself is therefore allowed. The plan states the \"fol",
+    "[MINOR] The backtracking test is a wall-clock assertion (under 2 s). The plan measured about 0.5 s or less, so the margin is about 4x. This may flake on slow CI, although the near-match calibration inputs gua"
+  ],
+  "recorded_utc": "2026-12-07T20:47:58Z",
+  "rounds": [
+    {
+      "score": 85,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] The \"Agreed rules checked\" section was not produced by `ck decide match`. The plan says `ck` is not installed and substitutes a read-through of the hard rules. The decision-ledger skill (.claude/skill",
+        "[MAJOR] Step 1 is not exact enough to implement or to check. Only the clobber, `find` and `checkout -f` rows have regex text. The rows for `git -c`/`git config` keys, `rebase -x`, `submodule foreach`, `--ext-",
+        "[MAJOR] The plan has no Code Quality section. It is a code-changing plan, and reviewer-reference.md treats that as MAJOR. The section should cover the size and complexity of the new rows and the `_matches_pro",
+        "[MINOR] The Risk section promises \"one long-input timing check\", but Step 3 lists no such test. Wall-clock assertions are also flaky in CI. \u2014 Location: Risk assessment vs Step 3 \u2014 Fix: drop the claim, or spec",
+        "[MINOR] The `_matches_protected` change is only partly specified. The existing `endswith(\"/\")` branch (path_guard.py:124) runs before the `\"/\" in pattern` branch and tests `\".git/hooks\" in parts`, which can n",
+        "[MINOR] CLAUDE.md asks for `.ai/SESSION_STATE.md` and `.ai/CHANGELOG_AI.md` updates before a work period ends. Neither is in `Files:` or mentioned as out of scope. \u2014 Location: Files: / Step 4 \u2014 Fix: add them "
+      ],
+      "recorded_utc": "2026-12-07T19:57:49Z",
+      "verdict_origin": "rubric"
+    },
+    {
+      "score": 86,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] The backtracking test cannot fail for the new git rows. It is the plan's only stated mitigation for catastrophic backtracking (Risk assessment). The inputs `\"git \" + \"a \" * 50000` and `\"find \" + \"x\" *",
+        "[MINOR] The end-to-end test says to copy the payload shape from `tests/test_security_hooks.py`. That file has no `command-guard`, `subprocess` or `ECC_HOOK_PROFILE` references (grep returned none). The file t",
+        "[MINOR] Row 5 accepts an optional quote before the key (`[\"\\']?`) but row 6 does not. `git config \"core.hooksPath\" /tmp/h` and `git config 'alias.x' '!sh'` therefore bypass row 6. \u2014 Location: Step 1, rows 5 a",
+        "[MINOR] The lowercase-everything change makes `extra_protected` and every existing pattern case-insensitive. The plan states this and relies on `tests/test_security.py` to catch a flip. It also says any pinni"
+      ],
+      "recorded_utc": "2026-12-07T20:01:07Z",
+      "verdict_origin": "rubric"
+    }
+  ],
+  "round": 3
+}
