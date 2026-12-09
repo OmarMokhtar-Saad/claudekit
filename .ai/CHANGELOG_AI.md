@@ -1,6 +1,9 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-09 -- /code-review gate (branch `fix/code-review-gate`)
+Claude Sonnet 5.5. Plan `.claude/plans/plan-code-review-gate.md` (APPROVED 91) plus panel Majors. Added `run_lint`, Step 2b gate, `tests/test_code_review_gate.py`, gitignored `last-review-gate.txt`. Trimmed code-review.md prose to stay <=139 lines.
+
 ## 2026-12-07 -- security guard hardening (branch `claude/brave-pasteur-x9t2sk`)
 Claude Sonnet 5.5. Plan `.claude/plans/plan-security-guard-hardening.md` (rev 4, APPROVED 91). Added validator rows and
 widened `PathGuard`; tests in `tests/test_security_hardening.py` and `tests/test_path_guard_hardening.py`. Deviation: probes

@@ -116,3 +116,6 @@ backups/
 
 # Shared team state for concurrent sessions (team CLI) - never source
 .team/
+
+# Review gate output (generated)
+.claude/reports/last-review-gate.txt

@@ -28,7 +28,7 @@ chmod +x .claude/hooks/*.sh
 | Hook | File | Trigger | Blocking | Purpose |
 |------|------|---------|----------|---------|
 | Pre-Commit | `pre-commit.sh` | Before git commit | Yes | Validate ops configs, check secrets |
-| Post-Implement | `post-implement.sh` | After implementation | No | Run tests, check coverage |
+| Post-Implement | `post-implement.sh` | After implementation | No | Run build, tests, lint, check coverage |
 | Pre-Plan | `pre-plan.sh` | Before plan creation | No | Detect duplicate plans |
 | Pre-Push | `pre-push.sh` | Before git push | Yes | Full validation suite |
 | Post-Tool-Use | `post-tool-use.sh` | After Edit/Write/Bash | No | Track modifications |
@@ -85,9 +85,10 @@ Runs after implementation completes. Non-blocking -- reports results but does no
 **Steps:**
 1. Runs `build_cmd`
 2. Runs `test_cmd`
-3. Runs `coverage_cmd`
+3. Runs `lint_cmd`
+4. Runs `coverage_cmd` (advisory)
 
-**Output:** Summary table showing PASS/FAIL for each step.
+**Output:** Summary table showing PASS/FAIL for each step. Exit 1 if build, tests or lint fail. `/code-review` calls this script as its gate (Step 2b; `--skip-gate` bypasses it).
 
 ### Pre-Plan (`pre-plan.sh`)
 

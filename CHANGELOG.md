@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### /code-review gate
+- `/code-review` runs the project's build/lint/tests (`post-implement.sh`) first and stops on red without spawning the reviewer; `--skip-gate` bypasses it (announced). `post-implement.sh` now also runs `lint_cmd`. The gate runs the full `test_cmd`.
+
 ### Security guard hardening
 - `CommandValidator` now blocks: the `>|` clobber redirect into system dirs and devices; `find` exec-style and file-writing options (`-execdir`, `-fprint`); `git checkout/switch -f`; `git rebase -x`; `git submodule foreach`; `git diff --ext-diff`; code-running keys via `git -c` / `git config` (`core.pager`, `core.hooksPath`, `core.sshCommand` and similar); and `docker run` mounts of system dirs or `--pid=host`. All new gaps are bounded to 500 characters, so a command with a longer gap between keyword and flag is not caught. The key rows can false-positive on commands that merely mention such a key.
 - `PathGuard` protects more: `.env.*` (templates such as `.env.example` stay writable), `.envrc`, `.npmrc`, `.pypirc`, `.netrc`, SSH private-key names, `.kube/`, `.aws/config`, `.git/hooks/`, `.github/workflows/` and the Claude settings files. Matching is now case-insensitive for every pattern, including `extra_protected`.
