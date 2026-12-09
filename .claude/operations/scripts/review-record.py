@@ -39,6 +39,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
 RECORDS_DIR = Path(".claude/reports/reviews")
 # `write` refuses a bare approving --decision (no parsed review, no --owner-approved).
@@ -76,7 +77,7 @@ VALID_DECISIONS = ("APPROVED", "CONDITIONAL", "REVISE", "REJECTED")
 # trajectory are exactly the signals that make review outcomes measurable, and
 # both were destroyed at write time.
 ROUND_KEYS = ("score", "decision", "findings", "recorded_utc", "ops_sha256",
-              "verdict_origin", "review_evidence")
+              "verdict_origin", "review_evidence", "reviewer_model")
 # The review loop's documented ceiling is 3 rounds; 20 is far above any real run
 # while still bounding a pathological loop. Dropping is announced, never silent.
 MAX_ROUNDS = 20
@@ -230,11 +231,36 @@ def _safe_write(path: Path, text: str) -> bool:
     and its parent leaves an arbitrary-write primitive one level up: a symlink
     planted at .claude/reports would be followed by mkdir -p and the write would
     land outside the repo."""
+    if _refuse_symlink(path):
+        return False
+    path.write_text(text, encoding="utf-8")
+    return True
+
+
+def _symlink_in_chain(path: Path) -> Optional[Path]:
+    """The first symlink among the leaf and its three ancestors, else None."""
     for p in (path, path.parent, path.parent.parent, path.parent.parent.parent):
         if p.is_symlink():
-            print(f"Error: refusing to write through symlink: {p}", file=sys.stderr)
-            return False
-    path.write_text(text, encoding="utf-8")
+            return p
+    return None
+
+
+def _refuse_symlink(path: Path) -> bool:
+    """True (after announcing it) when `path` would be written through a symlink."""
+    bad = _symlink_in_chain(path)
+    if bad is not None:
+        print(f"Error: refusing to write through symlink: {bad}", file=sys.stderr)
+    return bad is not None
+
+
+def _safe_append(path: Path, line: str) -> bool:
+    """Append ONE line, refusing symlinks like _safe_write. Never overwrites: the
+    sidecar is an append-only log."""
+    if _refuse_symlink(path):
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(line if line.endswith("\n") else line + "\n")
     return True
 
 
@@ -594,6 +620,7 @@ def emit_brief(slug: str, record: dict, rounds: list,
         # indistinguishable in the corpus and any score trend the analyst reads is an
         # artefact of which agent happened to review.
         "verdict_origin": record.get("verdict_origin", "rubric"),
+        "reviewer_model": record.get("reviewer_model", "unknown"),
         "findings": [_digest(module, f) for f in
                      (record.get("findings") or [])][:MAX_BRIEF_FINDINGS],
     }
@@ -668,6 +695,23 @@ def _task_review(transcript: Path):
     except (OSError, ValueError, AttributeError):
         agent_type = None
     return reply, (agent_type.strip().lower() if isinstance(agent_type, str) else None)
+
+
+def _task_model(transcript: Path) -> Optional[str]:
+    """The `message.model` of the LAST assistant line that carries one, else None.
+    The transcript is the truth about which model ran; a CLI flag is only an assertion."""
+    model = None
+    with open(transcript, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            message = rec.get("message") if isinstance(rec, dict) else None
+            if isinstance(message, dict) and message.get("role") == "assistant" \
+                    and isinstance(message.get("model"), str) and message["model"]:
+                model = message["model"]
+    return model
 
 
 # ODC's two axes, adapted -- and the ONLY writer of them is `rejections classify`.
@@ -1279,6 +1323,9 @@ def cmd_plan_write(args) -> int:
     raw = None
     findings: list = []
     role, role_source = args.reviewer_role, "asserted"
+    model = getattr(args, "reviewer_model", None) or "unknown"
+    model_source = "asserted" if model != "unknown" else "unknown"
+    model_asserted = None
     if args.from_task and args.from_review:
         print("Error: --from-task and --from-review are exclusive", file=sys.stderr)
         return 1
@@ -1294,6 +1341,13 @@ def cmd_plan_write(args) -> int:
             return 1
         if task_role is not None:
             role, role_source = task_role, "transcript"
+        seen_model = _task_model(transcript)
+        if seen_model is not None:
+            if model_source == "asserted" and model != seen_model:
+                model_asserted = model
+                print("NOTE: --reviewer-model %s disagrees with transcript model %s; "
+                      "recording %s" % (model, seen_model, seen_model), file=sys.stderr)
+            model, model_source = seen_model, "transcript"
     elif args.from_review:
         raw = sys.stdin.read() if args.from_review == "-" else \
             Path(args.from_review).read_text(encoding="utf-8")
@@ -1321,9 +1375,12 @@ def cmd_plan_write(args) -> int:
         "plan_sha256": sha256_of(plan), "files": files, "score": score,
         "decision": decision, "reviewer_role": role, "role_source": role_source,
         "verdict_origin": origin, "findings": findings,
+        "reviewer_model": model, "model_source": model_source,
         "recorded_utc": datetime.now(timezone.utc).strftime(
             "%Y-%m-%dT%H:%M:%SZ"),
     }
+    if model_asserted is not None:
+        record["model_asserted"] = model_asserted
     rounds, prior_round = _prior_rounds(rec_path)
     record["rounds"], record["round"] = rounds, prior_round + 1
     if not _safe_write(rec_path, json.dumps(record, indent=2) + "\n"):
@@ -1379,6 +1436,193 @@ def cmd_plan_check(args) -> int:
     return 0
 
 
+def cmd_record_code_review(args) -> int:
+    """Log a post-implement /code-review verdict to the NON-AUTHORISING sidecar
+    <slug>.post.jsonl. It never reads or writes <slug>.plan.json, so a diff review's
+    APPROVE cannot authorise a plan; every verdict is logged (approvals are the
+    missed-bug denominator for `rates`)."""
+    plan, report = Path(args.plan), Path(args.report)
+    for label, p in (("plan", plan), ("report", report)):
+        if not p.is_file():
+            print("Error: %s not found: %s" % (label, p), file=sys.stderr)
+            return 1
+    score, decision, findings = parse_verdict(report.read_text(encoding="utf-8",
+                                                               errors="replace"))
+    if score is None:
+        print("SKIPPED: no parseable verdict")
+        return 0
+    side = _plan_record_path(plan)
+    side = side.with_name(side.name[:-len(PLAN_RECORD_SUFFIX)] + ".post.jsonl")
+    row = {
+        "source": "code-review", "plan_sha256": sha256_of(plan), "score": score,
+        "decision": decision,
+        "critical_major": sum(1 for f in findings
+                              if f.startswith(("[CRITICAL]", "[MAJOR]"))),
+        "recorded_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "session_id": _session_id(args.session_id or None),
+    }
+    if not _safe_append(side, json.dumps(row, ensure_ascii=False)):
+        return 1
+    print("Logged %s %s (critical+major %d) to %s"
+          % (decision, score, row["critical_major"], side.name))
+    return 0
+
+
+_KICKED_BACK = ("CONDITIONAL", "REVISE", "REJECTED")
+_BUCKET_ORDER = ("legacy", "opus", "sonnet", "haiku", "other", "unknown")
+_COMPARE_BUCKETS = ("opus", "legacy")
+_COMPARE_MIN_PLANS = 20
+_RATES_HEADER = ("indicative, not comparable: code review is user-triggered (selection bias) "
+                 "and counts any finding, related to the plan or not")
+
+
+def _model_bucket(raw) -> str:
+    """opus/sonnet/haiku by substring; key absent -> legacy; "unknown" -> unknown; else other."""
+    if raw is None:
+        return "legacy"
+    if not isinstance(raw, str) or raw == "unknown":
+        return "unknown" if raw == "unknown" else "other"
+    low = raw.lower()
+    return next((fam for fam in ("opus", "sonnet", "haiku") if fam in low), "other")
+
+
+def _post_path(record_path: Path) -> Path:
+    name = record_path.name
+    for suffix in (PLAN_RECORD_SUFFIX, ".json"):
+        if name.endswith(suffix):
+            return record_path.with_name(name[:-len(suffix)] + ".post.jsonl")
+    return record_path.with_name(name + ".post.jsonl")
+
+
+def _load_records(directory: Path):
+    """([(path, record)], skipped): every valid *.json review record, never *.ops.json."""
+    found, skipped = [], 0
+    for path in sorted(directory.glob("*.json")) if directory.is_dir() else []:
+        if path.name.endswith(".ops.json"):
+            continue
+        try:
+            rec = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            skipped += 1
+            continue
+        if not isinstance(rec, dict) or rec.get("decision") not in VALID_DECISIONS \
+                or not ("plan_sha256" in rec or "score" in rec) \
+                or _first_round(rec).get("decision") not in VALID_DECISIONS:
+            skipped += 1
+            continue
+        found.append((path, rec))
+    return found, skipped
+
+
+def _load_posts(path: Path):
+    """(valid rows, invalid count) of one sidecar. A row is valid when its decision is in
+    VALID_DECISIONS and critical_major is an int >= 0."""
+    rows: list = []
+    bad = 0
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    except OSError:
+        return rows, 0
+    for line in filter(None, (ln.strip() for ln in lines)):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            bad += 1
+            continue
+        cm = row.get("critical_major") if isinstance(row, dict) else None
+        if isinstance(row, dict) and row.get("decision") in VALID_DECISIONS \
+                and isinstance(cm, int) and not isinstance(cm, bool) and cm >= 0:
+            rows.append(row)
+        else:
+            bad += 1
+    return rows, bad
+
+
+def _select(found, since, last):
+    """Apply --since (latest recorded_utc >= date) and --last N (most recent N plans)."""
+    def stamp(item):
+        return str(item[1].get("recorded_utc") or "")
+    if since:
+        found = [i for i in found if stamp(i) >= since]
+    found = sorted(found, key=stamp)
+    return found[-last:] if last else found
+
+
+def _first_round(rec: dict) -> dict:
+    rounds = rec.get("rounds")
+    first = rounds[0] if isinstance(rounds, list) and rounds and isinstance(rounds[0], dict) \
+        else rec
+    return first
+
+
+def _rates(found, since=None, last=None):
+    """Aggregate per model bucket. Returns (buckets, footer counters)."""
+    stats: dict = {}
+    foot = {"bad_rows": 0, "flagged": 0}
+
+    def bucket(name):
+        return stats.setdefault(name, {"plans": 0, "kicked": 0, "rounds": 0,
+                                       "reviewed": 0, "missed": 0})
+    for path, rec in _select(found, since, last):
+        first = _first_round(rec)
+        b = bucket(_model_bucket(first.get("reviewer_model")))
+        b["plans"] += 1
+        b["kicked"] += first.get("decision") in _KICKED_BACK
+        rounds = rec.get("rounds")
+        b["rounds"] += rec["round"] if isinstance(rec.get("round"), int) \
+            else (len(rounds) + 1 if isinstance(rounds, list) else 1)
+        rows, bad = _load_posts(_post_path(path))
+        foot["bad_rows"] += bad
+        if rec.get("decision") != "APPROVED":
+            continue
+        same = [r for r in rows if r.get("plan_sha256") == rec.get("plan_sha256")]
+        foot["flagged"] += len(rows) - len(same)
+        if not same:
+            continue
+        ab = bucket(_model_bucket(rec.get("reviewer_model")))
+        ab["reviewed"] += 1
+        ab["missed"] += any(r["critical_major"] >= 1 or r["decision"] in ("REVISE", "REJECTED")
+                            for r in same)
+    return stats, foot
+
+
+def _ratio(num: int, den: int) -> str:
+    return "-" if not den else "%d/%d %.1f%%" % (num, den, 100.0 * num / den)
+
+
+def _format_rates(stats, foot, skipped) -> str:
+    lines = [_RATES_HEADER,
+             "bucket | plans | kicked-back | approved+reviewed | missed | mean rounds"]
+    for name in _BUCKET_ORDER:
+        b = stats.get(name)
+        if b and (b["plans"] or b["reviewed"]):
+            mean = "%.1f" % (b["rounds"] / b["plans"]) if b["plans"] else "-"
+            lines.append("%s | %d | %s | %d | %s | %s" % (
+                name, b["plans"], _ratio(b["kicked"], b["plans"]), b["reviewed"],
+                _ratio(b["missed"], b["reviewed"]), mean))
+    short = [n for n in _COMPARE_BUCKETS
+             if stats.get(n, {}).get("plans", 0) < _COMPARE_MIN_PLANS]
+    if short:
+        lines.append("n<%d in: %s" % (_COMPARE_MIN_PLANS, ", ".join(short)))
+    lines.append("skipped (unreadable decision): %d" % skipped)
+    lines.append("skipped (invalid sidecar rows): %d" % foot["bad_rows"])
+    lines.append("flagged sidecar rows (plan changed after approval), excluded: %d"
+                 % foot["flagged"])
+    lines.append("critical_major is bounded by the 40-finding cap in parse_verdict.")
+    return "\n".join(lines)
+
+
+def cmd_rates(args) -> int:
+    """Kickback and missed-bug rates by reviewer model. Plain text, exit 0 always."""
+    found, skipped = _load_records(_records_dir())
+    if not found:
+        print("no records")
+        return 0
+    stats, foot = _rates(found, getattr(args, "since", None), getattr(args, "last", None))
+    print(_format_rates(stats, foot, skipped))
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Record a plan approval and query rejection briefs")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1425,6 +1669,8 @@ def main() -> int:
     pw.add_argument("--owner-approved", dest="owner_approved", action="store_true",
                     help="HUMAN OWNER ONLY: bare approving --decision")
     pw.add_argument("--session-id", dest="session_id", default=None)
+    pw.add_argument("--reviewer-model", dest="reviewer_model", default=None,
+                    help="model the reviewer ran on (a transcript, when given, overrides it)")
     pw.set_defaults(func=cmd_plan_write)
     pc = sub.add_parser("plan-check", help="Exit 0 only for an unchanged APPROVED plan")
     pc.add_argument("plan")
@@ -1432,6 +1678,21 @@ def main() -> int:
     pc.add_argument("--delete", action="store_true",
                     help="With --path: also require a `(delete)` marker on it")
     pc.set_defaults(func=cmd_plan_check)
+
+    rc = sub.add_parser("record-code-review",
+                        help="Log a /code-review verdict to the non-authorising sidecar")
+    rc.add_argument("--report", required=True)
+    rc.add_argument("--plan", required=True)
+    rc.add_argument("--session-id", dest="session_id", default=None)
+    rc.add_argument("--only-non-approving", dest="only_non_approving", action="store_true",
+                    help="declaration that this command never authorises a plan; "
+                         "true with or without the flag")
+    rc.set_defaults(func=cmd_record_code_review)
+
+    rt = sub.add_parser("rates", help="Kickback and missed-bug rates by reviewer model")
+    rt.add_argument("--since", default=None, help="only plans recorded on/after YYYY-MM-DD")
+    rt.add_argument("--last", type=int, default=None, help="only the N most recent plans")
+    rt.set_defaults(func=cmd_rates)
 
     args = parser.parse_args()
     return args.func(args)

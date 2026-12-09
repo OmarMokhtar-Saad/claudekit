@@ -18,10 +18,10 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 
 | State | Plans |
 |---|---:|
-| `open` | 157 |
+| `open` | 159 |
 | `executed` | 30 |
 | `legacy` | 5 |
-| **total** | **192** |
+| **total** | **194** |
 
 ## Plans
 
@@ -56,6 +56,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-ck-implement.md` | `open` |
 | `.claude/plans/plan-cli-live-findings.md` | `executed` |
 | `.claude/plans/plan-close2.md` | `executed` |
+| `.claude/plans/plan-code-review-gate.md` | `open` |
 | `.claude/plans/plan-code-review-on-request.md` | `executed` |
 | `.claude/plans/plan-code-review-triage.md` | `open` |
 | `.claude/plans/plan-command-bash-parse-gate.md` | `executed` |
@@ -176,6 +177,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-review-round-2.md` | `executed` |
 | `.claude/plans/plan-review-round-history.md` | `open` |
 | `.claude/plans/plan-review-truthfulness-batch.md` | `open` |
+| `.claude/plans/plan-reviewer-opus.md` | `open` |
 | `.claude/plans/plan-round-3-and-gate-residuals.md` | `executed` |
 | `.claude/plans/plan-round-4-derived-corpus.md` | `executed` |
 | `.claude/plans/plan-round-5-sixth-axis.md` | `executed` |

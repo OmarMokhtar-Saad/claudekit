@@ -3,6 +3,7 @@ real operations scripts run against a throwaway project, and the assertions are 
 artifacts the chain must leave behind (plan, review, review record, usage table).
 """
 
+import json
 import os
 import shutil
 import stat
@@ -64,6 +65,11 @@ class FlowTest(unittest.TestCase):
              "--python", sys.executable, "--claude", str(self.fake)] + list(extra),
             capture_output=True, text=True, cwd=str(self.project), env=env, timeout=300)
 
+    def recorded_model(self):
+        records = list((self.project / ".claude" / "reports" / "reviews").glob("*.plan.json"))
+        self.assertEqual(len(records), 1, records)
+        return json.loads(records[0].read_text())["reviewer_model"]
+
     def test_chain_stops_at_an_approved_recorded_plan(self):
         proc = self.run_flow()
         out = proc.stdout + proc.stderr
@@ -72,6 +78,7 @@ class FlowTest(unittest.TestCase):
         self.assertTrue((plans / "plan-greet.md").exists(), out)
         self.assertIn("DECISION: APPROVED", (plans / "plan-greet.review.md").read_text())
         self.assertTrue(list((self.project / ".claude" / "reports" / "reviews").glob("*")), out)
+        self.assertEqual(self.recorded_model(), "opus")
         # the flow never edits: /implement does that after approval
         self.assertEqual((self.project / "src" / "hello.txt").read_text(), "hello\n")
         self.assertRegex(out, r"planner\s+3\s+\S+\s+61,300\s+\$0\.12")
@@ -80,7 +87,7 @@ class FlowTest(unittest.TestCase):
         self.assertNotIn("verifier", out)
         log = self.log.read_text()
         self.assertNotIn("=== verifier", log)
-        self.assertIn("--agent reviewer --model sonnet --allowedTools Read,Grep,Glob "
+        self.assertIn("--agent reviewer --model opus --allowedTools Read,Grep,Glob "
                       "--output-format json", log)
         self.assertIn("--agent planner --model opus --allowedTools Read,Grep,Glob,Write", log)
         # advisory critic panel: path-only prompt, merged, exit code unchanged
@@ -125,6 +132,7 @@ class FlowTest(unittest.TestCase):
         proc = self.run_flow("--model", "reviewer=haiku")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("--agent reviewer --model haiku", self.log.read_text())
+        self.assertEqual(self.recorded_model(), "haiku")
         for role in ("cook", "implementer"):
             proc = self.run_flow("--model", f"{role}=haiku")
             self.assertEqual(proc.returncode, 1)

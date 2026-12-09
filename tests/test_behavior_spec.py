@@ -133,26 +133,29 @@ class TestModelRouting:
     def test_verifier_earns_the_balanced_tier(self):
         assert self._tier_of("verifier") == "balanced"
 
-    def test_reviewer_defaults_to_the_balanced_tier(self):
-        assert self._tier_of("reviewer") == "balanced"
+    def test_reviewer_earns_the_most_capable_tier(self):
+        assert self._tier_of("reviewer") == "most-capable"
 
     def test_no_gate_agent_runs_on_the_fast_tier(self):
         for role in self.GATE_AGENTS:
             assert self._tier_of(role) != "fast", \
                 f"{role} is a quality gate and must not run on the fast tier"
 
-    def test_reviewer_escalation_is_recorded_where_it_can_be_read(self):
-        """A balanced default is only safe if the escalation path is written down.
+    def test_escalation_fields_live_on_roles_that_still_use_them(self):
+        """An escalation path is only safe if it is written down on the role.
 
         It used to live in CLAUDE.md prose ("escalate to opus"), which bound
         policy to a vendor name and could drift from the corpus silently. It is
         now a structured field on the role, so it is machine-readable and the
         coordinator's prose can be checked against it."""
-        reviewer = self._policy()["roles"]["reviewer"]
-        assert reviewer["escalate_to"] == "most-capable"
-        assert reviewer["escalate_when"].strip(), "an escalation with no trigger is not a path"
+        roles = self._policy()["roles"]
+        sanitizer = roles["opensource-sanitizer"]
+        assert sanitizer["escalate_to"] == "most-capable"
+        assert sanitizer["escalate_when"].strip(), "an escalation with no trigger is not a path"
+        assert "escalate_to" not in roles["reviewer"]
         coordinator = _read(AGENTS, "coordinator.md")
-        assert "ESCALATE reviewer to the most-capable tier" in coordinator
+        assert "Reviewer runs on the `most-capable` tier" in coordinator
+        assert "Reviewer runs on its default `balanced` tier" not in coordinator
         # The old class asserted this against CLAUDE.md prose. Keep an anchor there
         # too: without it, deleting the routing bullet's escalation clause is silent.
         routing = [ln for ln in _read(ROOT, "CLAUDE.md").splitlines()

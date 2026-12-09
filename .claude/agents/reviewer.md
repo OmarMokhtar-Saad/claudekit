@@ -9,7 +9,7 @@ description: |
   assistant: "I'll validate the plan structure, check its Tier and Files: list, then score across Plan Quality, Architecture, and Security dimensions against the 90/100 threshold."
   </example>
 maxTurns: 30
-model: sonnet
+model: opus
 effort: high
 color: blue
 tools: ["Read", "Grep", "Glob"]

@@ -1,6 +1,12 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-09 -- reviewer to Opus + `rates` (branch `fix/reviewer-opus`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-reviewer-opus.md` (r2, APPROVED 93). Rationale: the plan reviewer is the gate that scores plans adversarially; a weaker model there is the risky case, and the owner approved only the reviewer. Plan critics stay Sonnet (advisory, effort low, run every `/review`). Revert criterion: if `rates` shows no kickback or missed-bug gap once both `opus` and `legacy` have >=20 plans, reconsider. Reading `rates`: bucket = model of the first round (kickback) or of the approving round (missed-bug); `legacy` = records written before the model was stored (Sonnet by policy then). Deviation: two fixtures in `tests/test_model_policy.py` assumed a balanced reviewer and were adjusted.
+
+## 2026-12-09 -- /code-review gate (branch `fix/code-review-gate`)
+Claude Sonnet 5.5. Plan `.claude/plans/plan-code-review-gate.md` (APPROVED 91) plus panel Majors. Added `run_lint`, Step 2b gate, `tests/test_code_review_gate.py`, gitignored `last-review-gate.txt`. Trimmed code-review.md prose to stay <=139 lines.
+
 ## 2026-12-07 -- security guard hardening (branch `claude/brave-pasteur-x9t2sk`)
 Claude Sonnet 5.5. Plan `.claude/plans/plan-security-guard-hardening.md` (rev 4, APPROVED 91). Added validator rows and
 widened `PathGuard`; tests in `tests/test_security_hardening.py` and `tests/test_path_guard_hardening.py`. Deviation: probes

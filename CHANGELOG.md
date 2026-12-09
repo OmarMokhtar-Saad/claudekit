@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Reviewer on the most-capable tier + review measurement
+- The plan `reviewer` now runs on the most-capable tier (Opus): a weaker reviewer is the risky case. `.claude/model-policy.json`, the `/review` and `ck flow` literals and the coordinator prose follow; plan critics stay Sonnet.
+- Every plan verdict now records `reviewer_model` (read from the subagent transcript when there is one; `--reviewer-model` otherwise). New `review-record.py rates [--since D] [--last N]` prints kickback and missed-bug rates by model bucket; it is indicative, not comparable (user-triggered reviews, selection bias).
+- `review-record.py record-code-review` is implemented; `/code-review` Step 5c called it but it did not exist, so nothing was ever logged. It appends every verdict to a non-authorising sidecar `<slug>.post.jsonl`. `--only-non-approving` now means "this command never authorises a plan".
+
+### /code-review gate
+- `/code-review` runs the project's build/lint/tests (`post-implement.sh`) first and stops on red without spawning the reviewer; `--skip-gate` bypasses it (announced). `post-implement.sh` now also runs `lint_cmd`. The gate runs the full `test_cmd`.
+
 ### Security guard hardening
 - `CommandValidator` now blocks: the `>|` clobber redirect into system dirs and devices; `find` exec-style and file-writing options (`-execdir`, `-fprint`); `git checkout/switch -f`; `git rebase -x`; `git submodule foreach`; `git diff --ext-diff`; code-running keys via `git -c` / `git config` (`core.pager`, `core.hooksPath`, `core.sshCommand` and similar); and `docker run` mounts of system dirs or `--pid=host`. All new gaps are bounded to 500 characters, so a command with a longer gap between keyword and flag is not caught. The key rows can false-positive on commands that merely mention such a key.
 - `PathGuard` protects more: `.env.*` (templates such as `.env.example` stay writable), `.envrc`, `.npmrc`, `.pypirc`, `.netrc`, SSH private-key names, `.kube/`, `.aws/config`, `.git/hooks/`, `.github/workflows/` and the Claude settings files. Matching is now case-insensitive for every pattern, including `extra_protected`.

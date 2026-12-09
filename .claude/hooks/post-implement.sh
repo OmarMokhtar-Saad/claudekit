@@ -4,7 +4,7 @@ set -e
 
 # =============================================================================
 # Post-Implement Hook
-# Runs build, test suite, and coverage report after implementation completes.
+# Runs build, test suite, lint, and coverage report after implementation completes.
 # All commands are read from config.json project section.
 # =============================================================================
 
@@ -139,6 +139,38 @@ run_tests() {
 }
 
 # ---------------------------------------------------------------------------
+# Step 2b: Run linter
+# ---------------------------------------------------------------------------
+run_lint() {
+    local lint_cmd
+    lint_cmd=$(get_project_config "lint_cmd" || echo "")
+
+    if [ -z "$lint_cmd" ]; then
+        log "INFO" "No lint_cmd configured, skipping lint"
+        echo "[post-implement] No lint command configured. Skipping lint step."
+        return 0
+    fi
+
+    log "INFO" "Running lint: $lint_cmd"
+    echo "[post-implement] Running lint: $lint_cmd"
+
+    local output
+    screen_cmd lint_cmd "$lint_cmd" || return 1
+
+    if output=$(bash -c "$lint_cmd" 2>&1); then
+        log "INFO" "Lint passed"
+        echo "[post-implement] Lint: PASSED"
+        echo "$output" | tail -5
+        return 0
+    else
+        log "WARN" "Lint failed: $output"
+        echo "[post-implement] Lint: FAILED"
+        echo "$output" | tail -60
+        return 1
+    fi
+}
+
+# ---------------------------------------------------------------------------
 # Step 3: Generate coverage report
 # ---------------------------------------------------------------------------
 run_coverage() {
@@ -184,6 +216,7 @@ main() {
 
     local build_ok=0
     local tests_ok=0
+    local lint_ok=0
     local coverage_ok=0
 
     # Run build
@@ -198,6 +231,12 @@ main() {
     fi
     echo ""
 
+    # Run lint
+    if run_lint; then
+        lint_ok=1
+    fi
+    echo ""
+
     # Run coverage
     if run_coverage; then
         coverage_ok=1
@@ -209,10 +248,11 @@ main() {
     echo "-------"
     [ $build_ok -eq 1 ] && echo "  Build:    PASS" || echo "  Build:    FAIL"
     [ $tests_ok -eq 1 ] && echo "  Tests:    PASS" || echo "  Tests:    FAIL"
+    [ $lint_ok -eq 1 ] && echo "  Lint:     PASS" || echo "  Lint:     FAIL"
     [ $coverage_ok -eq 1 ] && echo "  Coverage: PASS" || echo "  Coverage: FAIL"
     echo ""
 
-    if [ $build_ok -eq 1 ] && [ $tests_ok -eq 1 ]; then
+    if [ $build_ok -eq 1 ] && [ $tests_ok -eq 1 ] && [ $lint_ok -eq 1 ]; then
         log "INFO" "Post-implement hook passed"
         echo "Result: READY FOR VERIFICATION"
         return 0

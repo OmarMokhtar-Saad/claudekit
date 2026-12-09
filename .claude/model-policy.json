@@ -14,8 +14,8 @@
     "accident of the parent session. Resolution is: the role's own `effort` if it declares",
     "one, else its tier's default. Allowed values: low, medium, high, xhigh, max - anything",
     "else is rejected here, exactly as an unknown tier is. Effort scales ALL output tokens",
-    "(thinking, prose and tool calls), and role and effort are chosen SEPARATELY: `reviewer`",
-    "is balanced tier but reviews adversarially, so it overrides upward.",
+    "(thinking, prose and tool calls), and role and effort are chosen SEPARATELY: `plan-implementer`",
+    "is balanced tier but runs at effort medium, so it overrides downward.",
     "`degrade_to` is the fallback chain as DATA, not prose: on a rate limit a role",
     "drops one tier along it, and null ends the chain. gen-model-policy.py rejects a",
     "chain that names an unknown tier or that cycles instead of terminating.",
@@ -144,11 +144,9 @@
       "tier": "balanced"
     },
     "reviewer": {
-      "accountable_for": "Scoring a plan against the 90/100 threshold.",
-      "tier": "balanced",
-      "effort": "high",
-      "escalate_to": "most-capable",
-      "escalate_when": "The plan is multi-phase, changes architecture, or touches a security surface."
+      "accountable_for": "Scoring a plan against the 90/100 threshold; adversarial, so most-capable (a weaker reviewer is the risky case).",
+      "tier": "most-capable",
+      "effort": "high"
     },
     "security-scanner": {
       "accountable_for": "Active SAST, CVE, secret, and hardening audit.",
