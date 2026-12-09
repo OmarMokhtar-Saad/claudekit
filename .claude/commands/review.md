@@ -5,8 +5,7 @@ model: opus
 
 # Reviewer Command
 
-Spawns `reviewer` on its **`balanced` tier** (`.claude/model-policy.json`; `most-capable` per
-`escalate_when`) — Task tool (`subagent_type: "reviewer"`) interactively (default; no cold boot),
+Spawns `reviewer` on the **`most-capable` tier** (`.claude/model-policy.json`) — Task tool (`subagent_type: "reviewer"`) interactively (default; no cold boot),
 `claude -p --agent reviewer` for scripted/CI paths; same `REVIEWER_MSG` and output contract.
 Spawn contract: `.claude/agents/_shared/INVOCATION.md` (single source of truth).
 
@@ -102,7 +101,7 @@ DECISION RULES:
 **Decision values and score bands: [HANDOFF_PROTOCOL.md](../agents/HANDOFF_PROTOCOL.md#reviewer-decision-taxonomy) is the single definition — findings gate before score.**
 REJECTED = no Files: list, a Files: list that omits a path the steps write, destructive steps without a rollback"
 
-review_output=$(echo "$REVIEWER_MSG" | claude -p --agent reviewer --model sonnet --allowedTools "Read,Grep,Glob")
+review_output=$(echo "$REVIEWER_MSG" | claude -p --agent reviewer --model opus --allowedTools "Read,Grep,Glob")
 EXIT_CODE=$?
 
 [ $EXIT_CODE -eq 0 ] || { echo "ERROR: Reviewer agent failed (exit code $EXIT_CODE). Check that .claude/agents/reviewer.md exists."; exit 1; }
@@ -111,7 +110,7 @@ echo "$review_output"
 
 # Bind the verdict to the scored plan bytes (strict parse in the script; failure reported).
 printf '%s' "$review_output" | \
-  python3 .claude/operations/scripts/review-record.py plan-write "$PLAN_FILE" --from-review - --reviewer-role reviewer \
+  python3 .claude/operations/scripts/review-record.py plan-write "$PLAN_FILE" --from-review - --reviewer-role reviewer --reviewer-model opus \
   || echo "WARNING: verdict NOT recorded — plan-gate will report NO RECORD until /review succeeds." >&2
 
 # Panel (advisory): both critics get CRITIC_PROMPT and nothing else; merge dedups and applies the stop rule.

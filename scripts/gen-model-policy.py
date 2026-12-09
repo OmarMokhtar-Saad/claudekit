@@ -137,7 +137,7 @@ def resolve(policy):
 
     Model and effort each resolve as: the role's own override if it declares one, else
     its tier's default. Role and capability are chosen separately, and so are role and budget -
-    `reviewer` is balanced tier but reviews adversarially, so it overrides upward.
+    `plan-implementer` is balanced tier but runs at effort medium, so it overrides downward.
     """
     tiers = policy["capability_tiers"]
     return {name: (role.get("model", tiers[role["tier"]]["model"]),

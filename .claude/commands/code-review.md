@@ -109,9 +109,9 @@ cat > "$REVIEW_OUT" <<'CODE_REVIEW_REPORT'
 REPLACE THIS LINE WITH THE REPORT ABOVE, VERBATIM, INCLUDING ITS VERDICT BLOCK
 CODE_REVIEW_REPORT
 ```
-### Step 5c: Record a NON-APPROVING verdict
+### Step 5c: Log the verdict (never authorises a plan)
 
-**Only rejections are recorded**, and `--only-non-approving` enforces it: an APPROVE from a *diff* review must never approve a plan it never scored.
+**Every verdict is logged to a non-authorising sidecar**; `--only-non-approving` means this command never authorises a plan: an APPROVE from a *diff* review must never approve a plan it never scored.
 This step derives no verdict of its own — one parser owns that. `REVIEW_OUT` is Step 5b's file; `PLAN_FILE` is the plan that produced the code (newest plan by default, as in `/review`). Skip it for a `CANNOT REVIEW` round; skips are announced, never silent.
 Contract: `.claude/knowledge/rejections/README.md`.
 

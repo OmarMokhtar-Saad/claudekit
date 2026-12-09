@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Reviewer on the most-capable tier + review measurement
+- The plan `reviewer` now runs on the most-capable tier (Opus): a weaker reviewer is the risky case. `.claude/model-policy.json`, the `/review` and `ck flow` literals and the coordinator prose follow; plan critics stay Sonnet.
+- Every plan verdict now records `reviewer_model` (read from the subagent transcript when there is one; `--reviewer-model` otherwise). New `review-record.py rates [--since D] [--last N]` prints kickback and missed-bug rates by model bucket; it is indicative, not comparable (user-triggered reviews, selection bias).
+- `review-record.py record-code-review` is implemented; `/code-review` Step 5c called it but it did not exist, so nothing was ever logged. It appends every verdict to a non-authorising sidecar `<slug>.post.jsonl`. `--only-non-approving` now means "this command never authorises a plan".
+
 ### /code-review gate
 - `/code-review` runs the project's build/lint/tests (`post-implement.sh`) first and stops on red without spawning the reviewer; `--skip-gate` bypasses it (announced). `post-implement.sh` now also runs `lint_cmd`. The gate runs the full `test_cmd`.
 

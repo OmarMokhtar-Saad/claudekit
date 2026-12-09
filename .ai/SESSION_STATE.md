@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-09 -- reviewer to Opus (branch `fix/reviewer-opus`, built on `fix/code-review-gate` 7cbf3da4).**
+Per plan-reviewer-opus: reviewer tier flipped, `--reviewer-model` recorded per verdict, `record-code-review` + `.post.jsonl` sidecar, `review-record.py rates`. `code-review.md` stays at 138 lines (budget 140). Re-check `rates` once `opus` and `legacy` each reach 20 plans (target 2027-01-15).
+
 **2026-12-09 -- /code-review gate (branch `fix/code-review-gate`).**
 Per plan-code-review-gate: `post-implement.sh` runs `lint_cmd`; `code-review.md` Step 2b gates the reviewer (GATE PASS/RED/SKIPPED, `--skip-gate`), 138 lines. Open owner question: gate on lint+build only instead of full `test_cmd`.
 

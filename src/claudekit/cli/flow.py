@@ -28,7 +28,7 @@ PLANS = Path(".claude") / "plans"
 # role -> (default model, scoped --allowedTools) per INVOCATION.md.
 AGENTS = {
     "planner": ("opus", "Read,Grep,Glob,Write"),
-    "reviewer": ("sonnet", "Read,Grep,Glob"),
+    "reviewer": ("opus", "Read,Grep,Glob"),
     "plan-design-critic": ("sonnet", "Read,Grep"),
     "plan-readiness-critic": ("sonnet", "Read,Grep"),
 }
@@ -230,7 +230,8 @@ def run_flow(task, root, python, claude_bin, models, slug, out=sys.stdout):
         return finish(1, f"reviewer exited {ph.rc} (output at {review})")
     rc, text = run_script(python, "review-record.py",
                           ["plan-write", "--from-review", review, "--reviewer-role",
-                           "reviewer", plan_md], root)
+                           "reviewer", "--reviewer-model",
+                           models.get("reviewer", AGENTS["reviewer"][0]), plan_md], root)
     if rc == 0:
         # plan-write also records non-approving verdicts with exit 0; plan-check is the gate
         rc, check = run_script(python, "review-record.py", ["plan-check", plan_md], root)
