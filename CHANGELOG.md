@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Git state guards
+- `concurrency-guard.py` gains three state-aware denials: `stash pop|apply|drop` of another branch's stash entry across worktrees, `rebase` of commits another worktree depends on, and destroying a branch that holds unpushed commits (`branch -D/-f`, `checkout -B`, `switch -C`). A `cd` before such a command is denied (use `git -C`). State is read by the new helper `.claude/hooks/git_state.py`; escape `CK_ALLOW_BROAD_GIT=1`.
+
 ### Reviewer on the most-capable tier + review measurement
 - The plan `reviewer` now runs on the most-capable tier (Opus): a weaker reviewer is the risky case. `.claude/model-policy.json`, the `/review` and `ck flow` literals and the coordinator prose follow; plan critics stay Sonnet.
 - Every plan verdict now records `reviewer_model` (read from the subagent transcript when there is one; `--reviewer-model` otherwise). New `review-record.py rates [--since D] [--last N]` prints kickback and missed-bug rates by model bucket; it is indicative, not comparable (user-triggered reviews, selection bias).

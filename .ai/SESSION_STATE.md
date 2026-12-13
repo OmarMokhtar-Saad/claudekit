@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-13 -- P4 git guards (worktree `claudekit-ce-p4-git-guards`).**
+Per plan-ce-p4-git-guards: R1 stash-foreign, R2 rebase-dependent, R3 branch-unpushed-destroy, state-cwd-changed in `concurrency-guard.py` + `git_state.py`; tests in `tests/test_git_state_*.py`. Owner decisions: cd-prefixed state commands denied; R2 only when another worktree depends on the commits.
+
 **2026-12-09 -- reviewer to Opus (branch `fix/reviewer-opus`, built on `fix/code-review-gate` 7cbf3da4).**
 Per plan-reviewer-opus: reviewer tier flipped, `--reviewer-model` recorded per verdict, `record-code-review` + `.post.jsonl` sidecar, `review-record.py rates`. `code-review.md` stays at 138 lines (budget 140). Re-check `rates` once `opus` and `legacy` each reach 20 plans (target 2027-01-15).
 
