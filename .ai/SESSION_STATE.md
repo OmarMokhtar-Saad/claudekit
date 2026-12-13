@@ -4,6 +4,9 @@
 **2026-12-13 -- P5 hook wiring (branch `ce/p5-hook-wiring`).**
 Added `tests/test_hook_inventory.py` and `tests/test_fail_closed_events.py`; `UNWIRED` in test_structure is now a dict with reasons. Declared fail-closed set: PreToolUse only (via `dispatch.sh`); PostToolUse, PostToolUseFailure, UserPromptSubmit, SessionStart, PreCompact, Stop, SubagentStop fail open on a crash by design. Open owner decisions: per-handler timeout (Tier 3, dispatch.sh); `panel-guard`/`team-edit-gate` stay in the fail-open baseline (accepted); Stop/SubagentStop stay fail open; confirm the double registration of delegate-nudge, memory-first, untrusted-ingest-gate.
 
+**2026-12-13 -- memory budget hook (branch `ce/p6-memory-budget`).**
+P6a per plan-ce-p6-memory-budget: advisory hook `memory-budget.py` + `--probe`. Open owner steps: apply the two settings entries from `tests/fixtures/owner_settings_pending.json`, trim fixture to `{}`, confirm Stop `systemMessage` renders. P6b (ratchet) deferred.
+
 **2026-12-13 -- P4 git guards (worktree `claudekit-ce-p4-git-guards`).**
 Per plan-ce-p4-git-guards: R1 stash-foreign, R2 rebase-dependent, R3 branch-unpushed-destroy, state-cwd-changed in `concurrency-guard.py` + `git_state.py`; tests in `tests/test_git_state_*.py`. Owner decisions: cd-prefixed state commands denied; R2 only when another worktree depends on the commits.
 
