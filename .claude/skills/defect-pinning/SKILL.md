@@ -58,6 +58,11 @@ says nothing.
 
 ### 2. Quarantine so the gate stays green
 
+A flake is not a defect pin. Triage first with `python3 .claude/operations/scripts/flake_triage.py triage`
+(3 isolated reruns); a `stable-failure` is a defect and is pinned below. Flake quarantines go through
+`flake_triage.py quarantine add` (owner, https ticket, date in `.claude/knowledge/quarantine.jsonl`,
+30-day expiry, re-add renews).
+
 A red merge gate that is *expected* to be red trains everyone to ignore it, and then it stops
 catching real regressions. Mark pins as skipped, in the idiom of your runner:
 
