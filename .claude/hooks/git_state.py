@@ -6,9 +6,11 @@ repository" raises `StateUnreadable`, which the guard turns into a fail-closed d
 """
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 import subprocess
+from types import MappingProxyType
 from typing import Dict, List, Optional, Sequence
 
 TIMEOUT = 5
@@ -17,8 +19,19 @@ OWNER_RE = re.compile(r"^(?:WIP on|On) ([^:]+): ")
 REBASE_CONTROL = frozenset({
     "--abort", "--continue", "--skip", "--quit", "--edit-todo", "--show-current-patch",
 })
-REBASE_VALUE_LONG = frozenset({"--onto", "--strategy", "--strategy-option", "--exec"})
-REBASE_VALUE_SHORT = "sXx"
+REBASE_VALUE_LONG = frozenset({
+    "--onto", "--strategy", "--strategy-option", "--exec", "--empty", "--whitespace",
+})
+REBASE_VALUE_SHORT = "sXxC"
+# Options whose value may be a SEPARATE argument, per subcommand (long, short letters).
+VALUE_OPTS = MappingProxyType({
+    "fetch": (frozenset({"--depth", "--deepen", "--jobs", "--shallow-since", "--shallow-exclude",
+                         "--upload-pack", "--receive-pack", "--server-option", "--filter",
+                         "--refmap", "--negotiation-tip", "--submodule-prefix", "--repo"}), "jo"),
+    "push": (frozenset({"--push-option", "--receive-pack", "--exec", "--repo",
+                        "--recurse-submodules"}), "o"),
+    "update-ref": (frozenset({"--message"}), "m"),
+})
 
 
 class StateUnreadable(Exception):
@@ -203,44 +216,77 @@ def rebase_dependent(cwd: str, target: Optional[str]) -> bool:
     return bool(mine) and any(mine & set(unpushed(cwd, head)) for head in other_heads(cwd))
 
 
+def _local_branches(cwd: str) -> List[str]:
+    out = _git(cwd, "for-each-ref", "--format=%(refname)", "refs/heads")
+    return [r[len("refs/heads/"):] for r in out.splitlines()]
+
+
+def _expand(cwd: str, names: Sequence[str]) -> List[str]:
+    """`HEAD` -> the current branch; a `*` pattern -> every matching local branch."""
+    found: List[str] = []
+    for n in names:
+        if n == "HEAD":
+            found += [b for b in [current_branch(cwd)] if b]
+        elif "*" in n:
+            found += [b for b in _local_branches(cwd) if fnmatch.fnmatchcase(b, n)]
+        else:
+            found.append(n)
+    return found
+
+
 def any_only_on_branch(cwd: str, names: Sequence[str]) -> bool:
-    return any(branch_exists(cwd, n) and only_on_branch(cwd, n) for n in names)
+    return any(branch_exists(cwd, n) and only_on_branch(cwd, n) for n in _expand(cwd, names))
 
 
 def _head_name(ref: str) -> Optional[str]:
-    """Local branch name a ref spelling denotes, or None (other namespace / pattern)."""
+    """Local branch name (or `*` pattern, or `HEAD`) a ref spelling denotes, else None."""
     if ref.startswith("refs/heads/"):
         ref = ref[len("refs/heads/"):]
-    elif ref.startswith("refs/") or "*" in ref:
+    elif ref.startswith("refs/"):
         return None
     return ref or None
 
 
-def _flags(args: Sequence[str]):
-    shorts = "".join(t[1:] for t in args if t.startswith("-") and not t.startswith("--"))
-    longs = [t for t in args if t.startswith("--")]
-    return shorts, longs, [t for t in args if not t.startswith("-")]
+def _flags(args: Sequence[str], sub: str = ""):
+    """(short letters, long flags, operands) with separate option values consumed."""
+    longs_val, shorts_val = VALUE_OPTS.get(sub, (frozenset(), ""))
+    shorts, longs, operands = "", [], []
+    skip = rest = False
+    for tok in args:
+        if skip:
+            skip = False
+        elif rest or not tok.startswith("-") or tok == "-":
+            operands.append(tok)
+        elif tok == "--":
+            rest = True
+        elif tok.startswith("--"):
+            longs.append(tok)
+            skip = tok in longs_val
+        else:
+            shorts += tok[1:]
+            first = next((i for i, c in enumerate(tok[1:]) if c in shorts_val), None)
+            skip = first is not None and first == len(tok) - 2
+    return shorts, longs, operands
 
 
 def _update_ref_victims(args: Sequence[str]) -> List[str]:
     # `--stdin` batches and plain moves (`update-ref <ref> <sha>`) stay documented residuals.
-    shorts, longs, _ = _flags(args)
+    shorts, longs, operands = _flags(args, "update-ref")
     if "--stdin" in longs or not ("d" in shorts or "--delete" in longs):
         return []
-    rest = [t for i, t in enumerate(args) if not (i and args[i - 1] == "-m")]
-    operands = [t for t in rest if not t.startswith("-")]
-    if not operands or not operands[0].startswith("refs/heads/"):
+    if not operands or not (operands[0] == "HEAD" or operands[0].startswith("refs/heads/")):
         return []
     return [n for n in [_head_name(operands[0])] if n]
 
 
 def _refspec_victims(sub: str, args: Sequence[str]) -> List[str]:
-    """`push .` / `fetch .` refspecs that force-overwrite or delete a local branch."""
-    shorts, longs, operands = _flags(args)
+    """Refspecs that force-overwrite or delete a local branch: `push .` and any `fetch`."""
+    shorts, longs, operands = _flags(args, sub)
     # `-n` is dry-run for push only (for fetch it is --no-tags).
     if "--dry-run" in longs or (sub == "push" and "n" in shorts):
         return []
-    if not operands or operands[0] != ".":
+    # A push to any other repository writes THAT repository, not a local branch.
+    if not operands or (sub == "push" and operands[0] != "."):
         return []
     force = ("f" in shorts or "--force" in longs
              or any(t.startswith("--force-with-lease") for t in longs))

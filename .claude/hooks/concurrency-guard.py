@@ -1542,7 +1542,9 @@ def _maybe_destructive(sub: str, args: Sequence[str]) -> bool:
     """Superset test used only when git_state is missing (fail closed, no parsing)."""
     if sub == "update-ref":
         return any(t in ("-d", "--delete") for t in args)
-    if sub in ("push", "fetch"):
+    if sub == "fetch":
+        return "." in args or any(":" in t for t in args)
+    if sub == "push":
         return "." in args
     letters = {"branch": "dDf", "checkout": "B", "switch": "C"}[sub]
     return any(
