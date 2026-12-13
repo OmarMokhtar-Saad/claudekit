@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Hook wiring inventory (P5)
 - Added: hook inventory gate (agent-frontmatter and pending-fixture hook paths must exist; every file in `.claude/hooks/` classified; inert hooks carry reasons) and a declared fail-closed event set proven against the real dispatch registry.
 - Fixed: stale loop-detect/wiring notes in SESSION_STATE; `docs/HOOKS.md` exit-2 claim.
+### Eval pre-registration
+- `ck eval --prereg-lock SPEC` writes a hashed, timestamped, never-overwritten record; `--prereg RECORD` checks it before any spend and appends per-model verdicts (primary, secondary, exploratory); `--prereg-verify REPORT.json` flags fields or metrics changed after the run.
+- Exit codes: 0 ok, 1 an eval failed, 2 refusal or usage error, 3 integrity flag (`RECORD_TAMPERED`, `SAMPLE_SIZE_DEVIATION`, `METRIC_ADDED`, ...). `NOT_CONFIRMED` and the `DEFINITIONS_CHANGED` warning stay 0.
+- Tamper-evident, not tamper-proof: commit the record before the run.
 ### Project map (project-map.py)
 - New ops script `project-map.py` (+ `project_map_extract.py`): `build` / `show [--path P]` / `check` write a derived, deterministic one-line-per-file map (`.claude/project-map.md`) for cheap orientation. Default cap 12000 bytes (`--max-bytes`, env `CLAUDEKIT_MAP_MAX_BYTES`, floor 1000); big directories collapse to counts, drill down with `show --path <dir>`.
 - Incremental: refresh by stat, then sha256, so a touch or checkout with identical bytes re-parses nothing. Outputs are gitignored derived files. Purposes are quoted file text (data, not instructions), sanitized and length-capped; hostile file names are skipped. Not wired into session start.
