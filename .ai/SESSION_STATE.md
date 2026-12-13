@@ -4,6 +4,9 @@
 **2026-12-13 -- P5 hook wiring (branch `ce/p5-hook-wiring`).**
 Added `tests/test_hook_inventory.py` and `tests/test_fail_closed_events.py`; `UNWIRED` in test_structure is now a dict with reasons. Declared fail-closed set: PreToolUse only (via `dispatch.sh`); PostToolUse, PostToolUseFailure, UserPromptSubmit, SessionStart, PreCompact, Stop, SubagentStop fail open on a crash by design. Open owner decisions: per-handler timeout (Tier 3, dispatch.sh); `panel-guard`/`team-edit-gate` stay in the fail-open baseline (accepted); Stop/SubagentStop stay fail open; confirm the double registration of delegate-nudge, memory-first, untrusted-ingest-gate.
 
+**2026-12-13 -- P3 doctor + install lock (branch `ce/p3-doctor`).**
+Per plan-ce-p3-doctor: `ck doctor --json` (`cli/doctor_report.py`, `tests/test_doctor_json.py`); `install.sh` project lock + EXIT trap + stale staging sweep (`tests/test_install_lock*.py`). Deviation: dead-holder takeover is serialized by a second mkdir mutex (`.claude.install.lock.takeover`), not the planned mv; the mv variant let two racers both win with 8 installs.
+
 **2026-12-13 -- P11 test depth by risk (branch `ce/p11-test-depth`).**
 Per plan-ce-p11-test-depth: tester, writing-plans, the planner template and reviewer-reference now point to one "Test Depth by Tier" table in test-driven-development. Owner decisions taken: "Integration Tests" demoted to "from Tier 2"; public-API/novel bump affects test depth only; prompt/doc-only exemption row kept with a real-install check.
 
