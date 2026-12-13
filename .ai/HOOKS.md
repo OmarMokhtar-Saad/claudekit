@@ -1,6 +1,6 @@
 # Hooks Catalog
 
-19 hook scripts in `.claude/hooks/` + `lib.sh`, wired through `.claude/settings.json` (the **only** place hooks are registered — `hooks/config.json` is legacy for hook definitions but remains the live source of `project.*` commands: `build_cmd`, `test_cmd`, `lint_cmd`, `coverage_cmd`). User-facing doc: `docs/HOOKS.md`. Template hooks (installable extras) live in `templates/hooks/`.
+19 hook scripts in `.claude/hooks/` + `lib.sh`, wired through `.claude/settings.json` (the **only** place hooks are registered — `hooks/config.json` is legacy for hook definitions but remains the live source of `project.*` commands: `build_cmd`, `test_cmd`, `lint_cmd`, `coverage_cmd`). User-facing doc: `docs/HOOKS.md`. Opt-in hooks (auto-checkpoint, check-comment-replacement, post-implement) live in `.claude/hooks/` and ship UNWIRED (see `UNWIRED` in `tests/test_structure.py`).
 
 ## Contract
 
@@ -96,7 +96,7 @@ Inline settings.json snippets also log SubagentStop and PostToolUseFailure event
 
 `hooks.log` (all hook activity — first stop when debugging), `cost-tracker.log`, `edited-files.log`, `compact-counter.txt`. Historic leak: a 159 KB hooks.log was once committed (audit item 24); keep logs out of git.
 
-## Template hooks (`templates/hooks/`, opt-in installs)
+## Opt-in hooks (shipped in `.claude/hooks/`, UNWIRED)
 
 `auto-checkpoint.sh` (periodic stash checkpoints — records stash SHAs, not `stash@{0}`), `file-guard.sh`, `prompt-injection-scanner.sh` (standalone ancestors of the wired gate hooks), `check-comment-replacement.sh` (blocks the "replaced code with a comment" anti-pattern).
 
