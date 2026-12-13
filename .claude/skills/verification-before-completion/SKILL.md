@@ -50,6 +50,12 @@ Read the COMPLETE output:
 - Look for warnings
 - Check for skipped tests
 
+Tri-state result: a run is `pass`, `fail` or `unmeasured`. A skip, no-run, empty suite, timeout,
+unparseable output, or a non-zero exit with no failed test is `unmeasured`: quote it as such, never as passing.
+Run `python3 .claude/operations/scripts/tri_state_outcome.py --exit-code N < output.txt` (exit 0 pass / 1 fail / 2 unmeasured).
+A claim that a failing test is now fixed must name what changed since the failing run (code diff) and show
+the same test passing; a rerun with no change in between is flake evidence, not fix evidence (prompt-enforced).
+
 ### Step 4: VERIFY
 
 Confirm the output matches expectations:

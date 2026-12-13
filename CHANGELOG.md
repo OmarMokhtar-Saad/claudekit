@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Added: advisory hook `memory-budget.py` (SessionStart/Stop) warns before Claude Code's 200-line / ~25 KB MEMORY.md cut, which silently drops the rest of an oversized index; `--probe` confirms which memory dir it resolved; retirement guidance in `docs/LEARNING_LOOP.md`. Wiring in `settings.json` is an owner step.
 
 Changed: hook count 52 -> 53.
+### Added
+- Test result integrity (CE-P7a): `tri_state_outcome.py` classifies a test run as pass / fail / unmeasured (skips, no-run, timeouts and a non-zero exit with no failed test never count as pass); `flake_triage.py` reruns one test in isolation to separate flakes from defects and keeps an owner/ticket/date quarantine register. Skill prose in verification-before-completion, defect-pinning, ci-cd-pipeline.
 ### Git state guards
 - `concurrency-guard.py` gains three state-aware denials: `stash pop|apply|drop` of another branch's stash entry across worktrees, `rebase` of commits another worktree depends on, and destroying a branch that holds unpushed commits (`branch -D/-f`, `checkout -B`, `switch -C`). A `cd` before such a command is denied (use `git -C`). State is read by the new helper `.claude/hooks/git_state.py`; escape `CK_ALLOW_BROAD_GIT=1`.
 ### doctor --json + install lock

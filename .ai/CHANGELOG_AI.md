@@ -3,6 +3,8 @@
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
 ## 2026-12-13 -- memory budget hook, P6a (branch `ce/p6-memory-budget`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p6-memory-budget.md`. Added `memory-budget.py` (SessionStart/Stop, `--probe`), registry rows, pending owner wiring in `tests/fixtures/owner_settings_pending.json`, `tests/test_memory_budget_hook.py`, lint allowlist, LEARNING_LOOP section. P6b ratchet deferred. Owner step: apply the 2 settings entries.
+## 2026-12-13 -- CE-P7a test result integrity (branch `ce/p7-test-integrity`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p7-test-integrity.md` (r2, APPROVED 93). New ops scripts `outcome_parsers.py`, `tri_state_outcome.py`, `flake_triage.py`, `quarantine_store.py` and five test files. Owner defaults confirmed: nonzero rc with passed>0 = unmeasured; collection error = fail; `quarantine add` runs triage and quarantines only `flake`. Rule order kept: a timed-out run showing "1 failed" is `fail` (pinned by test). 7b (hooks) is a separate owner-applied plan. Mutation spot-checks from the plan were not run.
 ## 2026-12-13 -- P4 git guards
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p4-git-guards.md`. Added `git_state.py`, three state rules plus `state-cwd-changed`/`state-unreadable`, and four test files. Fix found while testing: `rev-list --exclude` patterns are relative to `refs/heads/`, so the full-ref spelling matched nothing.
 ## 2026-12-13 -- P3 doctor --json + install lock (branch `ce/p3-doctor`)
