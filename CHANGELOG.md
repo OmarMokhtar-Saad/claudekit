@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New ops script `project-map.py` (+ `project_map_extract.py`): `build` / `show [--path P]` / `check` write a derived, deterministic one-line-per-file map (`.claude/project-map.md`) for cheap orientation. Default cap 12000 bytes (`--max-bytes`, env `CLAUDEKIT_MAP_MAX_BYTES`, floor 1000); big directories collapse to counts, drill down with `show --path <dir>`.
 - Incremental: refresh by stat, then sha256, so a touch or checkout with identical bytes re-parses nothing. Outputs are gitignored derived files. Purposes are quoted file text (data, not instructions), sanitized and length-capped; hostile file names are skipped. Not wired into session start.
 - Honest limit: purposes are only as good as the header comments; files with none show the path only.
+### Added
+- Test result integrity (CE-P7a): `tri_state_outcome.py` classifies a test run as pass / fail / unmeasured (skips, no-run, timeouts and a non-zero exit with no failed test never count as pass); `flake_triage.py` reruns one test in isolation to separate flakes from defects and keeps an owner/ticket/date quarantine register. Skill prose in verification-before-completion, defect-pinning, ci-cd-pipeline.
 ### Git state guards
 - `concurrency-guard.py` gains three state-aware denials: `stash pop|apply|drop` of another branch's stash entry across worktrees, `rebase` of commits another worktree depends on, and destroying a branch that holds unpushed commits (`branch -D/-f`, `checkout -B`, `switch -C`). A `cd` before such a command is denied (use `git -C`). State is read by the new helper `.claude/hooks/git_state.py`; escape `CK_ALLOW_BROAD_GIT=1`.
 ### doctor --json + install lock
