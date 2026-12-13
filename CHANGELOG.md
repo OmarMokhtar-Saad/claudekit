@@ -92,7 +92,7 @@ Changed: hook count 52 -> 53.
 - **Plan-adherence advisory.** On Stop, `reflection-gate` warns once per session when the newest valid approved plan record (APPROVED, score >= 90, sha matches, <= 7 days) lists files never touched, or its plan file has unchecked `- [ ]` items. The Stop block downgrades to an advisory when the context is at or above `CK_CONTEXT_WARN`.
 - **Review-record advisory in `pre-commit.sh`:** staging a non-doc file with no APPROVED >= 90 plan review record logs a WARN. The exit code never changes.
 - Fail-open hooks are documented in `.claude/hooks/README.md` (Failure policy), pinned by a shrink-only baseline in `tests/test_failure_policy.py`.
-- **Faster CI.** Pull requests run one macOS leg (Python 3.12); pushes to `main` keep all four. The suite runs as a parallel `pytest-xdist` pass plus a `serial` pass for timing-bound tests (`test_install_signals.py`, `test_no_super_linear_backtracking`); `tests/test_ci_parallel_suite.py` pins both passes.
+- **Faster CI.** Pull requests and pushes to `main` run one macOS leg (Python 3.12); all four run in a nightly scheduled run, and the workflow can be started by hand (`workflow_dispatch`), which is worth doing before a release. The suite runs as a parallel `pytest-xdist` pass plus a `serial` pass for timing-bound tests (`test_install_signals.py`, `test_no_super_linear_backtracking`); `tests/test_ci_parallel_suite.py` pins both passes.
 
 ### Fixed
 - `session-start.sh`: `CK_SMOKE_CMD` is now limited to 10 s on systems without `timeout(1)` (stock macOS); it ran unbounded there.
