@@ -79,6 +79,7 @@ Monitoring responsibilities:
 3. Level 1 (Warn): log warning, continue
 4. Level 2 (Pause): stop loop, report state to human, ask whether to continue
 5. Level 3 (Emergency Stop): immediately halt on destructive ops or security violations
+6. Run `python3 .claude/operations/scripts/failure-classify.py --file <last failure output>`; a non_product verdict is a Level 2 pause, reason `non_product_failure`
 
 Stagnation signals to watch:
   - Git diff shows no changes after iteration N

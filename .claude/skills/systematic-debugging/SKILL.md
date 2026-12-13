@@ -47,6 +47,10 @@ Before forming any theory, collect facts:
    - Identify the expected vs actual behavior
    - Determine if it is consistent or intermittent
 
+0. **Classify the failure**
+   - Run `python3 .claude/operations/scripts/failure-classify.py --file <captured error>`
+   - `non_product` ends the methodology here with a report: no hypothesis testing, no Phase 4 edit
+
 2. **Read the error**
    - Full stack trace (not just the top line)
    - Error message (exact text)
@@ -67,6 +71,7 @@ Before forming any theory, collect facts:
 ### Evidence Collection Checklist
 
 - [ ] Error message/stack trace captured
+- [ ] Failure classified (product / non-product / unknown)
 - [ ] Steps to reproduce documented
 - [ ] Recent changes to affected area reviewed
 - [ ] Input data that triggers the bug identified
