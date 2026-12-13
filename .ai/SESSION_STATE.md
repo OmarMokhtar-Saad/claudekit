@@ -4,6 +4,9 @@
 **2026-12-13 -- P4 git guards (worktree `claudekit-ce-p4-git-guards`).**
 Per plan-ce-p4-git-guards: R1 stash-foreign, R2 rebase-dependent, R3 branch-unpushed-destroy, state-cwd-changed in `concurrency-guard.py` + `git_state.py`; tests in `tests/test_git_state_*.py`. Owner decisions: cd-prefixed state commands denied; R2 only when another worktree depends on the commits.
 
+**2026-12-13 -- P3 doctor + install lock (branch `ce/p3-doctor`).**
+Per plan-ce-p3-doctor: `ck doctor --json` (`cli/doctor_report.py`, `tests/test_doctor_json.py`); `install.sh` project lock + EXIT trap + stale staging sweep (`tests/test_install_lock*.py`). Deviation: dead-holder takeover is serialized by a second mkdir mutex (`.claude.install.lock.takeover`), not the planned mv; the mv variant let two racers both win with 8 installs.
+
 **2026-12-13 -- P11 test depth by risk (branch `ce/p11-test-depth`).**
 Per plan-ce-p11-test-depth: tester, writing-plans, the planner template and reviewer-reference now point to one "Test Depth by Tier" table in test-driven-development. Owner decisions taken: "Integration Tests" demoted to "from Tier 2"; public-API/novel bump affects test depth only; prompt/doc-only exemption row kept with a real-install check.
 

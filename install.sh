@@ -150,6 +150,78 @@ trap '_cleanup_on_failure' ERR
 # A trap on INT/TERM does not stop the script by itself, hence the explicit exit.
 trap '_cleanup_on_failure; exit 130' INT
 trap '_cleanup_on_failure; exit 143' TERM
+
+# Per-project install lock (mkdir is the atomic primitive: no flock on macOS, bash 3.2).
+LOCK_DIR="$TARGET_DIR/.claude.install.lock"
+LOCK_HELD=false
+_release_lock() {
+    if [[ "$LOCK_HELD" == true ]]; then
+        rm -rf "$LOCK_DIR"
+        LOCK_HELD=false
+    fi
+}
+# Runs on every exit path (set -e safe: only `if` forms). Never calls exit, so the
+# script's exit code is preserved. After the swap $STAGING no longer exists.
+_on_exit() {
+    if [[ -d "${STAGING:-}" ]]; then
+        rm -rf "$STAGING"
+    fi
+    _cleanup_temp_files
+    _release_lock
+}
+trap '_on_exit' EXIT
+_pid_alive() {
+    kill -0 "$1" 2>/dev/null && return 0
+    ps -p "$1" >/dev/null 2>&1
+}
+_refuse_lock() {
+    print_err "Another claudekit install is running on $TARGET_DIR (pid ${1:-unknown}). Wait for it, or remove $LOCK_DIR if that process is gone."
+    exit 1
+}
+_acquire_lock() {
+    local pid now stale
+    if mkdir "$LOCK_DIR" 2>/dev/null; then
+        echo "$$" > "$LOCK_DIR/pid"
+        LOCK_HELD=true
+        return 0
+    fi
+    pid=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+    if [[ -z "$pid" ]] || [[ ! "$pid" =~ ^[0-9]+$ ]]; then
+        _refuse_lock "$pid"
+    fi
+    if _pid_alive "$pid"; then
+        _refuse_lock "$pid"
+    fi
+    # Dead holder: serialize takers with a second mkdir mutex, then re-check under it.
+    take="$LOCK_DIR.takeover"
+    if ! mkdir "$take" 2>/dev/null; then
+        _refuse_lock "$pid"
+    fi
+    now=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+    if [[ "$now" != "$pid" ]]; then
+        rmdir "$take" 2>/dev/null || true
+        _refuse_lock "$now"
+    fi
+    stale="$LOCK_DIR.stale.$$"
+    if mv "$LOCK_DIR" "$stale" 2>/dev/null; then
+        rm -rf "$stale"
+    fi
+    if mkdir "$LOCK_DIR" 2>/dev/null; then
+        echo "$$" > "$LOCK_DIR/pid"
+        LOCK_HELD=true
+    fi
+    rmdir "$take" 2>/dev/null || true
+    if [[ "$LOCK_HELD" != true ]]; then
+        _refuse_lock "$pid"
+    fi
+}
+_acquire_lock
+# Exclusive now: sweep leftovers of killed installs.
+for _d in "$TARGET_DIR"/.claude.staging.* "$TARGET_DIR"/.claude.install.lock.stale.*; do
+    if [[ -d "$_d" ]]; then
+        rm -rf "$_d"
+    fi
+done
 rm -rf "$STAGING" 2>/dev/null || true
 
 # Check for existing installation
@@ -1026,7 +1098,7 @@ else
 fi
 print_ok ".gitignore updated"
 
-# Disable cleanup trap on success
+# Disable failure traps on success; the EXIT trap stays armed to release the lock
 trap - ERR INT TERM
 
 # Summary
