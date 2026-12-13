@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Added: advisory hook `memory-budget.py` (SessionStart/Stop) warns before Claude Code's 200-line / ~25 KB MEMORY.md cut, which silently drops the rest of an oversized index; `--probe` confirms which memory dir it resolved; retirement guidance in `docs/LEARNING_LOOP.md`. Wiring in `settings.json` is an owner step.
 
 Changed: hook count 52 -> 53.
+### Test depth by risk
+- Test depth now follows the plan's existing Tier (plus one for public-API or novel changes): Tier 1 targeted unit, Tier 2 plus integration/behavioral, Tier 3 plus negative/abuse cases, invariants and a regression pin. One table in `test-driven-development`; tester, writing-plans, the planner template and the reviewer depth check point to it. Integration tests are no longer 'always required' for one-file changes.
 
 ### Reviewer on the most-capable tier + review measurement
 - The plan `reviewer` now runs on the most-capable tier (Opus): a weaker reviewer is the risky case. `.claude/model-policy.json`, the `/review` and `ck flow` literals and the coordinator prose follow; plan critics stay Sonnet.

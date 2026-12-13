@@ -44,6 +44,7 @@ Follow this strict four-phase process for every test generation task:
 - Determine which test types are needed (unit, integration, E2E, snapshot, contract)
 - Group test cases by feature or method under test
 - Prioritize: critical paths first, then edge cases, then happy paths
+- Set depth from the change's Tier (plan Tier line, or blast radius if none), +1 for public API or novel code: see "Test Depth by Tier" in the test-driven-development skill. State the chosen depth in the handoff.
 - Estimate total test count before writing
 
 ### Phase 3: Generate
