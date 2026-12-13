@@ -4,6 +4,8 @@ Reverse-chronological log of AI working sessions on this repository. Append an e
 ## 2026-12-13 -- eval pre-registration (branch ce/p9-prereg)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p9-prereg.md`. Added `scripts/evalprereg.py`, flag glue in `scripts/run-evals.py`, `ck eval` forwarding, tests (`test_eval_prereg*.py`, `prereg_helpers.py`), docs and `evals/prereg/README.md`.
 Design: the record is hash-locked and the report embeds a spec copy, so later edits to the record are caught. Open decisions: `ck eval --k` forwarding gap, amend flow, module location.
+## 2026-12-13 -- CE-P7a test result integrity (branch `ce/p7-test-integrity`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p7-test-integrity.md` (r2, APPROVED 93). New ops scripts `outcome_parsers.py`, `tri_state_outcome.py`, `flake_triage.py`, `quarantine_store.py` and five test files. Owner defaults confirmed: nonzero rc with passed>0 = unmeasured; collection error = fail; `quarantine add` runs triage and quarantines only `flake`. Rule order kept: a timed-out run showing "1 failed" is `fail` (pinned by test). 7b (hooks) is a separate owner-applied plan. Mutation spot-checks from the plan were not run.
 ## 2026-12-13 -- P4 git guards
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p4-git-guards.md`. Added `git_state.py`, three state rules plus `state-cwd-changed`/`state-unreadable`, and four test files. Fix found while testing: `rev-list --exclude` patterns are relative to `refs/heads/`, so the full-ref spelling matched nothing.
 ## 2026-12-13 -- P3 doctor --json + install lock (branch `ce/p3-doctor`)

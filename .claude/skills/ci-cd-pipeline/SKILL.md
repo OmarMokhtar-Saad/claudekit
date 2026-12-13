@@ -168,5 +168,5 @@ docker-${hashFiles('Dockerfile')}-${hashFiles('src/**')}
 - [ ] Production deployments require approval gates
 - [ ] Rollback is automated and tested
 - [ ] Pipeline execution time is under 15 minutes for core feedback
-- [ ] Flaky tests are tracked and quarantined
+- [ ] Flaky tests are triaged (3 isolated reruns) and quarantined with owner, ticket and date (`flake_triage.py`)
 - [ ] Pipeline configuration is version-controlled alongside application code
