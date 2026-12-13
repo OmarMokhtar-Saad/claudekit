@@ -223,15 +223,18 @@ class TestHookWiringIsHonest:
     through.
     """
 
-    UNWIRED = {
+    UNWIRED: dict = {
         # Opt-in material, promoted out of templates/hooks/ in task 008 batch 1 where
         # nothing invoked them either. Promotion changed where they live, not whether
         # they run.
-        "auto-checkpoint.sh",
-        "check-comment-replacement.sh",
+        "auto-checkpoint.sh": (
+            "opt-in material promoted from templates/hooks in task 008 batch 1"),
+        "check-comment-replacement.sh": (
+            "opt-in material promoted from templates/hooks in task 008 batch 1"),
         # Ships deliberately unwired and said so at docs/HOOKS.md long before this test
         # existed -- which is how that file came to contradict its own opening sentence.
-        "post-implement.sh",
+        "post-implement.sh": (
+            "ships unwired; invoked by workflow code-review.md:70"),
     }
 
     @staticmethod
@@ -358,14 +361,19 @@ class TestHookWiringIsHonest:
         the test pass by shrinking what it checks. Reads the dispatch registry too: the
         first version checked only settings.json, so a dispatcher-wired hook could be
         declared inert unchallenged."""
-        wired_but_listed = sorted(TestHookWiringIsHonest.UNWIRED & self._wired())
+        wired_but_listed = sorted(TestHookWiringIsHonest.UNWIRED.keys() & self._wired())
         assert wired_but_listed == [], (
             f"declared inert but actually wired: {wired_but_listed}")
+
+    def test_every_inert_hook_has_a_reason(self):
+        for name, reason in TestHookWiringIsHonest.UNWIRED.items():
+            assert isinstance(reason, str) and reason.strip(), (
+                f"inert hook {name} carries no reason")
 
     def test_the_inert_list_names_only_hooks_that_exist(self):
         """A stale entry silently shrinks the checked set."""
         published = set(self._published_hooks())
-        ghosts = sorted(TestHookWiringIsHonest.UNWIRED - published)
+        ghosts = sorted(TestHookWiringIsHonest.UNWIRED.keys() - published)
         assert ghosts == [], f"UNWIRED names hooks that do not ship: {ghosts}"
 
     def test_the_published_reachable_count_matches_the_docs(self):

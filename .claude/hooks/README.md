@@ -135,6 +135,19 @@ Stop/SubagentStop reflection-gate fails open on a malformed payload by design
 `team-edit-gate` currently exit 0 on malformed stdin; they are tracked in the
 shrink-only `UNRESOLVED_FAIL_OPEN` baseline in `tests/test_failure_policy.py`.
 
+By event (pinned by `tests/test_fail_closed_events.py`):
+
+| Event | Policy | Reason |
+|---|---|---|
+| PreToolUse | FAIL_CLOSED | every handler runs through `dispatch.sh`; a blocking-tier crash, missing file or signal exits 2 |
+| PostToolUse | FAIL_OPEN | the tool already ran; telemetry or rewrite only |
+| PostToolUseFailure | FAIL_OPEN | the tool already failed; telemetry only |
+| UserPromptSubmit | FAIL_OPEN | a crashed advisory must not wedge a session |
+| SessionStart | FAIL_OPEN | a crashed advisory must not wedge a session |
+| PreCompact | FAIL_OPEN | blocking semantics unverified (dispatch-registry.json) |
+| Stop | FAIL_OPEN | a crashed reflection check must not trap the operator in an un-endable turn |
+| SubagentStop | FAIL_OPEN | a crashed reflection check must not trap the operator in an un-endable turn |
+
 ### Credential protection
 
 `file-guard-gate` is advisory under the strict profile and off in standard. It always exits 0 and only warns

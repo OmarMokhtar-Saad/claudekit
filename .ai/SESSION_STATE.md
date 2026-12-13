@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-13 -- P5 hook wiring (branch `ce/p5-hook-wiring`).**
+Added `tests/test_hook_inventory.py` and `tests/test_fail_closed_events.py`; `UNWIRED` in test_structure is now a dict with reasons. Declared fail-closed set: PreToolUse only (via `dispatch.sh`); PostToolUse, PostToolUseFailure, UserPromptSubmit, SessionStart, PreCompact, Stop, SubagentStop fail open on a crash by design. Open owner decisions: per-handler timeout (Tier 3, dispatch.sh); `panel-guard`/`team-edit-gate` stay in the fail-open baseline (accepted); Stop/SubagentStop stay fail open; confirm the double registration of delegate-nudge, memory-first, untrusted-ingest-gate.
+
 **2026-12-09 -- reviewer to Opus (branch `fix/reviewer-opus`, built on `fix/code-review-gate` 7cbf3da4).**
 Per plan-reviewer-opus: reviewer tier flipped, `--reviewer-model` recorded per verdict, `record-code-review` + `.post.jsonl` sidecar, `review-record.py rates`. `code-review.md` stays at 138 lines (budget 140). Re-check `rates` once `opus` and `legacy` each reach 20 plans (target 2027-01-15).
 
@@ -14,9 +17,8 @@ git routes are out of scope. Pre-existing and unrelated: `test_A03_unwritable_ar
 
 **2026-11-29 -- harness ops integration (I1, worktree `claudekit-wt-ops-int`).**
 Merged: ops-docs #82, ops-context #83, ops-evals #81, ops-agents acdffc80. Docs now carry rows for
-`post-edit-diagnostics.py` and `loop-detect.py` (unwired) and `brief-contract-gate.py`, the E5 pointer-then-read note and
-the E2/E3/F3 owner snippets. NO owner settings rows applied (reflection-gate, untrusted-ingest-gate, loop-detect,
-post-edit-diagnostics); E2 is on hold. The plan's "SESSION_STATE.md:108 fix" could not be located and was skipped.
+`post-edit-diagnostics.py` and `loop-detect.py` (both wired since: loop-detect `settings.json:188`, `dispatch-registry.json:91`; post-edit-diagnostics `settings.json:197`) and `brief-contract-gate.py`, the E5 pointer-then-read note and
+the E2/E3/F3 owner snippets. owner settings rows applied since: reflection-gate (Stop/SubagentStop/SessionStart/PostToolUseFailure), untrusted-ingest-gate (`settings.json:124`), loop-detect, post-edit-diagnostics; E2 is on hold. The plan's "SESSION_STATE.md:108 fix" could not be located and was skipped.
 
 **2026-11-29 -- harness security integration (branch `harness/sec-int`, S-I1).**
 Branches sec-a (#84), sec-b (#86), sec-g (#89) are merged. Wiring state read from `.claude/settings.json`: the three

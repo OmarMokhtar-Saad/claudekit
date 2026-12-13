@@ -23,7 +23,9 @@ from the tree again.
 > **anything else -> ERROR**), clamps `advisory` handlers, and takes the **most
 > restrictive** outcome, so a result can never depend on registration order and a
 > handler that crashes can never fail open. The other seven events are still
-> invoked directly: `exit 2` is not honoured on them, and several of their hooks
+> invoked directly: `exit 2` is honoured on Stop and SubagentStop (not through the
+> dispatcher), a crashing hook on a non-dispatched event fails open by design
+> (`tests/test_fail_closed_events.py`), and several of their hooks
 > are backgrounded with `&`, which the dispatcher does not model yet. So "one
 > dispatcher per event" is the design; **one of the eight events** is routed
 > through it, and the merge rule and the event-log records apply to that event
