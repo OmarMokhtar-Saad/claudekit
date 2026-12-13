@@ -101,7 +101,8 @@
       {"id": "session-start", "file": "session-start.sh", "runner": "bash", "tier": "advisory", "matcher": ""},
       {"id": "compaction-cadence", "file": "compaction-cadence.py", "runner": "python3", "tier": "advisory", "matcher": ""},
       {"id": "session-model", "file": "session-model.py", "runner": "python3", "tier": "advisory", "matcher": ""},
-      {"id": "team-session-start", "file": "team-session-start.py", "runner": "python3", "tier": "advisory", "matcher": ""}
+      {"id": "team-session-start", "file": "team-session-start.py", "runner": "python3", "tier": "advisory", "matcher": ""},
+      {"id": "memory-budget", "file": "memory-budget.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--event", "SessionStart"]}
     ],
     "PreCompact": [
       {"id": "reflection-gate", "file": "reflection-gate.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--event", "PreCompact"]},
@@ -114,7 +115,8 @@
       {"id": "format-typecheck", "file": "format-typecheck.sh", "runner": "bash", "tier": "advisory", "matcher": ""},
       {"id": "delegation-report", "file": "delegation-report.py", "runner": "python3", "tier": "advisory", "matcher": ""},
       {"id": "skill-fit-refresh", "file": "skill-fit-refresh.sh", "runner": "bash", "tier": "advisory", "matcher": ""},
-      {"id": "team-event-log", "file": "team-event-log.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--stop"]}
+      {"id": "team-event-log", "file": "team-event-log.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--stop"]},
+      {"id": "memory-budget", "file": "memory-budget.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--event", "Stop"]}
     ],
     "SubagentStop": [
       {"id": "reflection-gate", "file": "reflection-gate.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--event", "SubagentStop"]}
