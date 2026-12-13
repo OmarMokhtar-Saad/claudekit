@@ -3,6 +3,8 @@
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
 ## 2026-12-13 -- P8 failure classifier (branch `ce/p8-failure-class`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p8-failure-class.md`. Added `failure-classify.py`, real-output samples, behavioral and wiring tests; six fix-loop prompts consult it (prompt-enforced only). Mutation proof run: removing the port_in_use rows turned 3 tests red; removing the AssertionError/`E assert` rows turned 8 red; both reverted exactly. Follow-ups: post-implement.sh label and an edit-blocking hook are owner decisions.
+## 2026-12-13 -- P3 doctor --json + install lock (branch `ce/p3-doctor`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p3-doctor.md`. Added `doctor --json`, `install.sh` lock/EXIT trap/sweep and their tests. The planned atomic-mv takeover failed the 8-racer test (two winners), so takeover uses a mkdir mutex. Follow-up: a taker killed mid-takeover leaves `.claude.install.lock.takeover` until removed by hand.
 
 ## 2026-12-13 -- P11 test depth by risk (branch `ce/p11-test-depth`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p11-test-depth.md` (round 2, 92). One table in test-driven-development; four assets point to it; `tests/test_test_depth_by_tier.py` pins text and the installed artifact. Owner accepted all three assumed decisions.
