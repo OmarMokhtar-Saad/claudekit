@@ -60,18 +60,23 @@ Run the build command for the detected type:
 case "$BUILD_TYPE" in
   typescript)
     npx tsc --noEmit 2>&1 | tee /tmp/build-errors.txt
+    BUILD_RC=${PIPESTATUS[0]}
     ;;
   eslint)
     npx eslint . --format=compact 2>&1 | tee /tmp/build-errors.txt
+    BUILD_RC=${PIPESTATUS[0]}
     ;;
   go)
     go build ./... 2>&1 | tee /tmp/build-errors.txt
+    BUILD_RC=${PIPESTATUS[0]}
     ;;
   rust)
     cargo build 2>&1 | tee /tmp/build-errors.txt
+    BUILD_RC=${PIPESTATUS[0]}
     ;;
   python)
     python3 -m py_compile $(find . -name "*.py" -not -path "*/.*") 2>&1 | tee /tmp/build-errors.txt
+    BUILD_RC=${PIPESTATUS[0]}
     ;;
 esac
 
@@ -80,6 +85,18 @@ esac
 ERROR_COUNT=$(grep -cE "error TS[0-9]+|error\[|^ERROR|: error" /tmp/build-errors.txt || true)
 echo "Initial errors: $ERROR_COUNT"
 ```
+
+### Step 3b: Classify the failure (prompt-enforced)
+
+Bash-only snippet (`BUILD_RC` comes from `PIPESTATUS`; `set -o pipefail` is not used
+because it would change the error-count semantics). Run it before any edit:
+
+```bash
+python3 .claude/operations/scripts/failure-classify.py --file /tmp/build-errors.txt --status "$BUILD_RC" --exit-code
+```
+
+`rc=3` (non_product): print the report with `Status: ENVIRONMENT` and stop before
+Step 4. Any other rc: continue (a crash counts as unknown).
 
 ### Step 4: Invoke Build Error Resolver
 
@@ -104,7 +121,7 @@ Supported fixes (NEVER alternatives):
 FOR iteration 1..MAX_ITER:
   1. Read current error list
   2. Fix highest-priority errors (upstream first)
-  3. Re-run build
+  3. Re-run build and re-run failure-classify.py on its output (non_product -> stop, Status: ENVIRONMENT)
   4. IF errors decreased → continue
   5. IF errors unchanged → try different approach for same error
   6. IF errors increased → revert last change + escalate
@@ -122,7 +139,7 @@ Build type: <type>
 Initial errors: <N>
 Remaining errors: <N>
 Iterations used: <N> / <MAX_ITER>
-Status: <CLEAN | PARTIAL | ESCALATE>
+Status: <CLEAN | PARTIAL | ESCALATE | ENVIRONMENT>
 
 Fixes applied:
   1. src/auth/middleware.ts:42 — TS2345 — Added string narrowing
@@ -153,4 +170,5 @@ Next steps:
 - NEVER adds `any` type as a quick fix
 - NEVER changes function signatures (fix the call site instead)
 - Architectural errors are escalated — not hacked around
+- A non-product failure is reported, never patched around
 - Works best after `/prp-implement` if the implementation left type errors
