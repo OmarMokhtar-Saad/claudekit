@@ -31,6 +31,9 @@ Map the full directory tree, noting:
 - Configuration files and their roles
 - Ignore patterns from `.gitignore`
 
+Run `python3 .claude/operations/scripts/project-map.py show` for the file-level inventory
+instead of re-listing files by hand, and fill `## Key Files` from it.
+
 ### Phase 2: Key File Identification
 
 Identify and categorize:
