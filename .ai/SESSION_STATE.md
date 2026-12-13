@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-13 -- P2 CI gates (branch `ce/p2-ci`).**
+Per plan-ce-p2-ci: security.yml blocks (bandit -ll + `.bandit-baseline.json`, pip-audit on tests/requirements.txt, pinned, upload `if: always()`), ci.yml concurrency group (PR-only cancel) and `check-ceiling-raise.py` step; tests `test_ceiling_raise*.py`, `test_ci_workflow_gates.py`. Follow-up: bump pytest/setuptools pins in tests/requirements.txt and drop the pip-audit ignores by 2027-03-01.
+
 **2026-12-13 -- P5 hook wiring (branch `ce/p5-hook-wiring`).**
 Added `tests/test_hook_inventory.py` and `tests/test_fail_closed_events.py`; `UNWIRED` in test_structure is now a dict with reasons. Declared fail-closed set: PreToolUse only (via `dispatch.sh`); PostToolUse, PostToolUseFailure, UserPromptSubmit, SessionStart, PreCompact, Stop, SubagentStop fail open on a crash by design. Open owner decisions: per-handler timeout (Tier 3, dispatch.sh); `panel-guard`/`team-edit-gate` stay in the fail-open baseline (accepted); Stop/SubagentStop stay fail open; confirm the double registration of delegate-nudge, memory-first, untrusted-ingest-gate.
 

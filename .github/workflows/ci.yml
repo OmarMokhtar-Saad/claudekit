@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     name: tests (${{ matrix.os }}, py${{ matrix.python-version }})
@@ -99,6 +103,11 @@ jobs:
       - name: No change may un-flag a secret without disclosing it
         if: github.event_name == 'pull_request'
         run: python3 scripts/check-fileguard-differential.py --baseline auto --require-baseline
+      # A PR may not raise a ratchet/budget ceiling (or lower a floor) without a
+      # `Ceiling-Raise: <file> <reason>` trailer on one of its commits.
+      - name: No ceiling may rise without a named marker
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/check-ceiling-raise.py --base auto --require-baseline
       # Executes fuzzed shell payloads on purpose - contained (empty PATH, shadowed dangerous
       # commands, temp cwd, per-child ulimits, refused fork-bomb shapes) and on an ephemeral
       # runner. Shorter corpus than the differential gate: this one spawns a shell per payload.

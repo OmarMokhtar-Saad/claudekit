@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-13 -- P2 CI gates (branch `ce/p2-ci`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p2-ci.md`. Blocking security scan, PR-only concurrency cancel, ceiling-raise gate (`Ceiling-Raise: <file> <reason>` trailer) with behavioral tests. Deviation: safety replaced by pip-audit (decision 2); three ignore ids pending pin bumps outside Files:.
 ## 2026-12-13 -- atomic writes (branch ce/p1-atomic)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p1-atomic.md`. A sibling stdlib helper `operations/scripts/atomic_io.py` instead of importing `claudekit.adapt`: ops scripts run as plain `python3` with no install; `adapt.write_atomic` keeps its own fsync copy and a test pins both to one syscall order. Lock file lives in the OS temp dir (`ck-lock-<sha256 realpath>[:16]`, O_NOFOLLOW, never deleted) so kitted repos get no untracked file. Out of scope: copytree/rmtree of skills, `install_overrides.py settings` (takes no lock; owner-gated follow-up), team.py / worktree-manager.py / review-panel.py `os.replace` without fsync.
 ## 2026-12-13 -- memory budget hook, P6a (branch `ce/p6-memory-budget`)
