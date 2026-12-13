@@ -23,6 +23,12 @@ from contextlib import contextmanager
 import pytest
 
 
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "serial: timing-bound; CI runs it outside the parallel pass"
+    )
+
+
 @contextmanager
 def scoped_env(**overrides):
     """Set environment variables for the duration of the block, then restore exactly

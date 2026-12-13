@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.serial
+
 REPO = Path(__file__).resolve().parent.parent
 INSTALL = REPO / "install.sh"
 BASH = shutil.which("bash")

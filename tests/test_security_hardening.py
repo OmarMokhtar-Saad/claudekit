@@ -132,6 +132,7 @@ NEAR_MATCH = [
 ]
 
 
+@pytest.mark.serial
 @pytest.mark.parametrize("text", ADVERSARIAL + NEAR_MATCH)
 def test_no_super_linear_backtracking(text):
     start = time.monotonic()

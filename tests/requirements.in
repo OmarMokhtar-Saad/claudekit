@@ -19,3 +19,6 @@ setuptools>=64,<84
 # Coverage gate in CI (security modules must stay >= 85%). Kept here rather than
 # on the CI command line: hash-checking mode rejects unhashed requirements.
 pytest-cov>=4.0
+# Parallel test pass in CI (-n auto). 3.9.0 requires Python >= 3.10, the same 3.9 floor
+# the header of this file describes, so it sits under the upper-bound rule.
+pytest-xdist>=3.6,<3.9
