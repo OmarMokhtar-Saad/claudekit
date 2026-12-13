@@ -4,6 +4,9 @@
 **2026-12-13 -- memory budget hook (branch `ce/p6-memory-budget`).**
 P6a per plan-ce-p6-memory-budget: advisory hook `memory-budget.py` + `--probe`. Open owner steps: apply the two settings entries from `tests/fixtures/owner_settings_pending.json`, trim fixture to `{}`, confirm Stop `systemMessage` renders. P6b (ratchet) deferred.
 
+**2026-12-13 -- P3 doctor + install lock (branch `ce/p3-doctor`).**
+Per plan-ce-p3-doctor: `ck doctor --json` (`cli/doctor_report.py`, `tests/test_doctor_json.py`); `install.sh` project lock + EXIT trap + stale staging sweep (`tests/test_install_lock*.py`). Deviation: dead-holder takeover is serialized by a second mkdir mutex (`.claude.install.lock.takeover`), not the planned mv; the mv variant let two racers both win with 8 installs.
+
 **2026-12-13 -- P11 test depth by risk (branch `ce/p11-test-depth`).**
 Per plan-ce-p11-test-depth: tester, writing-plans, the planner template and reviewer-reference now point to one "Test Depth by Tier" table in test-driven-development. Owner decisions taken: "Integration Tests" demoted to "from Tier 2"; public-API/novel bump affects test depth only; prompt/doc-only exemption row kept with a real-install check.
 
