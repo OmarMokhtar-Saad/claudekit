@@ -34,6 +34,7 @@ The loop exits with escalation when ANY of these are true:
 2. Quality score is not improving between iterations
 3. A blocker is encountered that requires human decision
 4. The task scope is larger than originally estimated
+5. The test or build failure is classified non-product (`failure-classify.py`)
 
 ---
 
@@ -63,6 +64,7 @@ The loop halts immediately if:
 - The total number of modified files exceeds the limit
 - An iteration produces zero changes (stuck loop)
 - The same error appears in 3 consecutive iterations
+- The failure classifier (`failure-classify.py`) reports `non_product`: halt at once, do not spend the 3-iteration repeat budget, escalate with the evidence lines (prompt-enforced)
 
 ### Rollback
 
