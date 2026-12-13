@@ -3,6 +3,8 @@
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
 ## 2026-12-13 -- memory budget hook, P6a (branch `ce/p6-memory-budget`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p6-memory-budget.md`. Added `memory-budget.py` (SessionStart/Stop, `--probe`), registry rows, pending owner wiring in `tests/fixtures/owner_settings_pending.json`, `tests/test_memory_budget_hook.py`, lint allowlist, LEARNING_LOOP section. P6b ratchet deferred. Owner step: apply the 2 settings entries.
+## 2026-12-13 -- P10 project map (branch `ce/p10-map`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p10-map.md` (APPROVED 91). Added `project-map.py` + `project_map_extract.py`, tests `test_project_map*.py`, gitignored outputs, one-line pointers in explore/codebase-mapping/index. Not wired into session start (session-start.sh nesting bug R5 is a separate owner fix).
 ## 2026-12-13 -- P8 failure classifier (branch `ce/p8-failure-class`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p8-failure-class.md`. Added `failure-classify.py`, real-output samples, behavioral and wiring tests; six fix-loop prompts consult it (prompt-enforced only). Mutation proof run: removing the port_in_use rows turned 3 tests red; removing the AssertionError/`E assert` rows turned 8 red; both reverted exactly. Follow-ups: post-implement.sh label and an edit-blocking hook are owner decisions.
 ## 2026-12-13 -- CE-P7a test result integrity (branch `ce/p7-test-integrity`)
