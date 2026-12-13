@@ -256,7 +256,7 @@ detect_language() {
         echo "swift"
     elif [[ -f "$TARGET_DIR/Cargo.toml" ]]; then
         echo "rust"
-    elif find "$TARGET_DIR" -maxdepth 3 \( -name '*.csproj' -o -name '*.sln' \) -print -quit 2>/dev/null | grep -q .; then
+    elif [[ -n "$(find "$TARGET_DIR" -maxdepth 3 \( -name '*.csproj' -o -name '*.sln' \) -print -quit 2>/dev/null)" ]]; then
         # .csproj/.sln commonly live in subdirs (src/App/App.csproj), so search a
         # few levels, not just the top of the project.
         echo "csharp"
@@ -581,11 +581,11 @@ if [[ "$WITH_MCP" == true ]]; then
     print_step "Installing MCP server configurations..."
     if [[ -d "$SCRIPT_DIR/templates/mcp" ]]; then
         mkdir -p "$DEST/mcp"
-        cp -r "$SCRIPT_DIR"/templates/mcp/* "$DEST/mcp/" 2>/dev/null || true
+        cp -R "$SCRIPT_DIR"/templates/mcp/* "$DEST/mcp/" 2>/dev/null || true
         print_ok "MCP configurations installed"
     elif [[ -d "$CLAUDE_SRC/mcp" ]]; then
         mkdir -p "$DEST/mcp"
-        cp -r "$CLAUDE_SRC"/mcp/* "$DEST/mcp/" 2>/dev/null || true
+        cp -R "$CLAUDE_SRC"/mcp/* "$DEST/mcp/" 2>/dev/null || true
         print_ok "MCP configurations installed"
     else
         print_warn "MCP directory not found, skipping"
@@ -597,7 +597,7 @@ if [[ "$WITH_I18N" == true ]]; then
     print_step "Installing i18n files..."
     if [[ -d "$SCRIPT_DIR/i18n" ]]; then
         mkdir -p "$TARGET_DIR/i18n"
-        cp -r "$SCRIPT_DIR"/i18n/* "$TARGET_DIR/i18n/" 2>/dev/null || true
+        cp -R "$SCRIPT_DIR"/i18n/* "$TARGET_DIR/i18n/" 2>/dev/null || true
         print_ok "i18n files installed"
     else
         print_warn "i18n directory not found, skipping"

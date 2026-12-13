@@ -164,8 +164,8 @@ class TestMutationControls:
         a refusal that echoes the command carried the crash token into the
         channel being searched. Search $OUT as well and it reopens."""
         mutated = guard_mutant(
-            'printf \'%s\\n\' "$ERR" | grep -qE \\',
-            'printf \'%s\\n\' "$OUT$ERR" | grep -qE \\',
+            '<<< "$ERR"; then',
+            '<<< "$OUT$ERR"; then',
             "merged",
         )
         rc, out = run_hook(tmp_path, RC1_STDOUT_CRASH_TOKEN, "rm -rf /tmp/zzz",
@@ -174,8 +174,8 @@ class TestMutationControls:
 
     def test_widening_the_pattern_reopens_the_bypass(self, tmp_path, guard_mutant):
         mutated = guard_mutant(
-            "'^(Traceback \\(most recent call last\\):|[A-Za-z_.]*(ModuleNotFoundError|ImportError): )'; then",
-            "''; then",
+            "'^(Traceback \\(most recent call last\\):|[A-Za-z_.]*(ModuleNotFoundError|ImportError): )' <<< \"$ERR\"; then",
+            "'' <<< \"$ERR\"; then",
             "toowide",
         )
         # rc 1 with arbitrary stderr now reads as a crash.
