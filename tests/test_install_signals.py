@@ -27,12 +27,14 @@ def _shim(bin_dir, name, trigger, marker):
         'for a in "$@"; do\n'
         '  case "$a" in\n'
         "    *%s*)\n"
-        '      /bin/ls -1 "$TMPDIR" > "%s"\n'
+        # write then rename: the test signals as soon as the marker exists, so a
+        # plain `> marker` let the signal kill ls mid-write (empty listing)
+        '      /bin/ls -1 "$TMPDIR" > "%s.tmp" && /bin/mv "%s.tmp" "%s"\n'
         "      sleep 30\n"
         "      ;;\n"
         "  esac\n"
         "done\n"
-        '"%s" "$@"\n' % (trigger, marker, real)
+        '"%s" "$@"\n' % (trigger, marker, marker, marker, real)
     )
     path.chmod(0o755)
 
