@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Atomic fleet writes
+- `fleet-sync.py` writes settings.json, `code-reviewer.md`, `skills-registry.json` and its report atomically (same-dir temp, fsync, `os.replace`, directory fsync); the settings.json and registry read-modify-write holds a `flock`, so concurrent fleet-sync runs no longer lose keys and an interrupted run no longer truncates a project's live config. `adapt.write_atomic` now fsyncs the file and its directory. New stdlib-only `operations/scripts/atomic_io.py`.
 ### Memory budget hook
 
 Added: advisory hook `memory-budget.py` (SessionStart/Stop) warns before Claude Code's 200-line / ~25 KB MEMORY.md cut, which silently drops the rest of an oversized index; `--probe` confirms which memory dir it resolved; retirement guidance in `docs/LEARNING_LOOP.md`. Wiring in `settings.json` is an owner step.

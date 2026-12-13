@@ -1,0 +1,116 @@
+"""Atomic file writes and a flock-based read-modify-write helper (stdlib only).
+
+Ops scripts run as plain `python3 script.py` with no install, so this sibling module
+carries the logic instead of importing `claudekit.adapt` (which keeps its own copy of the
+fsync ordering; tests pin both to the same contract).
+
+Durability claim: replace ordering is crash-consistent (file fsync, os.replace, directory
+fsync). On macOS/APFS a directory fsync does not force a media flush (F_FULLFSYNC would),
+so this is not a power-loss guarantee. Windows has no `fcntl`: the lock degrades to a no-op.
+"""
+import contextlib
+import hashlib
+import os
+import tempfile
+import time
+from typing import Callable, Iterator, Optional
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows
+    fcntl = None  # type: ignore[assignment]
+
+
+def _fsync_dir(directory: str) -> None:
+    """fsync a directory; filesystems that refuse it are tolerated."""
+    try:
+        fd = os.open(directory, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def atomic_write_text(path: str, text: str, encoding: str = "utf-8") -> None:
+    """Write `text` via same-dir temp file, fsync, os.replace, directory fsync."""
+    path = os.path.realpath(path)
+    parent = os.path.dirname(path)
+    name = os.path.basename(path)
+    handle = tempfile.NamedTemporaryFile(
+        "w", encoding=encoding, newline="", dir=parent,
+        prefix=name + ".", suffix=".tmp", delete=False)
+    tmp = handle.name
+    try:
+        with handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            existing: Optional[int] = os.stat(path).st_mode
+        except OSError:
+            existing = None
+        if existing is not None:
+            os.chmod(tmp, existing & 0o7777)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    _fsync_dir(parent)
+
+
+def _lock_path(target: str) -> str:
+    digest = hashlib.sha256(os.path.realpath(target).encode("utf-8")).hexdigest()[:16]
+    return os.path.join(tempfile.gettempdir(), "ck-lock-" + digest)
+
+
+@contextlib.contextmanager
+def file_lock(target: str, timeout: float = 5.0) -> Iterator[None]:
+    """Hold an exclusive flock for `target`; TimeoutError when busy or unusable."""
+    if fcntl is None:  # pragma: no cover - Windows
+        yield
+        return
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(_lock_path(target), flags, 0o600)
+    except OSError as e:
+        raise TimeoutError("lock busy") from e
+    try:
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as e:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("lock busy") from e
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            with contextlib.suppress(OSError):
+                fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
+def locked_update(path: str, fn: Callable[[Optional[str]], Optional[str]],
+                  timeout: float = 5.0) -> bool:
+    """Read `path` (None if absent), apply `fn`, write atomically if changed, under a lock."""
+    with file_lock(path, timeout):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                text: Optional[str] = fh.read()
+        except FileNotFoundError:
+            text = None
+        new = fn(text)
+        if new is not None and new != text:
+            atomic_write_text(path, new)
+            return True
+    return False
