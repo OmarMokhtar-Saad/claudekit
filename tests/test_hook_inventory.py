@@ -74,11 +74,11 @@ def unclassified(entries, registered, wrapped, agent, inert):
     return sorted(e for e in entries if e not in known)
 
 
-RUNTIME_ARTIFACTS = {"__pycache__"}  # git-ignored, created when the hooks run locally
+RUNTIME_ARTIFACTS = {"__pycache__", ".state"}  # git-ignored, created when the hooks run (locally or by other tests)
 
 
 def _entries(hooks_dir):
-    """Hook-dir entries minus git-ignored runtime artifacts (__pycache__, *.log)."""
+    """Hook-dir entries minus git-ignored runtime artifacts (__pycache__, .state, *.log)."""
     return sorted(
         e for e in os.listdir(hooks_dir)
         if e not in RUNTIME_ARTIFACTS and not e.endswith(".log")
