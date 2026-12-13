@@ -3,6 +3,8 @@
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
 ## 2026-12-13 -- atomic writes (branch ce/p1-atomic)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p1-atomic.md`. A sibling stdlib helper `operations/scripts/atomic_io.py` instead of importing `claudekit.adapt`: ops scripts run as plain `python3` with no install; `adapt.write_atomic` keeps its own fsync copy and a test pins both to one syscall order. Lock file lives in the OS temp dir (`ck-lock-<sha256 realpath>[:16]`, O_NOFOLLOW, never deleted) so kitted repos get no untracked file. Out of scope: copytree/rmtree of skills, `install_overrides.py settings` (takes no lock; owner-gated follow-up), team.py / worktree-manager.py / review-panel.py `os.replace` without fsync.
+## 2026-12-13 -- P4 git guards
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p4-git-guards.md`. Added `git_state.py`, three state rules plus `state-cwd-changed`/`state-unreadable`, and four test files. Fix found while testing: `rev-list --exclude` patterns are relative to `refs/heads/`, so the full-ref spelling matched nothing.
 ## 2026-12-13 -- P3 doctor --json + install lock (branch `ce/p3-doctor`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p3-doctor.md`. Added `doctor --json`, `install.sh` lock/EXIT trap/sweep and their tests. The planned atomic-mv takeover failed the 8-racer test (two winners), so takeover uses a mkdir mutex. Follow-up: a taker killed mid-takeover leaves `.claude.install.lock.takeover` until removed by hand.
 
