@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
 - CI concurrency group cancels superseded pull-request runs only; pushes to main are never cancelled.
 - `scripts/check-ceiling-raise.py` fails a PR that raises a lint-baseline, context-floor or `NEW_COMMAND_BUDGET` ceiling, grows the bandit baseline, or lowers the `--cov-fail-under` floor, unless a commit carries a `Ceiling-Raise: <file> <reason>` trailer. Sibling packages that land after this (e.g. p11-test-depth) and raise a registered budget need that trailer; merge order matters.
+### Memory budget hook
+
+Added: advisory hook `memory-budget.py` (SessionStart/Stop) warns before Claude Code's 200-line / ~25 KB MEMORY.md cut, which silently drops the rest of an oversized index; `--probe` confirms which memory dir it resolved; retirement guidance in `docs/LEARNING_LOOP.md`. Wiring in `settings.json` is an owner step.
+
+Changed: hook count 52 -> 53.
 ### Eval pre-registration
 - `ck eval --prereg-lock SPEC` writes a hashed, timestamped, never-overwritten record; `--prereg RECORD` checks it before any spend and appends per-model verdicts (primary, secondary, exploratory); `--prereg-verify REPORT.json` flags fields or metrics changed after the run.
 - Exit codes: 0 ok, 1 an eval failed, 2 refusal or usage error, 3 integrity flag (`RECORD_TAMPERED`, `SAMPLE_SIZE_DEVIATION`, `METRIC_ADDED`, ...). `NOT_CONFIRMED` and the `DEFINITIONS_CHANGED` warning stay 0.

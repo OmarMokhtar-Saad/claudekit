@@ -4,6 +4,9 @@
 **2026-12-13 -- P2 CI gates (branch `ce/p2-ci`).**
 Per plan-ce-p2-ci: security.yml blocks (bandit -ll + `.bandit-baseline.json`, pip-audit on tests/requirements.txt, pinned, upload `if: always()`), ci.yml concurrency group (PR-only cancel) and `check-ceiling-raise.py` step; tests `test_ceiling_raise*.py`, `test_ci_workflow_gates.py`. Follow-up: bump pytest/setuptools pins in tests/requirements.txt and drop the pip-audit ignores by 2027-03-01.
 
+**2026-12-13 -- memory budget hook (branch `ce/p6-memory-budget`).**
+P6a per plan-ce-p6-memory-budget: advisory hook `memory-budget.py` + `--probe`. Open owner steps: apply the two settings entries from `tests/fixtures/owner_settings_pending.json`, trim fixture to `{}`, confirm Stop `systemMessage` renders. P6b (ratchet) deferred.
+
 **2026-12-13 -- P4 git guards (worktree `claudekit-ce-p4-git-guards`).**
 Per plan-ce-p4-git-guards: R1 stash-foreign, R2 rebase-dependent, R3 branch-unpushed-destroy, state-cwd-changed in `concurrency-guard.py` + `git_state.py`; tests in `tests/test_git_state_*.py`. Owner decisions: cd-prefixed state commands denied; R2 only when another worktree depends on the commits.
 
