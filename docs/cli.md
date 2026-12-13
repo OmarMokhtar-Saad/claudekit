@@ -28,6 +28,10 @@ claudekit init . --force                  # Overwrite existing installation
 | `--language LANG` | Pre-configure for language |
 | `--force` | Overwrite existing installation |
 
+`install.sh` takes a per-project lock (`.claude.install.lock`) and refuses a second
+concurrent install. If it names a pid that is gone, run `rm -rf .claude.install.lock`
+(and `.claude.install.lock.takeover` if present) in the project.
+
 ### `claudekit doctor`
 
 Run health checks on the current ClaudeKit installation.
@@ -38,6 +42,20 @@ claudekit doctor --strict         # treat warnings as failures (exit 1)
 claudekit doctor --min-score 90   # exit 1 if the readiness score is below 90
 claudekit doctor ../other-project # check another project (default: current directory)
 ```
+
+```bash
+claudekit doctor --json           # one JSON object on stdout, same exit code
+```
+
+| Field | Meaning |
+|-------|---------|
+| `ok`, `exit_code` | Same result as the human run |
+| `score`, `summary` | Readiness score and passed/warned/failed/skipped counts |
+| `checks[]` | `name`, `status` (pass/warn/fail/skip), `detail`, `fix_next` |
+| `verdict`, `next` | The closing line and the first failing check's fix command |
+| `log[]` | Every human line, colour stripped |
+
+`fix_next` is a command, never prose; it is `null` for pass/skip.
 
 Checks: Python version, Bash, Git, agents, commands, skills, hooks, registry integrity, config validity, and `.claude/skills-profile.json` when present.
 
