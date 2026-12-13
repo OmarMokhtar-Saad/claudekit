@@ -4,6 +4,9 @@ Reverse-chronological log of AI working sessions on this repository. Append an e
 ## 2026-12-13 -- P10 project map (branch `ce/p10-map`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p10-map.md` (APPROVED 91). Added `project-map.py` + `project_map_extract.py`, tests `test_project_map*.py`, gitignored outputs, one-line pointers in explore/codebase-mapping/index. Not wired into session start (session-start.sh nesting bug R5 is a separate owner fix).
 
+## 2026-12-13 -- P11 test depth by risk (branch `ce/p11-test-depth`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p11-test-depth.md` (round 2, 92). One table in test-driven-development; four assets point to it; `tests/test_test_depth_by_tier.py` pins text and the installed artifact. Owner accepted all three assumed decisions.
+
 ## 2026-12-09 -- reviewer to Opus + `rates` (branch `fix/reviewer-opus`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-reviewer-opus.md` (r2, APPROVED 93). Rationale: the plan reviewer is the gate that scores plans adversarially; a weaker model there is the risky case, and the owner approved only the reviewer. Plan critics stay Sonnet (advisory, effort low, run every `/review`). Revert criterion: if `rates` shows no kickback or missed-bug gap once both `opus` and `legacy` have >=20 plans, reconsider. Reading `rates`: bucket = model of the first round (kickback) or of the approving round (missed-bug); `legacy` = records written before the model was stored (Sonnet by policy then). Deviation: two fixtures in `tests/test_model_policy.py` assumed a balanced reviewer and were adjusted.
 
