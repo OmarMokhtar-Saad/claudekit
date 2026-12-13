@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Git state guards
 - `concurrency-guard.py` gains three state-aware denials: `stash pop|apply|drop` of another branch's stash entry across worktrees, `rebase` of commits another worktree depends on, and destroying a branch that holds unpushed commits (`branch -D/-f`, `checkout -B`, `switch -C`). A `cd` before such a command is denied (use `git -C`). State is read by the new helper `.claude/hooks/git_state.py`; escape `CK_ALLOW_BROAD_GIT=1`.
+### Test depth by risk
+- Test depth now follows the plan's existing Tier (plus one for public-API or novel changes): Tier 1 targeted unit, Tier 2 plus integration/behavioral, Tier 3 plus negative/abuse cases, invariants and a regression pin. One table in `test-driven-development`; tester, writing-plans, the planner template and the reviewer depth check point to it. Integration tests are no longer 'always required' for one-file changes.
 
 ### Reviewer on the most-capable tier + review measurement
 - The plan `reviewer` now runs on the most-capable tier (Opus): a weaker reviewer is the risky case. `.claude/model-policy.json`, the `/review` and `ck flow` literals and the coordinator prose follow; plan critics stay Sonnet.

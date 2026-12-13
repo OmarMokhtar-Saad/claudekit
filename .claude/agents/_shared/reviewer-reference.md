@@ -72,6 +72,7 @@ having read another file.
    whether it would still pass if the change were wrong or missing (exit 0 with no assertion,
    a grep that always matches, a check of a constant, `|| true`). Each such step is a [MAJOR]
    issue. A 2026-11-05 seeded-defect benchmark found every reviewer arm missed this class.
+   Depth check: the Testing Strategy must meet the floor for the plan's Tier (+1 public API/novel), per "Test Depth by Tier" in test-driven-development. A Tier 3 plan with no negative/abuse case or regression pin, or a Tier 2 plan with unit tests only, is [MAJOR]; a Tier 1 plan is not penalised for lacking integration tests.
 5. Evaluate rollback plan
 6. Assess risk identification
 ```
