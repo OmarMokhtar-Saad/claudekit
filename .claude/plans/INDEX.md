@@ -18,10 +18,10 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 
 | State | Plans |
 |---|---:|
-| `open` | 160 |
+| `open` | 161 |
 | `executed` | 30 |
 | `legacy` | 5 |
-| **total** | **195** |
+| **total** | **196** |
 
 ## Plans
 
@@ -52,6 +52,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-capability-tiers-followup.md` | `open` |
 | `.claude/plans/plan-capability-tiers.md` | `open` |
 | `.claude/plans/plan-ce-p1-atomic.md` | `open` |
+| `.claude/plans/plan-ce-p11-test-depth.md` | `open` |
 | `.claude/plans/plan-ck-adapt.md` | `open` |
 | `.claude/plans/plan-ck-fleet.md` | `open` |
 | `.claude/plans/plan-ck-implement.md` | `open` |
