@@ -3,6 +3,8 @@
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
 ## 2026-12-13 -- P8 failure classifier (branch `ce/p8-failure-class`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p8-failure-class.md`. Added `failure-classify.py`, real-output samples, behavioral and wiring tests; six fix-loop prompts consult it (prompt-enforced only). Mutation proof run: removing the port_in_use rows turned 3 tests red; removing the AssertionError/`E assert` rows turned 8 red; both reverted exactly. Follow-ups: post-implement.sh label and an edit-blocking hook are owner decisions.
+## 2026-12-13 -- P4 git guards
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p4-git-guards.md`. Added `git_state.py`, three state rules plus `state-cwd-changed`/`state-unreadable`, and four test files. Fix found while testing: `rev-list --exclude` patterns are relative to `refs/heads/`, so the full-ref spelling matched nothing.
 ## 2026-12-13 -- P3 doctor --json + install lock (branch `ce/p3-doctor`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p3-doctor.md`. Added `doctor --json`, `install.sh` lock/EXIT trap/sweep and their tests. The planned atomic-mv takeover failed the 8-racer test (two winners), so takeover uses a mkdir mutex. Follow-up: a taker killed mid-takeover leaves `.claude.install.lock.takeover` until removed by hand.
 
