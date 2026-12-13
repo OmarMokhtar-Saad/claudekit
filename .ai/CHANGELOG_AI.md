@@ -3,6 +3,9 @@
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
 ## 2026-12-13 -- P2 CI gates (branch `ce/p2-ci`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p2-ci.md`. Blocking security scan, PR-only concurrency cancel, ceiling-raise gate (`Ceiling-Raise: <file> <reason>` trailer) with behavioral tests. Deviation: safety replaced by pip-audit (decision 2); three ignore ids pending pin bumps outside Files:.
+## 2026-12-13 -- eval pre-registration (branch ce/p9-prereg)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p9-prereg.md`. Added `scripts/evalprereg.py`, flag glue in `scripts/run-evals.py`, `ck eval` forwarding, tests (`test_eval_prereg*.py`, `prereg_helpers.py`), docs and `evals/prereg/README.md`.
+Design: the record is hash-locked and the report embeds a spec copy, so later edits to the record are caught. Open decisions: `ck eval --k` forwarding gap, amend flow, module location.
 ## 2026-12-13 -- P10 project map (branch `ce/p10-map`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p10-map.md` (APPROVED 91). Added `project-map.py` + `project_map_extract.py`, tests `test_project_map*.py`, gitignored outputs, one-line pointers in explore/codebase-mapping/index. Not wired into session start (session-start.sh nesting bug R5 is a separate owner fix).
 ## 2026-12-13 -- P8 failure classifier (branch `ce/p8-failure-class`)

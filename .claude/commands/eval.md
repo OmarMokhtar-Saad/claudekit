@@ -54,6 +54,14 @@ This creates `.claude/evals/capability/<feature-name>.yaml` with a template.
 
 Runs the agent against its defined test cases.
 
+### Pre-register an A/B or comparison run
+
+```
+ck eval --prereg-lock spec.json            # then commit the record
+ck eval --prereg REC --trials N --model M --json > report.json
+ck eval --prereg-verify report.json
+```
+
 ---
 
 ## Execution Steps
@@ -126,6 +134,7 @@ Append to `.claude/evals/results/<date>.json`:
 
 ## Notes
 
+- Pre-register before any comparison run; the report flags changes made after the fact.
 - Evaluations are stored in `.claude/evals/`
 - Results are persisted in `.claude/evals/results/`
 - Prefer code graders over model graders for deterministic results
