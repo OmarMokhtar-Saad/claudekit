@@ -25,6 +25,14 @@ jobs:
         exclude:
           - os: ubuntu-latest
             python-version: '3.9'
+          # macOS runners are the CI bottleneck: PRs run one macOS leg (3.12); Linux legs
+          # still cover every Python version. A push keeps all four ('none' matches no row).
+          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
+            python-version: '3.9'
+          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
+            python-version: '3.10'
+          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
+            python-version: '3.13'
         include:
           - os: ubuntu-24.04
             python-version: '3.9'
@@ -54,8 +62,11 @@ jobs:
         run: brew install shellcheck
       - name: Install ruff
         run: pip install ruff==0.16.5
-      - name: Run the full test suite
-        run: python -m pytest tests/ -v
+      - name: Run the test suite (parallel)
+        run: python -m pytest tests/ -v -m "not serial" -n auto --dist loadfile
+      - name: Run the timing-bound tests (serial)
+        if: ${{ !cancelled() }}
+        run: python -m pytest tests/ -v -m serial
 
   coverage:
     runs-on: ubuntu-latest
@@ -115,8 +126,12 @@ jobs:
         run: python3 scripts/check-validator-vs-bash.py --max-len 2 --allow-execution
       - name: Enforce security-module coverage
         run: |
-          python -m pytest tests/ -q \
+          python -m pytest tests/ -q -m "not serial" -n auto --dist loadfile \
             --cov=src/claudekit/security \
+            --cov-report=
+          python -m pytest tests/ -q -m serial \
+            --cov=src/claudekit/security \
+            --cov-append \
             --cov-report=term-missing \
             --cov-fail-under=85
 
