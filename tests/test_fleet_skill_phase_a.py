@@ -429,6 +429,7 @@ class TestTheTrioCrossLinksInsteadOfDuplicating:
             "eval-set-vy", "known-defects-test", "read-only", "line-by-line",
             "merge-gate", "one-liner", "fail-closed", "anti-fabrication",
             "position-swapped", "reference-match", "structured-output",
+            "stable-failure",  # flake_triage.py verdict, named in defect-pinning
         }
         unknown = {t for t in referenced if t not in known} - NOT_SKILL_IDS
         assert not unknown, (
