@@ -1,6 +1,9 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-13 -- CE-P7a test result integrity (branch `ce/p7-test-integrity`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p7-test-integrity.md` (r2, APPROVED 93). New ops scripts `outcome_parsers.py`, `tri_state_outcome.py`, `flake_triage.py`, `quarantine_store.py` and five test files. Owner defaults confirmed: nonzero rc with passed>0 = unmeasured; collection error = fail; `quarantine add` runs triage and quarantines only `flake`. Rule order kept: a timed-out run showing "1 failed" is `fail` (pinned by test). 7b (hooks) is a separate owner-applied plan. Mutation spot-checks from the plan were not run.
+
 ## 2026-12-09 -- reviewer to Opus + `rates` (branch `fix/reviewer-opus`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-reviewer-opus.md` (r2, APPROVED 93). Rationale: the plan reviewer is the gate that scores plans adversarially; a weaker model there is the risky case, and the owner approved only the reviewer. Plan critics stay Sonnet (advisory, effort low, run every `/review`). Revert criterion: if `rates` shows no kickback or missed-bug gap once both `opus` and `legacy` have >=20 plans, reconsider. Reading `rates`: bucket = model of the first round (kickback) or of the approving round (missed-bug); `legacy` = records written before the model was stored (Sonnet by policy then). Deviation: two fixtures in `tests/test_model_policy.py` assumed a balanced reviewer and were adjusted.
 
