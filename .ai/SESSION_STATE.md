@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-14 -- git guard + memory budget fixes (branch `ce/fix-git-guard`).**
+Plan `plan-ce-fix-git-guard` (APPROVED 91). Payload-cwd state dir, `stash branch`, rename/copy overwrite, `update-ref -d`/`push .`/`fetch .`, remote-less rebase probe, squash deny text; memory hook `_remember` fixes. Finding 9 (cut at 199?) UNVERIFIED: protocol in the plan Risk section, `INDEX_CUT_LINES` unchanged. Follow-up 10: scan agent-memory `MEMORY.md` files and index lines over 150 chars.
+
 **2026-12-13 -- P2 CI gates (branch `ce/p2-ci`).**
 Per plan-ce-p2-ci: security.yml blocks (bandit -ll + `.bandit-baseline.json`, pip-audit on tests/requirements.txt, pinned, upload `if: always()`), ci.yml concurrency group (PR-only cancel) and `check-ceiling-raise.py` step; tests `test_ceiling_raise*.py`, `test_ci_workflow_gates.py`. Follow-up: bump pytest/setuptools pins in tests/requirements.txt and drop the pip-audit ignores by 2027-03-01.
 

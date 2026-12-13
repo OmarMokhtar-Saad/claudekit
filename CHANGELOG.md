@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `fleet-sync.py` writes settings.json, `code-reviewer.md`, `skills-registry.json` and its report atomically (same-dir temp, fsync, `os.replace`, directory fsync); the settings.json and registry read-modify-write holds a `flock`, so concurrent fleet-sync runs no longer lose keys and an interrupted run no longer truncates a project's live config. `adapt.write_atomic` now fsyncs the file and its directory. New stdlib-only `operations/scripts/atomic_io.py`.
 ### Memory budget hook
 
+Fixed: an unwritable state dir no longer swallows the SessionStart warning, and Stop nudges once per growth instead of every Stop. No shrink-only ratchet shipped and `scripts/check-context-floor.py` is untouched (P6b deferred).
+
 Added: advisory hook `memory-budget.py` (SessionStart/Stop) warns before Claude Code's 200-line / ~25 KB MEMORY.md cut, which silently drops the rest of an oversized index; `--probe` confirms which memory dir it resolved; retirement guidance in `docs/LEARNING_LOOP.md`. Wiring in `settings.json` is an owner step.
 
 Changed: hook count 52 -> 53.
@@ -39,6 +41,8 @@ Changed: hook count 52 -> 53.
 ### Added
 - Test result integrity (CE-P7a): `tri_state_outcome.py` classifies a test run as pass / fail / unmeasured (skips, no-run, timeouts and a non-zero exit with no failed test never count as pass); `flake_triage.py` reruns one test in isolation to separate flakes from defects and keeps an owner/ticket/date quarantine register. Skill prose in verification-before-completion, defect-pinning, ci-cd-pipeline.
 ### Git state guards
+
+Fixed: the state rules read the hook payload `cwd` (not only `CLAUDE_PROJECT_DIR`); `stash branch`, `branch -M/-C/-m -f` overwrites, `update-ref -d`, `push .` and `fetch .` forced or delete refspecs are guarded (`--dry-run` exempt); remote-less repos no longer deny every linked-worktree rebase; the branch-destroy deny text names the squash-merge case.
 - `concurrency-guard.py` gains three state-aware denials: `stash pop|apply|drop` of another branch's stash entry across worktrees, `rebase` of commits another worktree depends on, and destroying a branch that holds unpushed commits (`branch -D/-f`, `checkout -B`, `switch -C`). A `cd` before such a command is denied (use `git -C`). State is read by the new helper `.claude/hooks/git_state.py`; escape `CK_ALLOW_BROAD_GIT=1`.
 ### doctor --json + install lock
 - `ck doctor --json` prints one JSON object (schema_version 1: `checks[]` with `status` and a `fix_next` command on every warn/fail, `summary`, `score`, `verdict`, `next`, `log`); exit codes unchanged.

@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-14 -- git guard + memory budget fixes (branch `ce/fix-git-guard`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-fix-git-guard.md`. `git_state.py` gained `base_dir`, `has_remote_refs`, probe bodies and ref-writer extraction; the guard shrank to 1999 lines. Tests: `test_git_state_cwd.py`, `test_git_state_refs.py`, `test_memory_budget_followups.py` plus rows in the stash/rebase/branch files. Finding 9 and the 10 follow-up stay open.
 ## 2026-12-13 -- P2 CI gates (branch `ce/p2-ci`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p2-ci.md`. Blocking security scan, PR-only concurrency cancel, ceiling-raise gate (`Ceiling-Raise: <file> <reason>` trailer) with behavioral tests. Deviation: safety replaced by pip-audit (decision 2); three ignore ids pending pin bumps outside Files:.
 ## 2026-12-13 -- atomic writes (branch ce/p1-atomic)

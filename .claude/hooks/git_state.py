@@ -161,20 +161,127 @@ def rebase_target(args: Sequence[str]) -> Optional[Dict[str, object]]:
     return {"target": operands[-1] if len(operands) >= 2 else None}
 
 
-def destroyed_branches(sub: str, args: Sequence[str]) -> List[str]:
-    """Branch names a destructive `branch`/`checkout -B`/`switch -C` would overwrite."""
-    if sub == "branch":
-        shorts = "".join(t[1:] for t in args if t.startswith("-") and not t.startswith("--"))
-        longs = [t for t in args if t.startswith("--")]
-        operands = [t for t in args if not t.startswith("-")]
-        if "-r" in args or "--remotes" in longs or "r" in shorts:
-            return []
-        force = "f" in shorts or "--force" in longs
-        if "D" in shorts or (force and ("d" in shorts or "--delete" in longs)):
-            return operands
-        if force and not ({"m", "M", "c", "C"} & set(shorts)) and operands:
-            return operands[:1]
+def base_dir(payload_cwd: object) -> Optional[str]:
+    """The hook payload's `cwd` when it is an absolute directory inside a git repository.
+
+    None otherwise (absent, not a string, relative, missing, or an existing directory that
+    is not a repo), so the caller's old CLAUDE_PROJECT_DIR / getcwd() fallback applies.
+    """
+    if not isinstance(payload_cwd, str) or not os.path.isabs(payload_cwd):
+        return None
+    if not os.path.isdir(payload_cwd):
+        return None
+    try:
+        _git(payload_cwd, "rev-parse", "--git-dir")
+    except StateUnreadable:
+        return None
+    return payload_cwd
+
+
+def has_remote_refs(cwd: str) -> bool:
+    return bool(_git(cwd, "for-each-ref", "--count=1", "refs/remotes").strip())
+
+
+def stash_foreign(cwd: str, ref: Optional[str]) -> bool:
+    """True when the stash entry `ref` names is not the current branch's (or HEAD is detached)."""
+    if len(worktrees(cwd)) <= 1 or not stash_entries(cwd):
+        return False
+    current = current_branch(cwd)
+    return current is None or stash_owner(cwd, ref) != current
+
+
+def rebase_dependent(cwd: str, target: Optional[str]) -> bool:
+    """True when another worktree's unpushed commits overlap the ones a rebase would move."""
+    if len(worktrees(cwd)) <= 1:
+        return False
+    # No remote-tracking ref => "unpushed" is undefined (it would be the whole history).
+    # Residual: dependent stacks in a remote-less (or never-fetched) repo are not detected.
+    if not has_remote_refs(cwd):
+        return False
+    rev = target or current_branch(cwd) or "HEAD"
+    mine = set(unpushed(cwd, rev))
+    return bool(mine) and any(mine & set(unpushed(cwd, head)) for head in other_heads(cwd))
+
+
+def any_only_on_branch(cwd: str, names: Sequence[str]) -> bool:
+    return any(branch_exists(cwd, n) and only_on_branch(cwd, n) for n in names)
+
+
+def _head_name(ref: str) -> Optional[str]:
+    """Local branch name a ref spelling denotes, or None (other namespace / pattern)."""
+    if ref.startswith("refs/heads/"):
+        ref = ref[len("refs/heads/"):]
+    elif ref.startswith("refs/") or "*" in ref:
+        return None
+    return ref or None
+
+
+def _flags(args: Sequence[str]):
+    shorts = "".join(t[1:] for t in args if t.startswith("-") and not t.startswith("--"))
+    longs = [t for t in args if t.startswith("--")]
+    return shorts, longs, [t for t in args if not t.startswith("-")]
+
+
+def _update_ref_victims(args: Sequence[str]) -> List[str]:
+    # `--stdin` batches and plain moves (`update-ref <ref> <sha>`) stay documented residuals.
+    shorts, longs, _ = _flags(args)
+    if "--stdin" in longs or not ("d" in shorts or "--delete" in longs):
         return []
+    rest = [t for i, t in enumerate(args) if not (i and args[i - 1] == "-m")]
+    operands = [t for t in rest if not t.startswith("-")]
+    if not operands or not operands[0].startswith("refs/heads/"):
+        return []
+    return [n for n in [_head_name(operands[0])] if n]
+
+
+def _refspec_victims(sub: str, args: Sequence[str]) -> List[str]:
+    """`push .` / `fetch .` refspecs that force-overwrite or delete a local branch."""
+    shorts, longs, operands = _flags(args)
+    # `-n` is dry-run for push only (for fetch it is --no-tags).
+    if "--dry-run" in longs or (sub == "push" and "n" in shorts):
+        return []
+    if not operands or operands[0] != ".":
+        return []
+    force = ("f" in shorts or "--force" in longs
+             or any(t.startswith("--force-with-lease") for t in longs))
+    delete = sub == "push" and ("d" in shorts or "--delete" in longs)
+    names: List[str] = []
+    for spec in operands[1:]:
+        plus = spec.startswith("+")
+        src, colon, dst = spec.lstrip("+").partition(":")
+        if delete and not colon:
+            dst, colon = src, ":"
+        if not colon:
+            continue
+        if plus or force or (sub == "push" and (delete or not src)):
+            names.append(dst)
+    return [n for n in (_head_name(x) for x in names) if n]
+
+
+def _branch_victims(args: Sequence[str]) -> List[str]:
+    shorts, longs, operands = _flags(args)
+    if "-r" in args or "--remotes" in longs or "r" in shorts:
+        return []
+    force = "f" in shorts or "--force" in longs
+    if "D" in shorts or (force and ("d" in shorts or "--delete" in longs)):
+        return operands
+    if {"m", "M", "c", "C"} & set(shorts) or "--move" in longs or "--copy" in longs:
+        # Rename/copy overwrites the LAST operand; git itself refuses unless forced.
+        return operands[-1:] if operands and ("M" in shorts or "C" in shorts or force) else []
+    if force and operands:
+        return operands[:1]
+    return []
+
+
+def destroyed_branches(sub: str, args: Sequence[str]) -> List[str]:
+    """Branch names a destructive branch/checkout -B/switch -C/update-ref -d/push .//fetch .
+    would overwrite or delete (only those; git refuses the rest itself)."""
+    if sub == "branch":
+        return _branch_victims(args)
+    if sub == "update-ref":
+        return _update_ref_victims(args)
+    if sub in ("push", "fetch"):
+        return _refspec_victims(sub, args)
     letter = "B" if sub == "checkout" else "C"
     names: List[str] = []
     for i, tok in enumerate(args):
