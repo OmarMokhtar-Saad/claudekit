@@ -44,7 +44,7 @@ import json
 import os
 import re
 import subprocess
-import tempfile
+import uuid
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
@@ -290,19 +290,17 @@ def write_atomic(path: Path, text: str) -> None:
     or concurrent run must not be able to leave a half-written file. The temp file is
     removed if the replace fails, so no `.tmp` residue survives a failure either.
     """
-    path = Path(path)
-    handle = tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", newline="", dir=str(path.parent),
-        prefix=path.name + ".", suffix=".tmp", delete=False)
-    tmp = Path(handle.name)
+    path = Path(os.path.realpath(str(path)))
+    tmp = path.parent / f"{path.name}.{uuid.uuid4().hex}.tmp"
+    # The kernel applies the umask to the 0o666 request: a new file gets the normal mode.
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o666)
     try:
-        with handle:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
-        # `tempfile` creates at 0600. Replacing a 0644 file with it would silently
-        # narrow the target's mode, so carry the existing mode across; a file that
-        # does not exist yet keeps the umask default.
+        # Replacing an existing file must not change its mode, so carry the existing
+        # mode across; a file that does not exist yet keeps the umask-derived mode.
         try:
             existing = os.stat(str(path)).st_mode
         except OSError:

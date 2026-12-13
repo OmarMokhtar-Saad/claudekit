@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed: stale loop-detect/wiring notes in SESSION_STATE; `docs/HOOKS.md` exit-2 claim.
 ### Atomic fleet writes
 - `fleet-sync.py` writes settings.json, `code-reviewer.md`, `skills-registry.json` and its report atomically (same-dir temp, fsync, `os.replace`, directory fsync); the settings.json and registry read-modify-write holds a `flock`, so concurrent fleet-sync runs no longer lose keys and an interrupted run no longer truncates a project's live config. `adapt.write_atomic` now fsyncs the file and its directory. New stdlib-only `operations/scripts/atomic_io.py`.
+- Atomic writes (`atomic_io.py`, `adapt.write_atomic`): a new file follows the umask instead of 0600; `adapt.write_atomic` resolves symlinks; `locked_update` and fleet-sync keep CRLF files CRLF; the lock file name carries the uid; "lock busy" is reported only for real contention (other OS errors say what failed), and a settings.json that vanishes mid-run is skipped, not an assertion.
+- `install.sh`: refuses an unwritable target with a clear message; takes over an old pid-less lock and a dead taker's `.takeover` mutex (swept on the next run), re-checking the lock's age and pid under the mutex.
+- `ck doctor`: the missing-jsonschema warning's `fix_next` is the pip extra; `--json` checks carry a stable `id`, and the error report has the same top-level keys as a normal one.
+- Bandit B613 in `project_map_extract.py` cleared by spelling the character class with `\N{...}` names (no baseline raise).
 ### Memory budget hook
 
 Added: advisory hook `memory-budget.py` (SessionStart/Stop) warns before Claude Code's 200-line / ~25 KB MEMORY.md cut, which silently drops the rest of an oversized index; `--probe` confirms which memory dir it resolved; retirement guidance in `docs/LEARNING_LOOP.md`. Wiring in `settings.json` is an owner step.

@@ -1,10 +1,14 @@
 """install.sh lock: dead holders are taken over atomically, live holders never are."""
+import os
+import shutil
 import subprocess
 import time
 
 import pytest
 from test_install_lock import (
     BASH,
+    INSTALL,
+    _env,
     _first_install,
     kill_group,
     make_blocking_env,
@@ -96,3 +100,89 @@ def _wait_winner(marker, timeout=60):
     while not marker.exists():
         assert time.time() < deadline, "no winner reached the shim"
         time.sleep(0.05)
+
+
+def _age(path, minutes=10):
+    old = time.time() - minutes * 60
+    os.utime(path, (old, old))
+
+
+def test_leftover_takeover_mutex_of_dead_taker_does_not_block(tmp_path):
+    target = tmp_path / "proj"
+    target.mkdir()
+    make_lock(target, dead_pid())
+    take = target / ".claude.install.lock.takeover"
+    take.mkdir()
+    (take / "pid").write_text("%s\n" % dead_pid())
+    r = run_install(tmp_path, target, "--minimal", "--force")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert not list(target.glob(".claude.install.lock*"))
+
+
+def test_old_empty_pid_lock_is_taken_over(tmp_path):
+    target = tmp_path / "proj"
+    target.mkdir()
+    lock = target / ".claude.install.lock"
+    lock.mkdir()
+    _age(lock)
+    r = run_install(tmp_path, target, "--minimal", "--force")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_fresh_empty_pid_lock_is_still_refused(tmp_path):
+    target = tmp_path / "proj"
+    target.mkdir()
+    lock = target / ".claude.install.lock"
+    lock.mkdir()
+    r = run_install(tmp_path, target, "--minimal", "--force")
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "Another claudekit install" in r.stdout + r.stderr
+    assert lock.is_dir() and not list(target.glob(".claude.install.lock.stale.*"))
+
+
+FIND_SHIM = """#!/bin/bash
+case "$*" in
+  *-mmin*)
+    if [[ "$1" == *.claude.install.lock ]] && [[ ! -e "{flag}" ]]; then
+      : > "{flag}"
+      touch "$1"
+      echo "$1"
+      exit 0
+    fi
+    ;;
+esac
+exec "{real}" "$@"
+"""
+
+
+def test_pidless_lock_that_turns_fresh_under_the_mutex_is_not_stolen(tmp_path):
+    target = tmp_path / "proj"
+    target.mkdir()
+    lock = target / ".claude.install.lock"
+    lock.mkdir()
+    _age(lock)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    shim = bin_dir / "find"
+    shim.write_text(FIND_SHIM.format(flag=tmp_path / "seen", real=shutil.which("find")))
+    shim.chmod(0o755)
+    env, _ = _env(tmp_path, bin_dir)
+    r = subprocess.run([BASH, str(INSTALL), str(target), "--minimal", "--force"],
+                       env=env, capture_output=True, text=True, timeout=120)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "Another claudekit install" in r.stdout + r.stderr
+    assert lock.is_dir() and not list(target.glob(".claude.install.lock.stale.*"))
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs non-root")
+def test_unwritable_target_says_so(tmp_path):
+    target = tmp_path / "proj"
+    target.mkdir()
+    target.chmod(0o500)
+    try:
+        r = run_install(tmp_path, target, "--minimal", "--force")
+    finally:
+        target.chmod(0o700)
+    out = r.stdout + r.stderr
+    assert r.returncode == 1, out
+    assert "not writable" in out and "Another claudekit install" not in out

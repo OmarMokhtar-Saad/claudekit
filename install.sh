@@ -128,6 +128,11 @@ if [[ ! -d "$TARGET_DIR" ]]; then
     exit 1
 fi
 
+if [[ ! -w "$TARGET_DIR" ]]; then
+    print_err "Target directory is not writable: $TARGET_DIR"
+    exit 1
+fi
+
 FINAL_DEST="$TARGET_DIR/.claude"
 STAGING="$TARGET_DIR/.claude.staging.$$"
 DEST="$STAGING"   # install writes to staging; atomically swapped into place on success
@@ -174,32 +179,57 @@ _pid_alive() {
     kill -0 "$1" 2>/dev/null && return 0
     ps -p "$1" >/dev/null 2>&1
 }
+# True when the directory was last modified more than a minute ago (an age floor, not 60 s).
+_old() {
+    [ -n "$(find "$1" -maxdepth 0 -mmin +1 2>/dev/null)" ]
+}
 _refuse_lock() {
     print_err "Another claudekit install is running on $TARGET_DIR (pid ${1:-unknown}). Wait for it, or remove $LOCK_DIR if that process is gone."
     exit 1
 }
 _acquire_lock() {
-    local pid now stale
+    local pid now stale take tpid
+    local blank=false
     if mkdir "$LOCK_DIR" 2>/dev/null; then
         echo "$$" > "$LOCK_DIR/pid"
         LOCK_HELD=true
         return 0
     fi
     pid=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
-    if [[ -z "$pid" ]] || [[ ! "$pid" =~ ^[0-9]+$ ]]; then
+    if [[ ! "$pid" =~ ^[0-9]+$ ]]; then
+        # Empty or garbage pid: a holder between mkdir and its pid write is young.
+        if ! _old "$LOCK_DIR"; then
+            _refuse_lock "$pid"
+        fi
+        blank=true
+    elif _pid_alive "$pid"; then
         _refuse_lock "$pid"
     fi
-    if _pid_alive "$pid"; then
-        _refuse_lock "$pid"
-    fi
-    # Dead holder: serialize takers with a second mkdir mutex, then re-check under it.
+    # Stale holder: serialize takers with a second mkdir mutex, then re-check under it.
     take="$LOCK_DIR.takeover"
     if ! mkdir "$take" 2>/dev/null; then
-        _refuse_lock "$pid"
+        tpid=$(cat "$take/pid" 2>/dev/null || true)
+        if [[ "$tpid" =~ ^[0-9]+$ ]]; then
+            if _pid_alive "$tpid"; then
+                _refuse_lock "$pid"
+            fi
+        elif ! _old "$take"; then
+            _refuse_lock "$pid"
+        fi
+        # Dead (or old pid-less) taker: break its mutex once and retry once. A narrow
+        # window remains where two takers both hold the mutex; the re-check narrows it.
+        if mv "$take" "$take.stale.$$" 2>/dev/null; then
+            rm -rf "$take.stale.$$"
+        fi
+        if ! mkdir "$take" 2>/dev/null; then
+            _refuse_lock "$pid"
+        fi
     fi
+    echo "$$" > "$take/pid"
     now=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
-    if [[ "$now" != "$pid" ]]; then
-        rmdir "$take" 2>/dev/null || true
+    # An equal-empty pid proves nothing: for a pid-less lock only its age does.
+    if [[ "$now" != "$pid" ]] || { [[ "$blank" == true ]] && ! _old "$LOCK_DIR"; }; then
+        rm -rf "$take" 2>/dev/null || true
         _refuse_lock "$now"
     fi
     stale="$LOCK_DIR.stale.$$"
@@ -210,14 +240,15 @@ _acquire_lock() {
         echo "$$" > "$LOCK_DIR/pid"
         LOCK_HELD=true
     fi
-    rmdir "$take" 2>/dev/null || true
+    rm -rf "$take" 2>/dev/null || true
     if [[ "$LOCK_HELD" != true ]]; then
         _refuse_lock "$pid"
     fi
 }
 _acquire_lock
 # Exclusive now: sweep leftovers of killed installs.
-for _d in "$TARGET_DIR"/.claude.staging.* "$TARGET_DIR"/.claude.install.lock.stale.*; do
+for _d in "$TARGET_DIR"/.claude.staging.* "$TARGET_DIR"/.claude.install.lock.stale.* \
+    "$TARGET_DIR"/.claude.install.lock.takeover*; do
     if [[ -d "$_d" ]]; then
         rm -rf "$_d"
     fi

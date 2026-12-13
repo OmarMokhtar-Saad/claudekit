@@ -13,6 +13,7 @@ import hashlib
 import os
 import tempfile
 import time
+import uuid
 from typing import Callable, Iterator, Optional
 
 try:
@@ -40,12 +41,11 @@ def atomic_write_text(path: str, text: str, encoding: str = "utf-8") -> None:
     path = os.path.realpath(path)
     parent = os.path.dirname(path)
     name = os.path.basename(path)
-    handle = tempfile.NamedTemporaryFile(
-        "w", encoding=encoding, newline="", dir=parent,
-        prefix=name + ".", suffix=".tmp", delete=False)
-    tmp = handle.name
+    tmp = os.path.join(parent, f"{name}.{uuid.uuid4().hex}.tmp")
+    # The kernel applies the umask to the 0o666 request: a new file gets the normal mode.
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o666)
     try:
-        with handle:
+        with os.fdopen(fd, "w", encoding=encoding, newline="") as handle:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
@@ -67,20 +67,21 @@ def atomic_write_text(path: str, text: str, encoding: str = "utf-8") -> None:
 
 def _lock_path(target: str) -> str:
     digest = hashlib.sha256(os.path.realpath(target).encode("utf-8")).hexdigest()[:16]
-    return os.path.join(tempfile.gettempdir(), "ck-lock-" + digest)
+    uid = os.getuid() if hasattr(os, "getuid") else 0
+    return os.path.join(tempfile.gettempdir(), f"ck-lock-{uid}-{digest}")
 
 
 @contextlib.contextmanager
 def file_lock(target: str, timeout: float = 5.0) -> Iterator[None]:
-    """Hold an exclusive flock for `target`; TimeoutError when busy or unusable."""
+    """Hold an exclusive flock for `target`.
+
+    TimeoutError when busy; OSError when the lock file is unusable.
+    """
     if fcntl is None:  # pragma: no cover - Windows
         yield
         return
     flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
-    try:
-        fd = os.open(_lock_path(target), flags, 0o600)
-    except OSError as e:
-        raise TimeoutError("lock busy") from e
+    fd = os.open(_lock_path(target), flags, 0o600)
     try:
         deadline = time.monotonic() + timeout
         while True:
@@ -105,7 +106,7 @@ def locked_update(path: str, fn: Callable[[Optional[str]], Optional[str]],
     """Read `path` (None if absent), apply `fn`, write atomically if changed, under a lock."""
     with file_lock(path, timeout):
         try:
-            with open(path, encoding="utf-8") as fh:
+            with open(path, encoding="utf-8", newline="") as fh:
                 text: Optional[str] = fh.read()
         except FileNotFoundError:
             text = None
