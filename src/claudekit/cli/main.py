@@ -2,6 +2,8 @@
 """ClaudeKit CLI — manage your ClaudeKit installation."""
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import re
@@ -443,9 +445,17 @@ def cmd_doctor(args) -> int:
     line and it is the LAST line of stdout.
     """
     root = os.path.abspath(getattr(args, "path", ".") or ".")
+    as_json = bool(getattr(args, "json", False))
     if not os.path.isdir(root):
-        print(f"{C.RED}[x]{C.NC} Not a directory: {root}", file=sys.stderr)
+        if as_json:
+            from claudekit.cli import doctor_report
+            print(json.dumps(doctor_report.error_report(f"Not a directory: {root}"),
+                             indent=2, sort_keys=True))
+        else:
+            print(f"{C.RED}[x]{C.NC} Not a directory: {root}", file=sys.stderr)
         return 1
+    if as_json:
+        return _doctor_json(args, root)
     tally: dict = {}
     # Every check is written against the cwd; running them from PATH keeps them all
     # honest at once instead of threading a root through each one.
@@ -456,6 +466,31 @@ def cmd_doctor(args) -> int:
     finally:
         os.chdir(prev)
     print(_doctor_verdict(rc, tally))
+    return rc
+
+
+def _doctor_json(args, root: str) -> int:
+    """`doctor --json`: run the same checks, capture every human line into `log`."""
+    from claudekit.cli import doctor_report
+    tally: dict = {}
+    buf = io.StringIO()
+    prev = os.getcwd()
+    os.chdir(root)
+    try:
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            rc = _doctor_checks(args, tally)
+    except Exception as exc:  # noqa: BLE001 - JSON mode reports, never a traceback
+        print(json.dumps(doctor_report.error_report(
+            f"doctor failed: {exc}", buf.getvalue().splitlines()),
+            indent=2, sort_keys=True))
+        return 1
+    finally:
+        os.chdir(prev)
+    report = doctor_report.build_report(
+        tally.get("records", []), tally, root, __version__,
+        getattr(args, "strict", False), getattr(args, "min_score", None), rc,
+        _doctor_verdict(rc, tally), buf.getvalue().splitlines())
+    print(json.dumps(report, indent=2, sort_keys=True))
     return rc
 
 
@@ -495,6 +530,9 @@ def _doctor_checks(args, tally):
         fail --strict (the absence it reports is by design).
         """
         nonlocal checks_passed, checks_failed, checks_warned, checks_skipped
+        kind = condition if (condition is True or condition in ("skip", "warn")) else False
+        tally.setdefault("records", []).append(
+            {"name": name, "condition": kind, "detail": fix_hint, "fix_cmd": fix_cmd})
         if condition is True:
             ok(name)
             checks_passed += 1
@@ -1084,7 +1122,8 @@ def _doctor_checks(args, tally):
     # was skipped is absent on the --full install whose 95 is the actual puzzle.
     _applicable = checks_passed + checks_warned + checks_failed
     tally.update(passed=checks_passed, warned=checks_warned,
-                 failed=checks_failed, applicable=_applicable, score=score)
+                 failed=checks_failed, applicable=_applicable, score=score,
+                 skipped=checks_skipped)
     print(f"  Readiness: {score}/100 "
           f"({_applicable} applicable, {checks_skipped} not)")
     print(f"{'='*40}\n")
@@ -3008,6 +3047,9 @@ def main():
     p.add_argument("--min-score", type=int, metavar="N",
                    help="Exit 1 if the readiness score is below N "
                         "(a floor above 100 always fails, by design)")
+    p.add_argument("--json", action="store_true",
+                   help="Emit machine-readable checks as one JSON object on stdout "
+                        "(exit code unchanged)")
 
     # flow
     p = sub.add_parser("flow", help="headless planner -> review -> record, with per-phase usage")
