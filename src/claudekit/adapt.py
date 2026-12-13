@@ -284,7 +284,7 @@ def apply_region(text: str, body: str, region_id: str = REGION_ID,
 
 
 def write_atomic(path: Path, text: str) -> None:
-    """Write via a same-directory temp file and os.replace.
+    """Write via a same-directory temp file: fsync file, os.replace, fsync directory.
 
     Non-negotiable: this writes into other people's repositories, so an interrupted
     or concurrent run must not be able to leave a half-written file. The temp file is
@@ -298,6 +298,8 @@ def write_atomic(path: Path, text: str) -> None:
     try:
         with handle:
             handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
         # `tempfile` creates at 0600. Replacing a 0644 file with it would silently
         # narrow the target's mode, so carry the existing mode across; a file that
         # does not exist yet keeps the umask default.
@@ -314,6 +316,16 @@ def write_atomic(path: Path, text: str) -> None:
         except OSError:
             pass
         raise
+    try:
+        dir_fd = os.open(str(path.parent), os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(dir_fd)
+    except OSError:
+        pass
+    finally:
+        os.close(dir_fd)
 
 
 def read_text_strict(path: Path) -> str:
