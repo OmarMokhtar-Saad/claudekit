@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Failure classifier (P8)
+- New `failure-classify.py` ops script classifies failing build/test output as product, non-product (missing binary, network, permission, port in use, timeout, resource, toolchain, flake) or unknown. `build-error-resolver`, `/build-fix`, `autonomous-loop`, `loop-operator`, `/loop-start` and `systematic-debugging` now consult it before editing code and stop with an environment report on a non-product verdict. The script and its tests are enforced by the suite; the agent/command consultation is prompt-enforced (nothing blocks an edit after a non-product verdict). Unknown import errors are diagnosed, never auto-installed.
+
 ### Reviewer on the most-capable tier + review measurement
 - The plan `reviewer` now runs on the most-capable tier (Opus): a weaker reviewer is the risky case. `.claude/model-policy.json`, the `/review` and `ck flow` literals and the coordinator prose follow; plan critics stay Sonnet.
 - Every plan verdict now records `reviewer_model` (read from the subagent transcript when there is one; `--reviewer-model` otherwise). New `review-record.py rates [--since D] [--last N]` prints kickback and missed-bug rates by model bucket; it is indicative, not comparable (user-triggered reviews, selection bias).
