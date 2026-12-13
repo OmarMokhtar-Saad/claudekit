@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Atomic fleet writes
 - `fleet-sync.py` writes settings.json, `code-reviewer.md`, `skills-registry.json` and its report atomically (same-dir temp, fsync, `os.replace`, directory fsync); the settings.json and registry read-modify-write holds a `flock`, so concurrent fleet-sync runs no longer lose keys and an interrupted run no longer truncates a project's live config. `adapt.write_atomic` now fsyncs the file and its directory. New stdlib-only `operations/scripts/atomic_io.py`.
+### Project map (project-map.py)
+- New ops script `project-map.py` (+ `project_map_extract.py`): `build` / `show [--path P]` / `check` write a derived, deterministic one-line-per-file map (`.claude/project-map.md`) for cheap orientation. Default cap 12000 bytes (`--max-bytes`, env `CLAUDEKIT_MAP_MAX_BYTES`, floor 1000); big directories collapse to counts, drill down with `show --path <dir>`.
+- Incremental: refresh by stat, then sha256, so a touch or checkout with identical bytes re-parses nothing. Outputs are gitignored derived files. Purposes are quoted file text (data, not instructions), sanitized and length-capped; hostile file names are skipped. Not wired into session start.
+- Honest limit: purposes are only as good as the header comments; files with none show the path only.
 ### Failure classifier (P8)
 - New `failure-classify.py` ops script classifies failing build/test output as product, non-product (missing binary, network, permission, port in use, timeout, resource, toolchain, flake) or unknown. `build-error-resolver`, `/build-fix`, `autonomous-loop`, `loop-operator`, `/loop-start` and `systematic-debugging` now consult it before editing code and stop with an environment report on a non-product verdict. The script and its tests are enforced by the suite; the agent/command consultation is prompt-enforced (nothing blocks an edit after a non-product verdict). Unknown import errors are diagnosed, never auto-installed.
 ### Added

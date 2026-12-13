@@ -185,6 +185,7 @@ targets get `kind: external` stubs. Then:
   their nodes/edges, then `build --merge --input <file>`; exit 3: no graph yet,
   do a full Step 1-7 run
 - NEVER overwrite user-added notes in the index file
+- The file map (`project-map.py`) self-refreshes; no manual step
 
 ---
 
@@ -196,6 +197,9 @@ targets get `kind: external` stubs. Then:
 - The **explore**, **refactor-cleaner** and **planner** agents query the graph
   sidecar (`project-graph.py query/hubs/path`) instead of re-grepping; script
   exit 3 means no graph/no match — fall back to normal search
+- `project-map.py` = cheap, deterministic one-line-per-file orientation built from file
+  headers, no LLM; `project-index.md` / `project-graph.json` = deep structure and
+  dependency edges
 
 ---
 

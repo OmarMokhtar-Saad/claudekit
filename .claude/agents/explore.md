@@ -141,6 +141,9 @@ Start broad and narrow down quickly:
       if .claude/project-graph.json exists, answer via project-graph.py
       query/path/hubs; exit 3 -> grep as usual
    e. History-based: "How has X changed over time"
+   f. Orientation ("where is X / what's in this tree"): read the map first --
+      `python3 .claude/operations/scripts/project-map.py show [--path <dir>]` --
+      before Glob/Grep; the map is a lead, confirm in the file
 ```
 
 ### Phase 2: Searches
