@@ -4,6 +4,9 @@
 **2026-12-13 -- P2 CI gates (branch `ce/p2-ci`).**
 Per plan-ce-p2-ci: security.yml blocks (bandit -ll + `.bandit-baseline.json`, pip-audit on tests/requirements.txt, pinned, upload `if: always()`), ci.yml concurrency group (PR-only cancel) and `check-ceiling-raise.py` step; tests `test_ceiling_raise*.py`, `test_ci_workflow_gates.py`. Follow-up: bump pytest/setuptools pins in tests/requirements.txt and drop the pip-audit ignores by 2027-03-01.
 
+**2026-12-13 -- P11 test depth by risk (branch `ce/p11-test-depth`).**
+Per plan-ce-p11-test-depth: tester, writing-plans, the planner template and reviewer-reference now point to one "Test Depth by Tier" table in test-driven-development. Owner decisions taken: "Integration Tests" demoted to "from Tier 2"; public-API/novel bump affects test depth only; prompt/doc-only exemption row kept with a real-install check.
+
 **2026-12-09 -- reviewer to Opus (branch `fix/reviewer-opus`, built on `fix/code-review-gate` 7cbf3da4).**
 Per plan-reviewer-opus: reviewer tier flipped, `--reviewer-model` recorded per verdict, `record-code-review` + `.post.jsonl` sidecar, `review-record.py rates`. `code-review.md` stays at 138 lines (budget 140). Re-check `rates` once `opus` and `legacy` each reach 20 plans (target 2027-01-15).
 

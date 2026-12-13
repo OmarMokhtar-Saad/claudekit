@@ -42,6 +42,7 @@ compose plan.md.
 ...
 
 ## Testing Strategy
+- Depth: Tier <1/2/3> (+1 because <public API / novel / no>) -> <tests this tier requires, per "Test Depth by Tier" in test-driven-development>
 - <what tests to add or modify>
 - <how to verify the changes work>
 
