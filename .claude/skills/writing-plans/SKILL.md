@@ -20,7 +20,7 @@ Every plan MUST contain:
 2. **Context Summary** - What you explored and learned (from context-first-workflow)
 3. **Task List** - Numbered, bite-sized tasks grouped into phases; every phase has a rough time estimate `(~N min)` and a `Done when:` line
 4. **Tier and Files** - a `Tier:` line (1/2/3) and a `Files:` list naming every path the plan writes (no bare globs); `plan-gate` binds Tier 3 edits to it
-5. **Verification Strategy** - How to confirm the plan succeeded
+5. **Verification Strategy** - How to confirm the plan succeeded; names the test-depth tier (plan Tier, +1 for public API/novel) per "Test Depth by Tier" in test-driven-development
 6. **Risk Notes** - What could go wrong and how to mitigate
 
 ---

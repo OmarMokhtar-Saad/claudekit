@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Test result integrity (CE-P7a): `tri_state_outcome.py` classifies a test run as pass / fail / unmeasured (skips, no-run, timeouts and a non-zero exit with no failed test never count as pass); `flake_triage.py` reruns one test in isolation to separate flakes from defects and keeps an owner/ticket/date quarantine register. Skill prose in verification-before-completion, defect-pinning, ci-cd-pipeline.
+### Test depth by risk
+- Test depth now follows the plan's existing Tier (plus one for public-API or novel changes): Tier 1 targeted unit, Tier 2 plus integration/behavioral, Tier 3 plus negative/abuse cases, invariants and a regression pin. One table in `test-driven-development`; tester, writing-plans, the planner template and the reviewer depth check point to it. Integration tests are no longer 'always required' for one-file changes.
 
 ### Reviewer on the most-capable tier + review measurement
 - The plan `reviewer` now runs on the most-capable tier (Opus): a weaker reviewer is the risky case. `.claude/model-policy.json`, the `/review` and `ck flow` literals and the coordinator prose follow; plan critics stay Sonnet.
