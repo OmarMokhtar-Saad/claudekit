@@ -12,6 +12,7 @@ Binding rules (fleet memory + plan section 4.B):
   - never commit downstream, never merge downstream back
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -20,6 +21,17 @@ import shutil
 import sys
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import atomic_io  # noqa: E402  (stdlib-only sibling helper)
+
+LOCK_TIMEOUT = 5.0
+
+
+def _maybe_lock(path: str, dry: bool):
+    """flock for a real write; a dry run takes no lock and writes nothing."""
+    return contextlib.nullcontext() if dry else atomic_io.file_lock(path, LOCK_TIMEOUT)
+
 
 ROOT = os.path.expanduser("~/IdeaProjects")
 KIT = os.path.join(ROOT, "claudekit")
@@ -206,33 +218,49 @@ def carry_autocompact_window(project_dir: str, kit_value: int, dry: bool) -> Tup
     path = os.path.join(project_dir, ".claude", "settings.json")
     if not os.path.isfile(path):
         return "skipped", f"settings.json: absent -- no {AUTOCOMPACT_KEY} edit"
-    text = open(path, encoding="utf-8").read()
-    try:
-        settings = json.loads(text)
-    except ValueError as e:
-        return "skipped", f"settings.json: not valid JSON ({e}) -- left alone"
-    if not isinstance(settings, dict):
-        return "skipped", "settings.json: top level is not an object -- left alone"
-    if AUTOCOMPACT_KEY in settings:
-        current = settings[AUTOCOMPACT_KEY]
-        if current == kit_value:
-            return "skipped", f"settings.json: {AUTOCOMPACT_KEY}={kit_value} already present"
-        return "skipped", (f"settings.json: {AUTOCOMPACT_KEY}={current!r} DIFFERS from the "
-                           f"kit's {kit_value} -- left alone (operator choice)")
-    if settings:
-        brace = text.index("{")
-        m = re.match(r"\{[ \t]*\n([ \t]*)", text[brace:])
-        indent = m.group(1) if m else "  "
-        new_text = (text[:brace + 1] + "\n" + indent + json.dumps(AUTOCOMPACT_KEY) + ": "
-                    + str(kit_value) + "," + text[brace + 1:])
+    outcome: List[Tuple[str, str]] = []
+
+    def compute(text: Optional[str]) -> Optional[str]:
+        assert text is not None
+        try:
+            settings = json.loads(text)
+        except ValueError as e:
+            outcome.append(("skipped", f"settings.json: not valid JSON ({e}) -- left alone"))
+            return None
+        if not isinstance(settings, dict):
+            outcome.append(("skipped", "settings.json: top level is not an object -- left alone"))
+            return None
+        if AUTOCOMPACT_KEY in settings:
+            current = settings[AUTOCOMPACT_KEY]
+            if current == kit_value:
+                outcome.append(("skipped",
+                                f"settings.json: {AUTOCOMPACT_KEY}={kit_value} already present"))
+                return None
+            outcome.append(("skipped", (
+                f"settings.json: {AUTOCOMPACT_KEY}={current!r} DIFFERS from the "
+                f"kit's {kit_value} -- left alone (operator choice)")))
+            return None
+        if settings:
+            brace = text.index("{")
+            m = re.match(r"\{[ \t]*\n([ \t]*)", text[brace:])
+            indent = m.group(1) if m else "  "
+            new_text = (text[:brace + 1] + "\n" + indent + json.dumps(AUTOCOMPACT_KEY) + ": "
+                        + str(kit_value) + "," + text[brace + 1:])
+        else:
+            new_text = json.dumps({AUTOCOMPACT_KEY: kit_value}, indent=2) + "\n"
+        merged = json.loads(new_text)  # the insertion must leave a valid file behind
+        assert merged.get(AUTOCOMPACT_KEY) == kit_value
+        outcome.append(("edited", f"settings.json: +{AUTOCOMPACT_KEY}={kit_value}"))
+        return new_text
+
+    if dry:
+        compute(open(path, encoding="utf-8").read())
     else:
-        new_text = json.dumps({AUTOCOMPACT_KEY: kit_value}, indent=2) + "\n"
-    merged = json.loads(new_text)  # the insertion must leave a valid file behind
-    assert merged.get(AUTOCOMPACT_KEY) == kit_value
-    if not dry:
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(new_text)
-    return "edited", f"settings.json: +{AUTOCOMPACT_KEY}={kit_value}"
+        try:
+            atomic_io.locked_update(path, compute, timeout=LOCK_TIMEOUT)
+        except (TimeoutError, OSError):
+            return "skipped", "settings.json: lock busy -- left alone"
+    return outcome[-1]
 
 
 def main():
@@ -277,32 +305,35 @@ def main():
         if not os.path.isfile(A):
             L["skipped"].append("code-reviewer.md: absent -- no routing edit")
         else:
-            body = open(A, encoding="utf-8").read()
-            if ROUTING_ANCHOR not in body:
-                L["skipped"].append(
-                    "code-reviewer.md: routing anchor not found -- diverged beyond "
-                    "recognition, NOT forced")
-            elif body.count(ROUTING_ANCHOR) != 1:
-                L["skipped"].append(
-                    f"code-reviewer.md: anchor appears {body.count(ROUTING_ANCHOR)}x "
-                    f"-- ambiguous, NOT forced")
-            else:
-                addition = ""
-                if "verification-gap-lens" not in body:
-                    addition += GAP_LENS_LINES
-                for s in STACKS[p]:
-                    name = f"{s}-review-checklist"
-                    if name not in body:
-                        addition += CHECKLIST_LINE[s]
-                if not addition:
-                    L["skipped"].append("code-reviewer.md: routing already current")
-                else:
-                    if not dry:
-                        with open(A, "w", encoding="utf-8") as fh:
-                            fh.write(body.replace(ROUTING_ANCHOR,
-                                                  ROUTING_ANCHOR + addition, 1))
-                    L["edited"].append(
-                        f"code-reviewer.md: +{addition.count(chr(10)+'- ')} routing line(s)")
+            try:
+                with _maybe_lock(A, dry):
+                    body = open(A, encoding="utf-8").read()
+                    if ROUTING_ANCHOR not in body:
+                        L["skipped"].append(
+                            "code-reviewer.md: routing anchor not found -- diverged beyond "
+                            "recognition, NOT forced")
+                    elif body.count(ROUTING_ANCHOR) != 1:
+                        L["skipped"].append(
+                            f"code-reviewer.md: anchor appears {body.count(ROUTING_ANCHOR)}x "
+                            f"-- ambiguous, NOT forced")
+                    else:
+                        addition = ""
+                        if "verification-gap-lens" not in body:
+                            addition += GAP_LENS_LINES
+                        for s in STACKS[p]:
+                            name = f"{s}-review-checklist"
+                            if name not in body:
+                                addition += CHECKLIST_LINE[s]
+                        if not addition:
+                            L["skipped"].append("code-reviewer.md: routing already current")
+                        else:
+                            if not dry:
+                                atomic_io.atomic_write_text(
+                                    A, body.replace(ROUTING_ANCHOR, ROUTING_ANCHOR + addition, 1))
+                            L["edited"].append(
+                                f"code-reviewer.md: +{addition.count(chr(10)+'- ')} routing line(s)")
+            except TimeoutError:
+                L["skipped"].append("code-reviewer.md: lock busy -- left alone")
 
         # ---- B3: owner-approved dedupe, diff-guarded --------------------------
         for dup, succ in SUPERSEDED.items():
@@ -343,51 +374,50 @@ def main():
             # rows too. Reconcile against what is on disk instead of against what this
             # run happened to do.
             try:
-                reg = json.load(open(R, encoding="utf-8"))
-                known = {s["id"] for s in reg.get("skills", [])}
-                new = []
-                for skill in wanted:
-                    if not os.path.isdir(os.path.join(S, skill)):
-                        continue
-                    if skill in known:
-                        continue
-                    md = os.path.join(KIT_SKILLS, skill, "SKILL.md")
-                    desc = ""
-                    for line in open(md, encoding="utf-8"):
-                        if line.startswith("description:"):
-                            desc = line.split(":", 1)[1].strip().strip('"')
-                            break
-                    reg.setdefault("skills", []).append({
-                        "id": skill,
-                        "name": " ".join(w.capitalize() for w in skill.split("-")),
-                        "path": f"skills/{skill}/SKILL.md",
-                        "mandatory": False,
-                        "usedBy": ["code-reviewer"],
-                        "description": desc,
-                    })
-                    new.append(skill)
-                # A skill THIS RUN deleted must not linger as a dangling registry
-                # row. Scoped to exactly those, deliberately: sweeping every row
-                # whose directory is missing would also delete rows that were
-                # already dangling before this run, which is not ours to decide --
-                # and under --dry-run, where nothing was copied, it would have
-                # deleted the very rows just added.
-                deleted_ids = {d.split(" ")[0] for d in L["deleted"]}
-                # Also sweep rows for a superseded skill this run found already gone
-                # (an earlier partial run deleted the directory but not the row).
-                deleted_ids |= {d for d in SUPERSEDED
-                                if not os.path.isdir(os.path.join(S, d))}
-                gone = [s["id"] for s in reg.get("skills", [])
-                        if s["id"] in deleted_ids]
-                if gone:
-                    reg["skills"] = [s for s in reg["skills"] if s["id"] not in gone]
-                if (new or gone) and not dry:
-                    with open(R, "w", encoding="utf-8") as fh:
-                        json.dump(reg, fh, indent=2)
-                        fh.write("\n")
-                if new or gone:
-                    L["edited"].append(
-                        f"skills-registry.json: +{len(new)} row(s), -{len(gone)} dangling")
+                with _maybe_lock(R, dry):
+                    reg = json.load(open(R, encoding="utf-8"))
+                    known = {s["id"] for s in reg.get("skills", [])}
+                    new = []
+                    for skill in wanted:
+                        if not os.path.isdir(os.path.join(S, skill)):
+                            continue
+                        if skill in known:
+                            continue
+                        md = os.path.join(KIT_SKILLS, skill, "SKILL.md")
+                        desc = ""
+                        for line in open(md, encoding="utf-8"):
+                            if line.startswith("description:"):
+                                desc = line.split(":", 1)[1].strip().strip('"')
+                                break
+                        reg.setdefault("skills", []).append({
+                            "id": skill,
+                            "name": " ".join(w.capitalize() for w in skill.split("-")),
+                            "path": f"skills/{skill}/SKILL.md",
+                            "mandatory": False,
+                            "usedBy": ["code-reviewer"],
+                            "description": desc,
+                        })
+                        new.append(skill)
+                    # A skill THIS RUN deleted must not linger as a dangling registry
+                    # row. Scoped to exactly those, deliberately: sweeping every row
+                    # whose directory is missing would also delete rows that were
+                    # already dangling before this run, which is not ours to decide --
+                    # and under --dry-run, where nothing was copied, it would have
+                    # deleted the very rows just added.
+                    deleted_ids = {d.split(" ")[0] for d in L["deleted"]}
+                    # Also sweep rows for a superseded skill this run found already gone
+                    # (an earlier partial run deleted the directory but not the row).
+                    deleted_ids |= {d for d in SUPERSEDED
+                                    if not os.path.isdir(os.path.join(S, d))}
+                    gone = [s["id"] for s in reg.get("skills", [])
+                            if s["id"] in deleted_ids]
+                    if gone:
+                        reg["skills"] = [s for s in reg["skills"] if s["id"] not in gone]
+                    if (new or gone) and not dry:
+                        atomic_io.atomic_write_text(R, json.dumps(reg, indent=2) + "\n")
+                    if new or gone:
+                        L["edited"].append(
+                            f"skills-registry.json: +{len(new)} row(s), -{len(gone)} dangling")
             except Exception as e:
                 L["skipped"].append(f"skills-registry.json: not updated ({e})")
 
@@ -486,8 +516,7 @@ def main():
               f"- Skipped (logged, never forced): **{tot['skipped']}**", ""]
 
     os.makedirs(os.path.dirname(args.report), exist_ok=True)
-    with open(args.report, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines))
+    atomic_io.atomic_write_text(args.report, "\n".join(lines))
     print("\n".join(lines[-8:]))
     print(f"\nReport: {args.report}")
     return 0

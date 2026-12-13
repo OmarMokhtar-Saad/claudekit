@@ -200,6 +200,38 @@ class TestAtomicWrite:
         residue = [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")]
         assert residue == [], f"temp residue survived: {residue}"
 
+    def test_fsyncs_file_then_directory(self, tmp_path, monkeypatch):
+        import stat
+        events = []
+        real_fsync, real_replace = os.fsync, os.replace
+
+        def rec_fsync(fd):
+            kind = "dir" if stat.S_ISDIR(os.fstat(fd).st_mode) else "file"
+            events.append(("fsync", kind))
+            return real_fsync(fd)
+
+        def rec_replace(a, b):
+            events.append(("replace", ""))
+            return real_replace(a, b)
+
+        monkeypatch.setattr(adapt.os, "fsync", rec_fsync)
+        monkeypatch.setattr(adapt.os, "replace", rec_replace)
+        adapt.write_atomic(tmp_path / "doc.md", "x\n")
+        assert events == [("fsync", "file"), ("replace", ""), ("fsync", "dir")]
+
+    def test_failed_fsync_leaves_original_and_no_residue(self, tmp_path, monkeypatch):
+        path = tmp_path / "doc.md"
+        path.write_text("original\n", encoding="utf-8")
+
+        def boom(_fd):
+            raise OSError("fsync refused")
+
+        monkeypatch.setattr(adapt.os, "fsync", boom)
+        with pytest.raises(OSError):
+            adapt.write_atomic(path, "replacement\n")
+        assert path.read_text(encoding="utf-8") == "original\n"
+        assert [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []
+
 
 class TestThePartialOwnedLiteralsCannotDrift:
     def test_the_cli_and_adapt_agree_on_which_files_are_partially_owned(self):
