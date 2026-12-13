@@ -4,6 +4,8 @@ Reverse-chronological log of AI working sessions on this repository. Append an e
 ## 2026-12-13 -- eval pre-registration (branch ce/p9-prereg)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p9-prereg.md`. Added `scripts/evalprereg.py`, flag glue in `scripts/run-evals.py`, `ck eval` forwarding, tests (`test_eval_prereg*.py`, `prereg_helpers.py`), docs and `evals/prereg/README.md`.
 Design: the record is hash-locked and the report embeds a spec copy, so later edits to the record are caught. Open decisions: `ck eval --k` forwarding gap, amend flow, module location.
+## 2026-12-13 -- P3 doctor --json + install lock (branch `ce/p3-doctor`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p3-doctor.md`. Added `doctor --json`, `install.sh` lock/EXIT trap/sweep and their tests. The planned atomic-mv takeover failed the 8-racer test (two winners), so takeover uses a mkdir mutex. Follow-up: a taker killed mid-takeover leaves `.claude.install.lock.takeover` until removed by hand.
 
 ## 2026-12-13 -- P11 test depth by risk (branch `ce/p11-test-depth`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p11-test-depth.md` (round 2, 92). One table in test-driven-development; four assets point to it; `tests/test_test_depth_by_tier.py` pins text and the installed artifact. Owner accepted all three assumed decisions.
