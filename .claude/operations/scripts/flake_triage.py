@@ -120,7 +120,8 @@ def _log_names_test(text: str, test: str) -> bool:
 
     Evidence only: weak for very short test names (a bare `a` appears in most logs).
     """
-    name = test.rsplit("::", 1)[-1].rsplit("/", 1)[-1]
+    base, bracket, params = test.partition("[")  # params may hold "/" or "::"
+    name = base.rsplit("::", 1)[-1].rsplit("/", 1)[-1] + bracket + params
     for cand in (test, name):
         if cand and re.search(r"(?<!\w)" + re.escape(cand) + r"(?!\w)", text):
             return True

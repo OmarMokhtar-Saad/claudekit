@@ -54,3 +54,28 @@ def test_maven_tests_run_multi_space_is_not_jest(line):
 
 def test_vitest_two_space_form_still_parses():
     assert op.parse_all(["Tests  1 failed | 4 passed (7)"]) == ("jest", op.Counts(4, 1, 0, 0))
+
+
+def test_summary_wins_over_trailing_non_pytest_line():
+    lines = ["3 failed, 2 passed in 1.0s", "12 packages cached in 0.4s"]
+    assert op.parse_pytest(lines) == op.Counts(2, 3, 0, 0)
+
+
+@pytest.mark.parametrize("term", ["\x07", "\x1b\\"])
+def test_osc_sequences_are_stripped(term):
+    text = "\x1b]8;;http://x" + term + "3 passed\x1b]8;;" + term + " in 0.01s"
+    assert op.strip_ansi(text) == "3 passed in 0.01s"
+    r = tso.classify(0, text)
+    assert r["outcome"] == "pass" and r["passed"] == 3
+
+
+def test_unterminated_osc_strip_is_linear():
+    import time
+    start = time.monotonic()
+    op.strip_ansi("\x1b]" * 20000)
+    assert time.monotonic() - start < 1.0
+
+
+def test_rerunfailures_summary_still_parses():
+    lines = ["1 failed, 2 passed, 1 rerun in 3.00s"]
+    assert op.parse_pytest(lines) == op.Counts(2, 1, 0, 0)

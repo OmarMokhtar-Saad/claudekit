@@ -116,3 +116,13 @@ def test_report_record_path_is_relative_and_survives_a_move(tmp_path):
     report.write_text(json.dumps(data))
     out = lab.run("--prereg-verify", str(report))
     assert out.returncode == 2 and "outside PREREG_DIR" in out.stderr
+
+
+def test_models_without_eval_ids_means_all_evals():
+    spec = dict(SPEC, sample_size=4, models=["m1"])
+    record = ep.build_record(spec, {"e1": "sha256:aa"}, LOCKED)
+    del record["spec"]["eval_ids"]  # a hand-built record may omit it: absent = all evals
+    block = _block(record, [_st("m1")])
+    assert "MODEL_MISSING m1" not in block["flags"] and list(block["models"]) == ["m1"]
+    report = {"evals": [_st("m1")], "prereg": block}
+    assert not [f for f in ep.verify_report(report, record, NOW) if "MISMATCH" in f]

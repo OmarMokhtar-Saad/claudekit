@@ -146,6 +146,11 @@ def check_record(record, now):
     return flags
 
 
+def _eval_filter(spec):
+    """Registered eval ids as a set, or None (all evals) when the spec names none."""
+    return set(spec["eval_ids"]) if "eval_ids" in spec else None
+
+
 def _stats_by_model(stats, eval_ids):
     grouped = {}
     for st in stats:
@@ -198,7 +203,7 @@ def evaluate_run(record, run):
     """Report block comparing a run (`digests_now, stats, total_cost, trials,
     started_at`) with the record."""
     spec = record["spec"]
-    grouped = _stats_by_model(run["stats"], set(spec.get("eval_ids", [])))
+    grouped = _stats_by_model(run["stats"], _eval_filter(spec))
     registered = {spec["primary_metric"], *spec.get("secondary_metrics", [])}
     return {
         "id": spec["id"], "spec_hash": record["spec_hash"],
@@ -228,7 +233,7 @@ def diff_spec(embedded, current):
 
 def _verdict_mismatches(report, block):
     spec = block["spec"]
-    grouped = _stats_by_model(report.get("evals", []), set(spec.get("eval_ids", [])))
+    grouped = _stats_by_model(report.get("evals", []), _eval_filter(spec))
     flags = []
     for model, metrics in sorted(block.get("models", {}).items()):
         entry = metrics.get(spec["primary_metric"])

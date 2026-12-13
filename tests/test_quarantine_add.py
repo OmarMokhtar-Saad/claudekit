@@ -126,3 +126,11 @@ def test_scripted_pass_command_not_quarantined(tmp_path):
     argv[argv.index("pytest -q")] = cmd
     assert ft.main(argv, today=D1) == 2
     assert not store.exists()
+
+
+def test_slash_in_param_id_does_not_confuse_bare_name(tmp_path):
+    store = tmp_path / "q.jsonl"
+    log = _log(tmp_path, "FAILED tests/t.py::test_other[b] - x\n1 failed in 0.1s")
+    argv = _args(store, **{"test": "tests/t.py::test_a[a/b]", "failure-log": str(log)})
+    assert ft.main(argv, run=FakeRun([PASS]), today=D1) == 2
+    assert not store.exists()

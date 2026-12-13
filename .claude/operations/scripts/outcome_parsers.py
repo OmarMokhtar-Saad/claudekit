@@ -18,8 +18,11 @@ class Counts(NamedTuple):
 
 Parser = Callable[[Sequence[str]], Optional[Counts]]
 
-_ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
-_PYTEST_LINE = re.compile(r"^\W*(?:\d+ [a-z]+(?: [a-z]+)?(?:, )?)+(?: \([^)]*\))? in [\d.]+s")
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?")
+_PYTEST_WORD = (r"(?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?"
+                r"|reruns?|subtests? (?:passed|failed))")
+_PYTEST_LINE = re.compile(
+    r"^\W*(?:\d+ " + _PYTEST_WORD + r"(?:, )?)+(?: \([^)]*\))? in [\d.]+s")
 _SUBTEST_FAILED = re.compile(r"(\d+) subtests? failed\b")
 _PYTEST_TOKEN = re.compile(r"(\d+) (passed|failed|errors?|skipped)\b")
 _JEST_LINE = re.compile(r"^\s*Tests:?(?!\s*run\b)\s+")
