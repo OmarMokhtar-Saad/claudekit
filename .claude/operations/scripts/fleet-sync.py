@@ -208,6 +208,48 @@ def read_autocompact_window(settings_path: str) -> Optional[int]:
     return value
 
 
+def _routing_addition(body: str, stacks) -> str:
+    addition = "" if "verification-gap-lens" in body else GAP_LENS_LINES
+    for s in stacks:
+        if f"{s}-review-checklist" not in body:
+            addition += CHECKLIST_LINE[s]
+    return addition
+
+
+def carry_routing_lines(path: str, stacks, dry: bool) -> Tuple[str, str]:
+    """B2: insert missing routing lines after the anchor in code-reviewer.md.
+
+    Returns (log_key, line). Reads with newline="" so a CRLF file stays CRLF: the
+    inserted lines take the file's own line ending.
+    """
+    if not os.path.isfile(path):
+        return "skipped", "code-reviewer.md: absent -- no routing edit"
+    try:
+        with _maybe_lock(path, dry):
+            with open(path, encoding="utf-8", newline="") as fh:
+                body = fh.read()
+            count = body.count(ROUTING_ANCHOR)
+            if count == 0:
+                return "skipped", ("code-reviewer.md: routing anchor not found -- diverged "
+                                   "beyond recognition, NOT forced")
+            if count != 1:
+                return "skipped", f"code-reviewer.md: anchor appears {count}x -- ambiguous, NOT forced"
+            addition = _routing_addition(body, stacks)
+            if not addition:
+                return "skipped", "code-reviewer.md: routing already current"
+            lines = addition.count("\n- ")
+            if "\r\n" in body:
+                addition = addition.replace("\n", "\r\n")
+            if not dry:
+                atomic_io.atomic_write_text(
+                    path, body.replace(ROUTING_ANCHOR, ROUTING_ANCHOR + addition, 1))
+            return "edited", f"code-reviewer.md: +{lines} routing line(s)"
+    except TimeoutError:
+        return "skipped", "code-reviewer.md: lock busy -- left alone"
+    except OSError as e:
+        return "skipped", f"code-reviewer.md: not updated ({e.strerror or e}) -- left alone"
+
+
 def carry_autocompact_window(project_dir: str, kit_value: int, dry: bool) -> Tuple[str, str]:
     """Insert `autoCompactWindow` into <project>/.claude/settings.json when the key is ABSENT.
 
@@ -314,41 +356,8 @@ def main():
             L["added"].append(skill)
 
         # ---- B2: routing block ------------------------------------------------
-        if not os.path.isfile(A):
-            L["skipped"].append("code-reviewer.md: absent -- no routing edit")
-        else:
-            try:
-                with _maybe_lock(A, dry):
-                    body = open(A, encoding="utf-8").read()
-                    if ROUTING_ANCHOR not in body:
-                        L["skipped"].append(
-                            "code-reviewer.md: routing anchor not found -- diverged beyond "
-                            "recognition, NOT forced")
-                    elif body.count(ROUTING_ANCHOR) != 1:
-                        L["skipped"].append(
-                            f"code-reviewer.md: anchor appears {body.count(ROUTING_ANCHOR)}x "
-                            f"-- ambiguous, NOT forced")
-                    else:
-                        addition = ""
-                        if "verification-gap-lens" not in body:
-                            addition += GAP_LENS_LINES
-                        for s in STACKS[p]:
-                            name = f"{s}-review-checklist"
-                            if name not in body:
-                                addition += CHECKLIST_LINE[s]
-                        if not addition:
-                            L["skipped"].append("code-reviewer.md: routing already current")
-                        else:
-                            if not dry:
-                                atomic_io.atomic_write_text(
-                                    A, body.replace(ROUTING_ANCHOR, ROUTING_ANCHOR + addition, 1))
-                            L["edited"].append(
-                                f"code-reviewer.md: +{addition.count(chr(10)+'- ')} routing line(s)")
-            except TimeoutError:
-                L["skipped"].append("code-reviewer.md: lock busy -- left alone")
-            except OSError as e:
-                L["skipped"].append(
-                    f"code-reviewer.md: not updated ({e.strerror or e}) -- left alone")
+        key, line = carry_routing_lines(A, STACKS[p], dry)
+        L[key].append(line)
 
         # ---- B3: owner-approved dedupe, diff-guarded --------------------------
         for dup, succ in SUPERSEDED.items():

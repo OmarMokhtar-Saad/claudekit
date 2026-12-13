@@ -42,17 +42,20 @@ def atomic_write_text(path: str, text: str, encoding: str = "utf-8") -> None:
     parent = os.path.dirname(path)
     name = os.path.basename(path)
     tmp = os.path.join(parent, f"{name}.{uuid.uuid4().hex}.tmp")
-    # The kernel applies the umask to the 0o666 request: a new file gets the normal mode.
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o666)
+    try:
+        existing: Optional[int] = os.stat(path).st_mode
+    except OSError:
+        existing = None
+    # The kernel applies the umask to the request. Asking for the target's own mode keeps
+    # the temp file no wider than the target while the content is written; a new file
+    # asks for 0o666 and so gets the normal umask mode.
+    request = 0o666 if existing is None else existing & 0o777
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), request)
     try:
         with os.fdopen(fd, "w", encoding=encoding, newline="") as handle:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
-        try:
-            existing: Optional[int] = os.stat(path).st_mode
-        except OSError:
-            existing = None
         if existing is not None:
             os.chmod(tmp, existing & 0o7777)
         os.replace(tmp, path)

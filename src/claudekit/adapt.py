@@ -292,19 +292,21 @@ def write_atomic(path: Path, text: str) -> None:
     """
     path = Path(os.path.realpath(str(path)))
     tmp = path.parent / f"{path.name}.{uuid.uuid4().hex}.tmp"
-    # The kernel applies the umask to the 0o666 request: a new file gets the normal mode.
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o666)
+    # Replacing an existing file must not change its mode, so carry the existing mode
+    # across; a file that does not exist yet keeps the umask-derived mode. The temp file
+    # asks for the target's own mode (umask applied) so it is never wider than the
+    # target while the content is written.
+    try:
+        existing: Optional[int] = os.stat(str(path)).st_mode
+    except OSError:
+        existing = None
+    request = 0o666 if existing is None else existing & 0o777
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), request)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
-        # Replacing an existing file must not change its mode, so carry the existing
-        # mode across; a file that does not exist yet keeps the umask-derived mode.
-        try:
-            existing = os.stat(str(path)).st_mode
-        except OSError:
-            existing = None
         if existing is not None:
             os.chmod(str(tmp), existing & 0o7777)
         os.replace(str(tmp), str(path))
