@@ -59,7 +59,7 @@ If a mandatory skill fails to load, report the failure and continue with the res
 - `use of moved value` → clone before move or restructure
 
 ### Python
-- `ModuleNotFoundError` → fix import path or install package
+- `ModuleNotFoundError` → fix import path; never pip/npm install to make a build pass: a missing third-party package is environment, report it
 - `AttributeError` → check object type, fix attribute name
 - `TypeError` → check argument types and counts
 
@@ -69,6 +69,13 @@ If a mandatory skill fails to load, report the failure and continue with the res
 
 ### Phase 1: Read the Error
 ```
+0. Classify before editing: save the captured output, run
+   `python3 .claude/operations/scripts/failure-classify.py --file <out> [--status <rc>]`.
+   non_product -> make NO edit; emit the NON-PRODUCT FAILURE block (see Escalation
+   Criteria) and stop. rerun-once -> rerun once, then reclassify. unknown with
+   category import -> check the module lives in the project tree before touching
+   imports. product -> continue; if also_non_product is non-empty, fix only the
+   product errors and list the rest under "Remaining errors".
 1. Run the build command and capture ALL errors (not just the first)
 2. Parse error output: extract file:line:col and error code for each
 3. Group errors by file
@@ -95,7 +102,7 @@ If a mandatory skill fails to load, report the failure and continue with the res
 
 ### Phase 4: Verify and Repeat
 ```
-1. Re-run the build command
+1. Re-run the build command and re-classify its output (failure-classify.py); a loop that turns non_product stops there
 2. If errors remain: loop back to Phase 1 with the new error list
 3. Max iterations: 7 — if not clean after 7 rounds, report and escalate
 4. If errors INCREASED: revert last change and try a different approach
@@ -124,6 +131,16 @@ Escalate to the Planner (do NOT attempt to fix) when:
 - The fix requires adding a new dependency
 - The error stems from a type design that needs architectural review
 - After 7 fix iterations, errors are still present
+- The classifier says non_product (environment failure, not code)
+
+**Non-product report (prompt-enforced; nothing blocks an edit):**
+```
+NON-PRODUCT FAILURE
+Category: <category>
+Evidence: <matched lines>
+Suggested human/environment action: <action>
+BUILD STATUS: BLOCKED (environment)
+```
 
 **Escalation format:**
 ```
@@ -144,4 +161,5 @@ Options:
 - NEVER add `any` type as a fix (fix the actual type)
 - NEVER refactor unrelated code
 - NEVER make "improvements" beyond fixing the error
+- NEVER edit code for a non_product verdict
 - NEVER run `git commit` — the main session or GitOps agent commits
