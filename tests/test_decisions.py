@@ -122,3 +122,40 @@ def test_cli_round_trip(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr("sys.argv", ["ck", *base, "add", "--title", "x", "--rule", "y",
                                      "--quote", "q"])
     assert m.main() == 1  # no scope -> refused
+
+
+def _cli_store(tmp_path, monkeypatch):
+    """Project store holding one rule keyworded `merge`; returns (main module, argv base)."""
+    from claudekit.cli import main as m
+
+    store, g = str(tmp_path / "p"), str(tmp_path / "g")
+    base = ["decide", "--store", store, "--global-store", g]
+    monkeypatch.setattr("sys.argv", ["ck", *base, "add", "--scope", "project", "--title",
+                                     "No merge", "--rule", "PR only", "--quote", "q",
+                                     "--keywords", "merge"])
+    assert m.main() == 0
+    return m, base
+
+
+def test_cli_match_positional_text(tmp_path, capsys, monkeypatch):
+    m, base = _cli_store(tmp_path, monkeypatch)
+    capsys.readouterr()
+    monkeypatch.setattr("sys.argv", ["ck", *base, "match", "merge main"])
+    assert m.main() == 0
+    assert "D-001" in capsys.readouterr().out
+
+
+def test_cli_match_without_text_or_path_fails_loudly(tmp_path, capsys, monkeypatch):
+    m, base = _cli_store(tmp_path, monkeypatch)
+    capsys.readouterr()
+    monkeypatch.setattr("sys.argv", ["ck", *base, "match"])
+    assert m.main() == 1
+    assert "decide match" in capsys.readouterr().err
+
+
+def test_cli_match_flag_text_unchanged(tmp_path, capsys, monkeypatch):
+    m, base = _cli_store(tmp_path, monkeypatch)
+    capsys.readouterr()
+    monkeypatch.setattr("sys.argv", ["ck", *base, "match", "--text", "merge main"])
+    assert m.main() == 0
+    assert "D-001" in capsys.readouterr().out

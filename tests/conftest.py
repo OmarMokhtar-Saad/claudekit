@@ -18,7 +18,9 @@ depend on the developer's own session profile).
 """
 
 import os
+import sys
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 
@@ -27,6 +29,14 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", "serial: timing-bound; CI runs it outside the parallel pass"
     )
+    # The editable install points at the main checkout; a worktree must test its own src/.
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    inherited = os.environ.get("PYTHONPATH")
+    os.environ["PYTHONPATH"] = src + (os.pathsep + inherited if inherited else "")
+    for name in [m for m in sys.modules if m == "claudekit" or m.startswith("claudekit.")]:
+        del sys.modules[name]
 
 
 @contextmanager

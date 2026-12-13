@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-14 -- CE follow-ups (branch `ce/followups`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-followups.md`. session-start.sh hygiene block moved out of the graph else-branch; `ck decide match` reads the positional text and fails loudly on empty input; tests/conftest.py prepends this checkout's `src/` to `sys.path` and `PYTHONPATH` (worktrees tested main's editable install before).
 ## 2026-12-13 -- P2 CI gates (branch `ce/p2-ci`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p2-ci.md`. Blocking security scan, PR-only concurrency cancel, ceiling-raise gate (`Ceiling-Raise: <file> <reason>` trailer) with behavioral tests. Deviation: safety replaced by pip-audit (decision 2); three ignore ids pending pin bumps outside Files:.
 ## 2026-12-13 -- atomic writes (branch ce/p1-atomic)
