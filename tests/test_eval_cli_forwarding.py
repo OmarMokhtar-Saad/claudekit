@@ -58,6 +58,15 @@ def test_forwards_validate_oracle(captured):
     assert "--validate-oracle" in captured[0]
 
 
+def test_forwards_prereg_flags(captured):
+    assert _run(["--prereg", "p.json", "--prereg-lock", "s.json",
+                 "--prereg-verify", "r.json"]) == 0
+    argv = captured[0]
+    for flag, value in (("--prereg", "p.json"), ("--prereg-lock", "s.json"),
+                        ("--prereg-verify", "r.json")):
+        assert argv[argv.index(flag) + 1] == value
+
+
 def test_existing_flags_unchanged(captured):
     assert _run(["--list", "--dry-run", "--only", "x"]) == 0
     argv = captured[0]

@@ -27,7 +27,14 @@ Prove the checks actually bind, with no API calls:
 
     python3 scripts/run-evals.py --inject refusal   # exits 0 only if EVERY eval fails
 
-Exit codes: 0 all pass · 1 failures · 2 bad invocation/definitions.
+Pre-register a hypothesis before a comparison run (see evals/prereg/README.md):
+
+    python3 scripts/run-evals.py --prereg-lock spec.json    # write the hashed record
+    python3 scripts/run-evals.py --prereg REC --trials 4 --json > report.json
+    python3 scripts/run-evals.py --prereg-verify report.json  # flag post-run edits
+
+Exit codes: 0 all pass · 1 failures · 2 bad invocation/definitions ·
+3 pre-registration integrity flag (all evals passed; only with --prereg*).
 """
 import hashlib
 import json
@@ -43,10 +50,15 @@ import tempfile
 import threading
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import evalprereg  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFS_DIR = (os.environ.get("CK_EVAL_DEFS")
             or os.path.join(ROOT, "evals", "definitions"))
 FIXTURES_DIR = os.path.join(ROOT, "evals", "fixtures")
+PREREG_DIR = (os.environ.get("CK_EVAL_PREREG")
+              or os.path.join(ROOT, "evals", "prereg"))
 
 REQUIRED_KEYS = ("id", "description", "agent", "tier", "allowed_tools",
                  "fixture", "prompt", "checks")
@@ -697,10 +709,105 @@ def _flag_value(argv, name, cast, default):
         raise ValueError(f"{name} {argv[idx + 1]!r}") from None
 
 
+PREREG_UNSUPPORTED = ("--replay", "--inject", "--dry-run", "--list", "--validate-oracle")
+
+
+def _eprint(msg):
+    print(msg, file=sys.stderr)
+
+
+def _digests(defs, only_ids=None):
+    return {d["id"]: evalprereg.eval_digest(fingerprint(d), d) for d in defs
+            if only_ids is None or d["id"] in only_ids}
+
+
+def _prereg_lock(argv, defs):
+    if "--only" in argv:
+        _eprint("--only cannot be combined with --prereg-lock (a record locks the full "
+                "eval set; list a subset in the spec's `eval_ids`)")
+        return 2
+    try:
+        spec_path = _flag_value(argv, "--prereg-lock", str, None)
+        with open(spec_path, encoding="utf-8") as fh:
+            spec = json.load(fh)
+    except (ValueError, OSError) as exc:
+        _eprint(f"prereg spec unreadable: {exc}")
+        return 2
+    problems = evalprereg.validate_spec(spec, [d["id"] for d in defs])
+    if problems:
+        for prob in problems:
+            _eprint(f"prereg spec: {prob}")
+        return 2
+    scope = spec.get("eval_ids") or [d["id"] for d in defs]
+    record = evalprereg.build_record(spec, _digests(defs, set(scope)), evalprereg.utc_now())
+    path = os.path.join(PREREG_DIR, spec["id"] + ".json")
+    try:
+        os.makedirs(PREREG_DIR, exist_ok=True)
+        evalprereg.write_record(path, record)
+    except FileExistsError:
+        _eprint(f"prereg record already exists: {path} (records are never overwritten)")
+        return 2
+    print(f"locked {path} {record['spec_hash']}")
+    return 0
+
+
+def _inside(path, directory):
+    real, base = os.path.realpath(path), os.path.realpath(directory)
+    return os.path.commonpath([real, base]) == base
+
+
+def _prereg_verify(argv):
+    try:
+        with open(_flag_value(argv, "--prereg-verify", str, None), encoding="utf-8") as fh:
+            report = json.load(fh)
+        rec_path = _flag_value(argv, "--prereg", str, None) or report["prereg"]["record_path"]
+        if not _inside(rec_path, PREREG_DIR):
+            _eprint("record_path outside PREREG_DIR")
+            return 2
+        record = evalprereg.read_record(rec_path)
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        _eprint(f"prereg verify: cannot load report or record: {exc!r}")
+        return 2
+    flags = evalprereg.verify_report(report, record, evalprereg.utc_now())
+    for flag in flags:
+        print(f"FLAG {flag}")
+    print(f"{len(flags)} integrity flag(s)")
+    return 3 if flags else 0
+
+
+def _prereg_standalone(argv, defs):
+    if "--prereg-lock" in argv and "--prereg-verify" in argv:
+        _eprint("--prereg-lock and --prereg-verify cannot be combined")
+        return 2
+    return _prereg_lock(argv, defs) if "--prereg-lock" in argv else _prereg_verify(argv)
+
+
+def _prereg_preflight(argv, defs):
+    """Load + check the record before any spend. Returns (record, path, exit_code)."""
+    try:
+        path = os.path.abspath(_flag_value(argv, "--prereg", str, None))
+        record = evalprereg.read_record(path)
+    except (ValueError, OSError, TypeError) as exc:
+        _eprint(f"prereg record unreadable: {exc}")
+        return None, None, 2
+    problems = evalprereg.check_record(record, evalprereg.utc_now())
+    if problems:
+        for prob in problems:
+            _eprint(prob)
+        return None, None, 2
+    for warn in evalprereg.definition_warnings(record, _digests(defs)):
+        _eprint(f"warning: {warn}")
+    return record, path, 0
+
+
 def main(argv):
     if "--help" in argv or "-h" in argv:
         print(__doc__)
         return 0
+    if "--prereg" in argv and any(f in argv for f in PREREG_UNSUPPORTED):
+        _eprint("--prereg needs a live run; it cannot be combined with "
+                + ", ".join(PREREG_UNSUPPORTED))
+        return 2
     try:
         defs = load_definitions()
     except (ValueError, OSError, json.JSONDecodeError) as exc:
@@ -710,6 +817,8 @@ def main(argv):
         for d in defs:
             print(f"{d['id']:32} {d['agent']}/{d['tier']:13} — {d['description']}")
         return 0
+    if "--prereg-lock" in argv or "--prereg-verify" in argv:
+        return _prereg_standalone(argv, defs)
     if "--only" in argv:
         wanted = argv[argv.index("--only") + 1]
         defs = [d for d in defs if d["id"] == wanted]
@@ -733,6 +842,12 @@ def main(argv):
         print("--trials/--k must be >= 1 and --idle-timeout > 0", file=sys.stderr)
         return 2
     k = k_arg if k_arg is not None else trials
+    prereg_rec, prereg_path = None, None
+    if "--prereg" in argv:
+        prereg_rec, prereg_path, code = _prereg_preflight(argv, defs)
+        if code:
+            return code
+    started_at = evalprereg.utc_now()
     json_mode = "--json" in argv
     out = sys.stderr if json_mode else sys.stdout
     if "--validate-oracle" in argv:
@@ -847,9 +962,17 @@ def main(argv):
           file=out)
     if stats and (trials > 1 or model_override or json_mode):
         print("\n" + format_model_table(stats), file=out)
+    payload_out = {"evals": stats, "models": models_summary(stats)}
+    block = None
+    if prereg_rec is not None:
+        block = evalprereg.evaluate_run(prereg_rec, {
+            "digests_now": _digests(defs), "stats": stats, "total_cost": total_cost,
+            "trials": trials, "started_at": started_at})
+        print("\n" + evalprereg.format_block(block), file=out)
+        payload_out["prereg"] = dict(block, record_path=prereg_path)
     if json_mode:
-        print(json.dumps({"evals": stats, "models": models_summary(stats)}, indent=2))
-    return 1 if failed else 0
+        print(json.dumps(payload_out, indent=2))
+    return 1 if failed else (3 if block and block["flags"] else 0)
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
