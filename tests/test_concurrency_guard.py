@@ -650,7 +650,21 @@ EXPECTED_CONSTANTS = {
 }
 
 
-def run_guard(command, profile="standard", extra_env=None, raw=None, unset_profile=False):
+_SCRATCH = []
+
+
+def _default_cwd():
+    """A single-worktree scratch repo, so verdicts never depend on the developer's REPO."""
+    import tempfile
+    if not _SCRATCH:
+        d = Path(tempfile.mkdtemp(prefix="cg-scratch-"))
+        subprocess.run(["git", "init", "-q", str(d)], check=True)
+        _SCRATCH.append(d)
+    return _SCRATCH[0]
+
+
+def run_guard(command, profile="standard", extra_env=None, raw=None, unset_profile=False,
+              cwd=None):
     payload = raw if raw is not None else json.dumps(
         {"tool_name": "Bash", "tool_input": {"command": command}}
     )
@@ -666,7 +680,7 @@ def run_guard(command, profile="standard", extra_env=None, raw=None, unset_profi
     return subprocess.run(
         ["python3", str(HOOKS / GUARD)],
         input=payload, capture_output=True, text=True,
-        cwd=str(REPO), env=env, timeout=30,
+        cwd=str(cwd or _default_cwd()), env=env, timeout=30,
     )
 
 
@@ -2853,3 +2867,18 @@ class TestHeredocBodiesAreDataNotCommands:
         # Binds the `<<<` guard: mistaking a here-string for a heredoc invents a marker
         # that never terminates, which fails CLOSED and blocks innocent commands.
         assert run_guard(command).returncode == 0, command
+
+
+class TestStateAwareDefaultCwd:
+    def test_default_cwd_is_not_the_repo(self):
+        assert REPO not in _default_cwd().parents and _default_cwd() != REPO
+
+    def test_same_command_flips_on_repository_state(self, tmp_path):
+        import sys
+        sys.path.insert(0, str(REPO / "tests"))
+        from _git_state_fixtures import make_repo, stash
+        r = make_repo(tmp_path)
+        stash(r["a"])
+        p = run_guard("git stash pop", cwd=r["b"])
+        assert p.returncode == 2 and "stash-foreign" in p.stderr
+        assert run_guard("git stash pop").returncode == 0

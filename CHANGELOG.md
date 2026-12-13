@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ck eval --prereg-lock SPEC` writes a hashed, timestamped, never-overwritten record; `--prereg RECORD` checks it before any spend and appends per-model verdicts (primary, secondary, exploratory); `--prereg-verify REPORT.json` flags fields or metrics changed after the run.
 - Exit codes: 0 ok, 1 an eval failed, 2 refusal or usage error, 3 integrity flag (`RECORD_TAMPERED`, `SAMPLE_SIZE_DEVIATION`, `METRIC_ADDED`, ...). `NOT_CONFIRMED` and the `DEFINITIONS_CHANGED` warning stay 0.
 - Tamper-evident, not tamper-proof: commit the record before the run.
+### Git state guards
+- `concurrency-guard.py` gains three state-aware denials: `stash pop|apply|drop` of another branch's stash entry across worktrees, `rebase` of commits another worktree depends on, and destroying a branch that holds unpushed commits (`branch -D/-f`, `checkout -B`, `switch -C`). A `cd` before such a command is denied (use `git -C`). State is read by the new helper `.claude/hooks/git_state.py`; escape `CK_ALLOW_BROAD_GIT=1`.
 ### doctor --json + install lock
 - `ck doctor --json` prints one JSON object (schema_version 1: `checks[]` with `status` and a `fix_next` command on every warn/fail, `summary`, `score`, `verdict`, `next`, `log`); exit codes unchanged.
 - `install.sh` refuses a second concurrent install on the same project (`.claude.install.lock`, mkdir-based, serialized stale-PID takeover; a lock-less older install.sh running at the same time is not protected), removes its staging dir on every exit path via an EXIT trap, and sweeps `.claude.staging.*` left by a killed install.
