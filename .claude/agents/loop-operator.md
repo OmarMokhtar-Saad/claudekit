@@ -37,6 +37,7 @@ A loop is **stagnating** when any of these are true:
 | No files changed in last N iterations | N ≥ 3 | Pause + warn |
 | Iteration count exceeds max | max_iterations reached | Pause + report |
 | Same tool called with same args repeatedly | 3+ times in a row | Pause + warn |
+| Iteration's failure output classifies non_product | 1 occurrence | Pause + report (Level 2), reason `non_product_failure` |
 
 ---
 
@@ -79,6 +80,7 @@ For each stagnation signal:
   2. Check if error count is growing
   3. Check if any files changed recently
   4. Check tool call patterns for repetition
+  5. Run `python3 .claude/operations/scripts/failure-classify.py --file <last failure output>` (read-only); non_product -> pause, reason non_product_failure
 ```
 
 ### Phase 3: Decide Intervention Level
@@ -115,7 +117,7 @@ LOOP PAUSED — INTERVENTION REQUIRED
 =====================================
 Task: <objective>
 Iterations completed: <N> / <max>
-Pause reason: <stagnation | max_iterations | error_spiral>
+Pause reason: <stagnation | max_iterations | error_spiral | non_product_failure>
 
 Last 3 iterations:
   [N-2]: <summary>
