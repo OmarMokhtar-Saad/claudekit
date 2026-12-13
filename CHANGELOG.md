@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Hook wiring inventory (P5)
+- Added: hook inventory gate (agent-frontmatter and pending-fixture hook paths must exist; every file in `.claude/hooks/` classified; inert hooks carry reasons) and a declared fail-closed event set proven against the real dispatch registry.
+- Fixed: stale loop-detect/wiring notes in SESSION_STATE; `docs/HOOKS.md` exit-2 claim.
 ### Atomic fleet writes
 - `fleet-sync.py` writes settings.json, `code-reviewer.md`, `skills-registry.json` and its report atomically (same-dir temp, fsync, `os.replace`, directory fsync); the settings.json and registry read-modify-write holds a `flock`, so concurrent fleet-sync runs no longer lose keys and an interrupted run no longer truncates a project's live config. `adapt.write_atomic` now fsyncs the file and its directory. New stdlib-only `operations/scripts/atomic_io.py`.
 ### Memory budget hook

@@ -662,7 +662,8 @@ asset changes, so they are recorded as options with trade-offs.
   minutes, so any bound short enough to help would break them. Recorded here rather than written
   into a comment as if it existed (hard rule 6). If a bounded wait is ever wanted, it needs a
   per-handler `timeout_s` in the registry with an explicit unbounded opt-out, and a mutation proof
-  that a sleeping handler yields exit 2 on a blocking event.
+  that a sleeping handler yields exit 2 on a blocking event. Event-level fail policy is now
+  declared in `tests/test_fail_closed_events.py`; the timeout itself remains open.
 - [ ] **A hook can fail open by degrading to exit 0, and no codec can catch that.** Re-measured
   2026-08-21 at `5f3e322`: `echo '' | env -i PATH=/nonexistent /bin/bash
   .claude/hooks/ops-enforcement.sh` exits **0** — `dirname`, `cat` and even `lib.sh`'s `deny` are
