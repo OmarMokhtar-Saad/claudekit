@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### CI gates
+- The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
+- CI concurrency group cancels superseded pull-request runs only; pushes to main are never cancelled.
+- `scripts/check-ceiling-raise.py` fails a PR that raises a lint-baseline, context-floor or `NEW_COMMAND_BUDGET` ceiling, grows the bandit baseline, or lowers the `--cov-fail-under` floor, unless a commit carries a `Ceiling-Raise: <file> <reason>` trailer. Sibling packages that land after this (e.g. p11-test-depth) and raise a registered budget need that trailer; merge order matters.
+
 ### Reviewer on the most-capable tier + review measurement
 - The plan `reviewer` now runs on the most-capable tier (Opus): a weaker reviewer is the risky case. `.claude/model-policy.json`, the `/review` and `ck flow` literals and the coordinator prose follow; plan critics stay Sonnet.
 - Every plan verdict now records `reviewer_model` (read from the subagent transcript when there is one; `--reviewer-model` otherwise). New `review-record.py rates [--since D] [--last N]` prints kickback and missed-bug rates by model bucket; it is indicative, not comparable (user-triggered reviews, selection bias).
