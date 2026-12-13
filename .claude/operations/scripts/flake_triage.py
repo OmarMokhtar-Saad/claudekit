@@ -12,9 +12,11 @@ or a pass/fail mix), unmeasured (any run unmeasured). Exit 0 flake / 1 stable-fa
 """
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -24,6 +26,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import quarantine_store as qs  # noqa: E402
+from outcome_parsers import strip_ansi  # noqa: E402
 from tri_state_outcome import classify  # noqa: E402
 
 Run = Callable[[List[str], Dict[str, str], float], Tuple[Optional[int], str]]
@@ -112,6 +115,32 @@ def _run_triage(a: argparse.Namespace, run: Run, randomly: Optional[bool]) -> Di
                   seed=a.seed, timeout=a.timeout, randomly=randomly)
 
 
+def _log_names_test(text: str, test: str) -> bool:
+    """True when the log names `test` or its bare name, both word-bounded.
+
+    Evidence only: weak for very short test names (a bare `a` appears in most logs).
+    """
+    name = test.rsplit("::", 1)[-1].rsplit("/", 1)[-1]
+    for cand in (test, name):
+        if cand and re.search(r"(?<!\w)" + re.escape(cand) + r"(?!\w)", text):
+            return True
+    return False
+
+
+def _failure_evidence(path: Optional[str], test: str) -> Optional[str]:
+    """sha256 of a failing log that names `test`, or None when there is none."""
+    if not path:
+        return None
+    try:
+        raw = Path(path).read_bytes()
+    except OSError as err:
+        raise ValueError("cannot read --failure-log: %s" % err)
+    text = strip_ansi(raw.decode("utf-8", errors="replace"))
+    if classify(1, text)["outcome"] != "fail" or not _log_names_test(text, test):
+        return None
+    return hashlib.sha256(raw).hexdigest()
+
+
 def main(argv: Optional[List[str]] = None, *, run: Run = default_run,
          today: Optional[date] = None, randomly: Optional[bool] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
@@ -122,9 +151,13 @@ def main(argv: Optional[List[str]] = None, *, run: Run = default_run,
     _add_run_args(add)
     add.add_argument("--owner", default="")
     add.add_argument("--ticket", default="")
-    for p in (add, q.add_parser("list")):
+    add.add_argument("--failure-log", help="log of a real failing run that names --test; "
+                     "required when every isolated run passed. Evidence, not proof: the log "
+                     "is hand-suppliable and only its sha256 is stored")
+    lst = q.add_parser("list")
+    lst.add_argument("--today")
+    for p in (add, lst):
         p.add_argument("--store")
-        p.add_argument("--today")
     args = ap.parse_args(argv)
     day = date.fromisoformat(args.today) if getattr(args, "today", None) else (today or date.today())
     try:
@@ -144,8 +177,19 @@ def main(argv: Optional[List[str]] = None, *, run: Run = default_run,
     if res["verdict"] != "flake":
         print("not quarantined: verdict %s" % res["verdict"])
         return 2
-    qs.append_row(path, qs.make_row(args.test, args.owner, args.ticket, day,
-                                    [r["outcome"] for r in res["runs"]]))
+    outcomes = [r["outcome"] for r in res["runs"]]
+    evidence = None
+    if all(o == "pass" for o in outcomes):
+        try:
+            evidence = _failure_evidence(args.failure_log, args.test)
+        except ValueError as err:
+            print("error: %s" % err, file=sys.stderr)
+            return 2
+        if evidence is None:
+            print("not quarantined: %d/%d isolated runs passed and no failing log naming %s "
+                  "was supplied (--failure-log)" % (len(outcomes), len(outcomes), args.test))
+            return 2
+    qs.append_row(path, qs.make_row(args.test, args.owner, args.ticket, day, outcomes, evidence))
     return 0
 
 

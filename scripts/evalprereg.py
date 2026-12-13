@@ -10,7 +10,7 @@ import re
 import time
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*\Z")
 REQUIRED = ("id", "hypothesis", "primary_metric", "direction", "threshold",
             "sample_size", "stop_rule")
 OPTIONAL = ("secondary_metrics", "eval_ids", "models", "max_total_cost_usd")
@@ -185,6 +185,7 @@ def _deviation_flags(spec, run, grouped):
     if "models" in spec:
         flags += [f"MODEL_NOT_REGISTERED {m}" for m in sorted(grouped)
                   if m not in spec["models"]]
+        flags += [f"MODEL_MISSING {m}" for m in spec["models"] if m not in grouped]
     seen = {st["eval"] for st in run["stats"]}
     flags += [f"EVAL_MISSING {e}" for e in spec.get("eval_ids", []) if e not in seen]
     cap = spec.get("max_total_cost_usd")
@@ -245,6 +246,8 @@ def _verdict_mismatches(report, block):
 def verify_report(report, record, now):
     """Integrity flags only (never DEFINITIONS_CHANGED), deduplicated, in order."""
     flags = check_record(record, now)
+    if not isinstance(report, dict):
+        return flags + ["RECORD_TAMPERED report is not a JSON object"]
     block = report.get("prereg")
     if not isinstance(block, dict) or not isinstance(block.get("spec"), dict):
         return flags + ["RECORD_TAMPERED report embeds no pre-registration"]
@@ -257,7 +260,10 @@ def verify_report(report, record, now):
     started = block.get("run_started_at")
     if isinstance(started, str) and started < str(record.get("locked_at")):
         flags.append("LOCKED_AFTER_RUN record locked after the run started")
-    flags += _verdict_mismatches(report, block)
+    try:
+        flags += _verdict_mismatches(report, block)
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        flags.append(f"RECORD_TAMPERED report block malformed ({type(exc).__name__})")
     return list(dict.fromkeys(flags))
 
 

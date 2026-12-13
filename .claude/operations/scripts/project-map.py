@@ -97,7 +97,7 @@ def refresh(root: Path, cache: Dict[str, dict], skip: set):
     """Return (entries, new_cache, stats). Pure: never writes."""
     entries: Dict[str, str] = {}
     new_cache: Dict[str, dict] = {}
-    stats = dict.fromkeys(("files", "refreshed", "reused", "dropped", "skipped", "truncated"), 0)
+    stats = dict.fromkeys(("files", "refreshed", "reused", "dropped", "skipped", "truncated", "binary"), 0)
     for rel in list_files(root):
         if rel in skip:
             continue
@@ -135,7 +135,9 @@ def refresh(root: Path, cache: Dict[str, dict], skip: set):
                     meta["purpose"] = extract_purpose(head, rel)
                 stats["refreshed"] += 1
             new_cache[rel] = meta
-        if not new_cache[rel].get("binary"):
+        if new_cache[rel].get("binary"):
+            stats["binary"] += 1
+        else:
             entries[rel] = new_cache[rel].get("purpose", "")
     stats["dropped"] = len([k for k in cache if k not in new_cache])
     stats["files"] = len(entries)
@@ -286,9 +288,10 @@ def check_prefix(root: Path, prefix: str) -> Optional[str]:
 
 def summary(stats: dict, size: int) -> str:
     extra = " (truncated at %d files)" % MAX_FILES if stats["truncated"] else ""
+    binary = ", %d binary/UTF-16 (not mapped)" % stats["binary"] if stats["binary"] else ""
     return ("project-map: %d files, %d refreshed, %d reused, %d dropped, %d skipped, "
-            "%d bytes%s" % (stats["files"], stats["refreshed"], stats["reused"],
-                            stats["dropped"], stats["skipped"], size, extra))
+            "%d bytes%s%s" % (stats["files"], stats["refreshed"], stats["reused"],
+                              stats["dropped"], stats["skipped"], size, binary, extra))
 
 
 def main(argv: Optional[List[str]] = None) -> int:

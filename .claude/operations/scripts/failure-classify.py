@@ -13,7 +13,7 @@ Usage:  failure-classify.py [--file PATH] [--status N] [--exit-code]   (stdin wh
 Prints one JSON object. Exit 0 on any verdict; with --exit-code a non_product verdict exits 3;
 exit 2 on usage or IO error. A product hit always wins over a non-product hit: a wasted fix
 iteration is cheaper than a real bug hidden behind a noisy log line (callers' iteration caps
-bound it). Callers treat a crash as `unknown` (fail open to today's behavior).
+bound it). Residual: `KeyError: 'HOME'` from a bad env var can still read as product. Callers treat a crash as `unknown` (fail open to today's behavior).
 
 Python 3.9, stdlib only, no state. Prompt-enforced: nothing blocks an edit after a verdict.
 """
@@ -22,7 +22,11 @@ import argparse
 import json
 import re
 import sys
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from outcome_parsers import strip_ansi  # noqa: E402
 
 MAX_BYTES = 200 * 1024
 MAX_LINE = 2000
@@ -58,7 +62,7 @@ NON_PRODUCT: List[Tuple[str, str, "re.Pattern[str]"]] = [
         ("toolchain", "high", False, r"index\.lock"),
         ("toolchain", "high", True, r"rate limit"),
         ("flake", "low", False, r"\bRERUN\b"),
-        ("flake", "low", True, r"passed on retry|flaky"),
+        ("flake", "low", True, r"passed on retry|(?<![\w./-])flaky(?![\w/-])(?!\.\w)"),
     ]
 ]
 
@@ -75,6 +79,13 @@ PRODUCT: List["re.Pattern[str]"] = [
         r"SyntaxError|NameError|TypeError|AttributeError|ReferenceError",
         r": error: .{1,200}\[[a-z][a-z-]*\]\s*$",
         r"^\S+:\d+:\d+: [A-Z]{1,4}\d{2,4}\b",
+        r"\b(?:ValueError|KeyError|IndexError|ZeroDivisionError|RecursionError|UnboundLocalError)\b",
+        r"\b(?:AssertionFailedError|NullPointerException)\b",
+        r"^\s*panic: runtime error: (?:index out of range|slice bounds out of range|"
+        r"invalid memory address or nil pointer dereference|integer divide by zero)",
+        r"^\s*\S+\.go:\d+: .*\bgot\b.*\bwant\b",
+        r"assertion `left (?:==|!=) right` failed|assertion failed:",
+        r"index out of bounds: the len is \d+ but the index is \d+",
     ]
 ]
 
@@ -100,7 +111,7 @@ def _scan(text: str) -> Tuple[List[str], List[Tuple[str, str, str]], bool]:
     product: List[str] = []
     non_product: List[Tuple[str, str, str]] = []
     import_seen = False
-    for raw in text.splitlines():
+    for raw in strip_ansi(text).splitlines():
         line = raw[:MAX_LINE]
         if any(rx.search(line) for rx in PRODUCT):
             product.append(_evidence(line))
