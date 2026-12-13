@@ -2285,7 +2285,9 @@ def cmd_eval(args):
     if getattr(args, "validate_oracle", False):
         cmd.append("--validate-oracle")
     for flag, attr in (("--inject", "inject"), ("--trials", "trials"),
-                       ("--model", "model"), ("--idle-timeout", "idle_timeout")):
+                       ("--model", "model"), ("--idle-timeout", "idle_timeout"),
+                       ("--prereg", "prereg"), ("--prereg-lock", "prereg_lock"),
+                       ("--prereg-verify", "prereg_verify")):
         value = getattr(args, attr, None)
         if value is not None:
             cmd.extend([flag, str(value)])
@@ -3096,6 +3098,12 @@ def main():
     p.add_argument("--idle-timeout", dest="idle_timeout", type=int, metavar="S",
                    default=None, help="Idle timeout in seconds (default: off)")
     p.add_argument("--json", action="store_true", help="Machine-readable output")
+    p.add_argument("--prereg", metavar="RECORD",
+                   help="Compare a live run to a pre-registration record")
+    p.add_argument("--prereg-lock", dest="prereg_lock", metavar="SPEC",
+                   help="Write a hashed pre-registration record from a spec file")
+    p.add_argument("--prereg-verify", dest="prereg_verify", metavar="REPORT",
+                   help="Flag post-run edits to a pre-registration (report JSON)")
     p.add_argument("--validate-oracle", dest="validate_oracle", action="store_true",
                    help="Check each eval's oracle solution passes its own checks")
 
