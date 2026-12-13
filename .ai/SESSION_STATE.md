@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-13 -- memory budget hook (branch `ce/p6-memory-budget`).**
+P6a per plan-ce-p6-memory-budget: advisory hook `memory-budget.py` + `--probe`. Open owner steps: apply the two settings entries from `tests/fixtures/owner_settings_pending.json`, trim fixture to `{}`, confirm Stop `systemMessage` renders. P6b (ratchet) deferred.
+
 **2026-12-09 -- reviewer to Opus (branch `fix/reviewer-opus`, built on `fix/code-review-gate` 7cbf3da4).**
 Per plan-reviewer-opus: reviewer tier flipped, `--reviewer-model` recorded per verdict, `record-code-review` + `.post.jsonl` sidecar, `review-record.py rates`. `code-review.md` stays at 138 lines (budget 140). Re-check `rates` once `opus` and `legacy` each reach 20 plans (target 2027-01-15).
 

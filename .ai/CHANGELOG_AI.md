@@ -1,6 +1,9 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-13 -- memory budget hook, P6a (branch `ce/p6-memory-budget`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p6-memory-budget.md`. Added `memory-budget.py` (SessionStart/Stop, `--probe`), registry rows, pending owner wiring in `tests/fixtures/owner_settings_pending.json`, `tests/test_memory_budget_hook.py`, lint allowlist, LEARNING_LOOP section. P6b ratchet deferred. Owner step: apply the 2 settings entries.
+
 ## 2026-12-09 -- reviewer to Opus + `rates` (branch `fix/reviewer-opus`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-reviewer-opus.md` (r2, APPROVED 93). Rationale: the plan reviewer is the gate that scores plans adversarially; a weaker model there is the risky case, and the owner approved only the reviewer. Plan critics stay Sonnet (advisory, effort low, run every `/review`). Revert criterion: if `rates` shows no kickback or missed-bug gap once both `opus` and `legacy` have >=20 plans, reconsider. Reading `rates`: bucket = model of the first round (kickback) or of the approving round (missed-bug); `legacy` = records written before the model was stored (Sonnet by policy then). Deviation: two fixtures in `tests/test_model_policy.py` assumed a balanced reviewer and were adjusted.
 
