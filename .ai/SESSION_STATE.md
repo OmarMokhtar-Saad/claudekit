@@ -4,6 +4,9 @@
 **2026-12-13 -- memory budget hook (branch `ce/p6-memory-budget`).**
 P6a per plan-ce-p6-memory-budget: advisory hook `memory-budget.py` + `--probe`. Open owner steps: apply the two settings entries from `tests/fixtures/owner_settings_pending.json`, trim fixture to `{}`, confirm Stop `systemMessage` renders. P6b (ratchet) deferred.
 
+**2026-12-13 -- P4 git guards (worktree `claudekit-ce-p4-git-guards`).**
+Per plan-ce-p4-git-guards: R1 stash-foreign, R2 rebase-dependent, R3 branch-unpushed-destroy, state-cwd-changed in `concurrency-guard.py` + `git_state.py`; tests in `tests/test_git_state_*.py`. Owner decisions: cd-prefixed state commands denied; R2 only when another worktree depends on the commits.
+
 **2026-12-13 -- P3 doctor + install lock (branch `ce/p3-doctor`).**
 Per plan-ce-p3-doctor: `ck doctor --json` (`cli/doctor_report.py`, `tests/test_doctor_json.py`); `install.sh` project lock + EXIT trap + stale staging sweep (`tests/test_install_lock*.py`). Deviation: dead-holder takeover is serialized by a second mkdir mutex (`.claude.install.lock.takeover`), not the planned mv; the mv variant let two racers both win with 8 installs.
 
