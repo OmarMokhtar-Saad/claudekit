@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Git guards
+- The Bash command guard refuses git remote, push, pull, fetch, clone, ls-remote, config and submodule commands whose URL embeds credentials (`https://user:token@host`, or a `ghp_`/`github_pat_`/`glpat-` token as the user); the refusal never repeats the secret. Speed bump, not a sandbox: a secret in a variable is not seen.
+
 ### Command validator speed
 - Fixed: 15 dangerous-command patterns took quadratic or cubic time on repeated keywords (a 20 KB `python -c` command could hold the guard for two minutes). They are now linear, with unchanged verdicts; a new test times every pattern and compares the rewritten ones with the old ones.
 
