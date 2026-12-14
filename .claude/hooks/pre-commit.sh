@@ -250,6 +250,38 @@ elif best.get('decision') != 'APPROVED' or not isinstance(best.get('score'), int
     return 0
 }
 
+# Advisory only (never changes the exit code): WARN on a high-entropy value assigned to a
+# secret-looking name in the ADDED lines. Root is CK_ROOT (the project being committed), not
+# SCRIPT_DIR/../.. (where the hook is installed): .gitleaksignore, .entropy-allow and src/ are
+# project files. Fail-open: no python3 or an old package without the subcommand prints nothing.
+check_entropy_advisory() {
+    local top out line diff
+    command -v python3 &>/dev/null || return 0
+    top="$(git rev-parse --show-toplevel 2>/dev/null)" || return 0
+    diff=$(git -C "$top" diff --cached -U0 --no-color --diff-filter=ACM 2>/dev/null || true)
+    [ -n "$diff" ] || return 0
+    if [ -d "$CK_ROOT/src/claudekit" ]; then
+        out=$(printf '%s\n' "$diff" |
+            PYTHONPATH="$CK_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" \
+            python3 -m claudekit.security scan-entropy --root "$CK_ROOT" 2>/dev/null || true)
+    elif python3 -c 'import claudekit.security' 2>/dev/null; then
+        out=$(printf '%s\n' "$diff" |
+            python3 -m claudekit.security scan-entropy --root "$CK_ROOT" 2>/dev/null || true)
+    elif [ -f "$SCRIPT_DIR/vendor/claudekit_security/cli.py" ]; then
+        out=$(printf '%s\n' "$diff" |
+            PYTHONPATH="$SCRIPT_DIR/vendor${PYTHONPATH:+:$PYTHONPATH}" \
+            python3 -m claudekit_security scan-entropy --root "$CK_ROOT" 2>/dev/null || true)
+    else
+        return 0
+    fi
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        case "$line" in entropy-advisory:*) ;; *) continue ;; esac
+        log "WARN" "$line (advisory only; add ck-allow-entropy to the line or the path to .entropy-allow if this is a false positive)"
+    done <<< "$out"
+    return 0
+}
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -265,6 +297,9 @@ main() {
 
     # Advisory review-record check (warns only)
     check_review_record
+
+    # Advisory entropy scan of added lines (warns only)
+    check_entropy_advisory
 
     # Run build if source files changed
     if ! run_build; then

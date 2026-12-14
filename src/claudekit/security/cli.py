@@ -7,16 +7,21 @@ Exposed two ways:
     which the ``command-guard`` hook uses when the ``claudekit`` console script
     is not on PATH.
 
+  * ``python3 -m claudekit.security scan-entropy [--root DIR]`` reads a unified
+    diff on stdin and prints advisory entropy findings (never the value).
+
 Exit codes: 0 = allowed, 2 = blocked (reason written to stderr).
+``scan-entropy`` is advisory: it never exits 2, even on a crash.
 """
 
 import json
 import os
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Sequence
 
 from .command_validator import CommandValidator
+from .entropy import format_finding, load_allow_paths, scan_diff
 from .path_guard import PathGuard
 
 
@@ -70,15 +75,40 @@ def check_path(path: str) -> int:
     return 2
 
 
+_ENTROPY_CAP = 20
+
+
+def scan_entropy(argv: Sequence[str]) -> int:
+    """Advisory scan of a diff on stdin. Always returns 0."""
+    try:
+        args = list(argv)
+        root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
+        if "--root" in args:
+            i = args.index("--root")
+            if i + 1 < len(args):
+                root = Path(args[i + 1])
+        findings = scan_diff(sys.stdin.read(), load_allow_paths(root))
+        lines = [format_finding(f) for f in findings[:_ENTROPY_CAP]]
+        if len(findings) > _ENTROPY_CAP:
+            lines.append(f"entropy-advisory: {len(findings) - _ENTROPY_CAP} more not shown")
+        if lines:
+            sys.stdout.write("\n".join(lines) + "\n")
+    except Exception:  # advisory: never turn a commit red
+        pass
+    return 0
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
-        sys.stderr.write("usage: check-command <cmd> | check-path <path>\n")
+        sys.stderr.write("usage: check-command <cmd> | check-path <path> | scan-entropy\n")
         return 2
     sub, rest = argv[0], argv[1:]
     if sub == "check-command":
         return check_command(rest[0] if rest else "")
     if sub == "check-path":
         return check_path(rest[0] if rest else "")
+    if sub == "scan-entropy":
+        return scan_entropy(rest)
     sys.stderr.write(f"unknown subcommand: {sub}\n")
     return 2
