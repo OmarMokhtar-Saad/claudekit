@@ -11,6 +11,7 @@ EDIT_ESLINT = {"tool_name": "Edit", "tool_input": {"file_path": "eslint.config.j
 BIG_COMMAND = {"tool_name": "Bash", "tool_input": {"command": "z" * 9000}}
 SHORT_BRIEF = {"tool_name": "Agent", "tool_input": {"prompt": "do it"}}
 SETTINGS_WRITE = {"tool_name": "Bash", "tool_input": {"command": "echo x > .claude/settings.json"}}
+REDO_BRIEF = {"tool_name": "Agent", "tool_input": {"prompt": "Retry the failed migration task."}}
 
 PROOFS = {
     "block-no-verify.sh": ({"command": "git commit --no-verify -m x"}, None, "BLOCKED"),
@@ -18,6 +19,7 @@ PROOFS = {
     "command-guard.sh": ({"command": "rm -rf /"}, STRICT, "command-guard"),
     "bash-payload-gate.py": (BIG_COMMAND, None, "ceiling"),
     "brief-contract-gate.py": (SHORT_BRIEF, STRICT, "## Objective"),
+    "retry-receipt-gate.py": (REDO_BRIEF, None, "retry-receipt-gate"),
     "shell-write-gate.py": (SETTINGS_WRITE, None, None),
     # Fail-closed proof: the payload cannot be parsed, so the gate must refuse.
     "checkpoint-gate.sh": (MALFORMED, None, "could not parse"),
