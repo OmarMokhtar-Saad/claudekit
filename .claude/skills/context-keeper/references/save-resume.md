@@ -82,6 +82,14 @@ Next: <the single next action>
 
 ## Resume Protocol
 
+Two stores, two jobs. `.claude/session-context.md` is conversation orientation (prose, one
+slot, overwritten by the next save). `.claude/state/tasks/<slug>.json` is the durable step
+ledger of a long task (one file per task, bound to git HEAD), written only through
+`python3 .claude/operations/scripts/task-checkpoint.py` (`start`, `step`, `stop`, `done`,
+`resume`, `verify`, `list`). On resume, run `task-checkpoint.py list --max 1`, then
+`task-checkpoint.py resume <slug>` for the first line's slug; a `started` step with no `done`
+prints `UNKNOWN OUTCOME`: verify by hand, never retry it automatically.
+
 When `/resume-session` is invoked (or session-start.sh auto-loads the context):
 
 ### Step 1: Load and Parse

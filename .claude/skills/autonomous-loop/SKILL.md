@@ -17,6 +17,8 @@ ANALYZE -> PLAN -> IMPLEMENT -> TEST -> REVIEW -> (score < 80: ITERATE back to t
 relevant phase) -> COMPLETE. Review scores 0-100: Correctness 40%, Code quality 25%,
 Test coverage 20%, Safety 15%. Each iteration must improve the score or change approach.
 
+Crash safety: at the start run `python3 .claude/operations/scripts/task-checkpoint.py start <slug> --workdir .` (slug = plan slug). At each phase boundary run `task-checkpoint.py step <slug> <phase> --next "<what follows>"`; before an irreversible or externally visible action run `step <slug> <id> --begin`, and the plain `step` after it succeeds. At the end run `task-checkpoint.py done <slug>`. After a crash, `task-checkpoint.py resume <slug>` names where to continue; an `UNKNOWN OUTCOME` step is verified by hand, never retried.
+
 Read [references/pipeline-phases.md](references/pipeline-phases.md) when you run the six-phase pipeline -- per-phase steps, the diagram, and the iteration and completion report formats.
 
 ## Exit Conditions
