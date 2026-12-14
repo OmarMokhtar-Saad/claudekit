@@ -115,7 +115,22 @@ def test_on_block_has_one_nightly_cron_and_manual_dispatch():
 
 
 def test_macos_py312_is_never_excluded():
-    assert all(py != "3.12" for _, py in _exclude_rows())
+    assert all(py != "3.12" for os_, py in _exclude_rows() if os_ != "ubuntu-latest")
+
+
+def test_linux_py312_leg_moved_to_coverage():
+    """Excluded from the matrix only because `coverage` runs the same suite on it."""
+    assert ("ubuntu-latest", "3.12") in _exclude_rows()
+    block = _job_block("coverage")
+    assert re.search(r"^    runs-on: ubuntu-latest$", block, re.M)
+    assert re.search(r"^          python-version: '3\.12'$", block, re.M)
+
+
+def test_coverage_suite_runs_after_a_red_gate():
+    steps = re.split(r"(?m)^(?=      - )", _job_block("coverage"))
+    suite = [s for s in steps if "pytest tests/" in s]
+    assert len(suite) == 2
+    assert all("        if: ${{ !cancelled() }}\n" in s for s in suite)
 
 
 def test_no_unconditional_macos_exclude():
