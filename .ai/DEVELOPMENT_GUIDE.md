@@ -44,7 +44,7 @@ ck doctor --strict                               # installed-tree health (19 che
 
 ## Version bump procedure
 
-Bump `pyproject.toml` + fallback in `src/claudekit/__init__.py` + `.claude/operations/scripts/shared.py`; move CHANGELOG `[Unreleased]` → dated section; `pytest tests/test_packaging.py -q`. Release: [PLAYBOOK.md](PLAYBOOK.md).
+Bump `pyproject.toml` + fallback in `src/claudekit/__init__.py` + `.claude/operations/scripts/shared.py`; run `python3 scripts/build-changelog.py --release`, then move CHANGELOG `[Unreleased]` → dated section; `pytest tests/test_packaging.py -q`. Release: [PLAYBOOK.md](PLAYBOOK.md).
 
 ## Commit & PR
 

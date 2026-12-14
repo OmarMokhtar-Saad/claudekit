@@ -12,12 +12,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-- Split `claudekit.security.command_validator` into `command_rules`, `git_checks`, `shell_parse`, `heredoc` and the validator class; the import path is unchanged. The fail-open validator gates now load the module together with its sibling modules (and fetch a baseline's siblings by import).
-
-### Fixed
-- The Bash command guard's `git restore` check was quadratic on a command with many repeated `git` words; it now scans each segment once, with the same verdicts.
-
 ### Git guards
 - The Bash command guard refuses git remote, push, pull, fetch, clone, ls-remote, config and submodule commands whose URL embeds credentials (`https://user:token@host`, or a `ghp_`/`github_pat_`/`glpat-` token as the user); the refusal never repeats the secret. Speed bump, not a sandbox: a secret in a variable is not seen.
 
@@ -44,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### CI gates
 - The protected-file differential test mutates a copy of `shared.py`, not the live file; the live rewrite made `test_eval_replay.py` fail at random when both ran in parallel.
-- CI starts 10 jobs per pull request instead of 18: eight short check jobs are one `checks` job (every check still runs, also after a red one), and the Linux 3.12 suite runs once, in `coverage`.
+- CI starts 8 jobs per pull request instead of 18: eight short check jobs are one `checks` job (every check still runs, also after a red one), the Linux 3.12 suite runs once, in `coverage`, and the macOS suite is split into two parts. The other Linux test legs are gone; `coverage` stands in for Linux and WSL. Nightly and manual runs test all four Python versions on macOS (8 jobs).
 - New `ci-ok` job: one check that is red unless every other `ci.yml` job succeeded, for a branch rule to require. Every workflow job has a time limit, no checkout keeps its token, superseded security scans of a pull request are cancelled, and a release runs the suite in the same two passes as CI.
 - The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
 - CI concurrency group cancels superseded pull-request runs only; pushes to main are never cancelled.
@@ -137,7 +131,7 @@ Fixed: the state rules read the hook payload `cwd` (not only `CLAUDE_PROJECT_DIR
 - **Plan-adherence advisory.** On Stop, `reflection-gate` warns once per session when the newest valid approved plan record (APPROVED, score >= 90, sha matches, <= 7 days) lists files never touched, or its plan file has unchecked `- [ ]` items. The Stop block downgrades to an advisory when the context is at or above `CK_CONTEXT_WARN`.
 - **Review-record advisory in `pre-commit.sh`:** staging a non-doc file with no APPROVED >= 90 plan review record logs a WARN. The exit code never changes.
 - Fail-open hooks are documented in `.claude/hooks/README.md` (Failure policy), pinned by a shrink-only baseline in `tests/test_failure_policy.py`.
-- **Faster CI.** Pull requests and pushes to `main` run one macOS leg (Python 3.12); all four run in a nightly scheduled run, and the workflow can be started by hand (`workflow_dispatch`), which is worth doing before a release. The suite runs as a parallel `pytest-xdist` pass plus a `serial` pass for timing-bound tests (`test_install_signals.py`, `test_no_super_linear_backtracking`); `tests/test_ci_parallel_suite.py` pins both passes.
+- **Faster CI.** Pull requests and pushes to `main` run Python 3.12 on macOS in two parts that share the test files; all four versions run in a nightly scheduled run, and the workflow can be started by hand (`workflow_dispatch`), which is worth doing before a release. The suite runs as a parallel `pytest-xdist` pass plus a `serial` pass for timing-bound tests (`test_install_signals.py`, `test_no_super_linear_backtracking`); `tests/test_ci_parallel_suite.py` pins both passes.
 
 ### Fixed
 - `session-start.sh`: `CK_SMOKE_CMD` is now limited to 10 s on systems without `timeout(1)` (stock macOS); it ran unbounded there.

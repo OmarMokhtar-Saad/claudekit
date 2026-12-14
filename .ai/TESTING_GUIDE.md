@@ -1,6 +1,6 @@
 # Testing Guide
 
-**Run:** `python3 -m pytest tests/ -q` → 516 passing (parametrization expands the ~231 test functions). Deps: `tests/requirements.txt` / `pip install -e ".[dev]"`. CI runs the full suite on ubuntu+macos × py3.9/3.10/3.12/3.13.
+**Run:** `python3 -m pytest tests/ -q` → 516 passing (parametrization expands the ~231 test functions). Deps: `tests/requirements.txt` / `pip install -e ".[dev]"`. CI runs the full suite on macOS in two parts (py3.12 on pull requests, py3.9/3.10/3.12/3.13 nightly and manual) and once on Linux in `coverage`.
 
 ## Philosophy
 
