@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Instruction-conflict scan
+- Added: `ck doctor` warns when CLAUDE.md, AGENTS.md, a skill or an agent contains a line that contradicts a gate (`--no-verify`, force push, commit to main, skip review/plan/tests, "just commit"). Lines that forbid the action and fenced code are ignored. Rules live in `src/claudekit/instruction_conflicts.json`; list every hit with `python3 -m claudekit.instruction_conflicts`. Ported from ChaosEngine.
+
 ### Command validator speed
 - Fixed: 15 dangerous-command patterns took quadratic or cubic time on repeated keywords (a 20 KB `python -c` command could hold the guard for two minutes). They are now linear, with unchanged verdicts; a new test times every pattern and compares the rewritten ones with the old ones.
 
