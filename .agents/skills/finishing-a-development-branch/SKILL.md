@@ -97,7 +97,8 @@ After verification, present these options to the user:
 **What happens:**
 1. Push branch to remote
 2. Create PR with description
-3. Branch stays open until PR is merged
+3. Watch CI to green (git-workflow: Watching CI After a Push); a PR with red or pending checks is not finished
+4. Branch stays open until PR is merged
 
 ### Option C: Keep Branch (Not Ready)
 

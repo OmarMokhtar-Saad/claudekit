@@ -72,6 +72,7 @@ having read another file.
    whether it would still pass if the change were wrong or missing (exit 0 with no assertion,
    a grep that always matches, a check of a constant, `|| true`). Each such step is a [MAJOR]
    issue. A 2026-11-05 seeded-defect benchmark found every reviewer arm missed this class.
+   Depth check: the Testing Strategy must meet the floor for the plan's Tier (+1 public API/novel), per "Test Depth by Tier" in test-driven-development. A Tier 3 plan with no negative/abuse case or regression pin, or a Tier 2 plan with unit tests only, is [MAJOR]; a Tier 1 plan is not penalised for lacking integration tests.
 5. Evaluate rollback plan
 6. Assess risk identification
 ```
@@ -206,6 +207,22 @@ Remaining Issues:
   2. ...
 Recommendation: <suggested path forward>
 ```
+
+---
+
+## Review lenses
+
+Used by `code-reviewer` (input `lens:`) and `/code-review`. One line per lens; `review-risk.py` parses them.
+
+- lens:correctness — logic errors, edge cases, off-by-one, wrong conditions, unhandled inputs.
+- lens:regression — what existing behaviour this change breaks; load `verification-gap-lens` and ask which test would fail if it regressed.
+- lens:security — removed or weakened controls, injection, secrets, privilege; load `differential-security-review`.
+- lens:operator — can a stranger run, observe and undo this change: docs, errors, rollback, defaults.
+
+Independence rules (prompt-enforced, not machine-checked): each lens review is a fresh-context `code-reviewer` spawn, sequential (never two in one message), and never by the author of the change; round 2 starts only after round 1's report is saved. A lens prompt carries no earlier findings.
+
+Risk budget (advisory; `review-risk.py classify` prints `RISK:` and `BUDGET:`): the max is a ceiling, not a quota. The only hard stop is the `review-round-cap.py` hook (3 `code-reviewer` spawns per session; only the owner raises `CK_REVIEW_ROUND_CAP`). On `high`, do not report "clean" before round 2 has run; if the owner stops early, say "stopped early by owner". `lens --round N` prints the lens; `NO-LENS` (exit 3) means stop; `prompt --lens <name> --range R` prints the spawn prompt.
+Override rule (prompt text; a flag cannot tell who set it): an agent may pass `--risk` only to raise the level; only the owner may lower it. Every downgrade prints `NOTE: risk downgraded from <computed> by --risk`; keep that line in the report.
 
 ---
 

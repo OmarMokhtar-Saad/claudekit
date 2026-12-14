@@ -428,7 +428,7 @@ If an agent fails unexpectedly:
 ### 2. Fan out read-only stages (PARALLEL)
 - Spawn planner agents for ALL sub-plans in a single message (parallel) — planning is read-only + report-writing, no conflict risk.
 - Run each completed plan's review per `/review` steps 1-4 (reviewer + both critics in one message, `review-panel.py` prompts/merge).
-- Reviewer runs on its default `balanced` tier. ESCALATE reviewer to the most-capable tier (model override on the Agent call) when the plan is multi-phase, architecture-touching, or security-relevant — the trigger is recorded as `escalate_when` on the role in `.claude/model-policy.json`.
+- Reviewer runs on the `most-capable` tier (adversarial review; a weaker reviewer is the risky case). No escalation step: it is already at the top assignable tier.
 
 ### 3. Composition gate (BARRIER — before ANY execution)
 - Compare the `Files:` lists of ALL approved sub-plans: any path in two lists is an overlap and those sub-plans run sequentially.
@@ -475,7 +475,7 @@ nested review rounds) and display as finished while incomplete.
 - After the edits are done, STOP and ask the user: "Implementation complete. Run verifier?" Run verifier ONLY on explicit user approval.
 
 ### 6. Model economy
-- Every role's tier comes from `.claude/model-policy.json`; never pick a vendor model name by hand. Coordinator/decomposition and reviewers run `balanced`; planners run `most-capable` for architecture-heavy sub-plans and `balanced` otherwise; research runs `fast`.
+- Every role's tier comes from `.claude/model-policy.json`; never pick a vendor model name by hand. Coordinator/decomposition runs `balanced`; the plan reviewer and architecture-heavy planners run `most-capable`; plan critics `balanced`; research `fast`.
 
 **When a task has no role row, score it.** Merged from the `model-router` agent, which is
 gone; the name resolves here through the registry `renamedAgents` alias map. **Translated

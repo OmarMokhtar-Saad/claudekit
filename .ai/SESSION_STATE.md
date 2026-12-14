@@ -1,11 +1,42 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-14 -- git guard + memory budget fixes (branch `ce/fix-git-guard`).**
+Plan `plan-ce-fix-git-guard` (APPROVED 91). Payload-cwd state dir, `stash branch`, rename/copy overwrite, `update-ref -d`/`push .`/`fetch .`, remote-less rebase probe, squash deny text; memory hook `_remember` fixes. Finding 9 (cut at 199?) UNVERIFIED: protocol in the plan Risk section, `INDEX_CUT_LINES` unchanged. Follow-up 10: scan agent-memory `MEMORY.md` files and index lines over 150 chars.
+
+**2026-12-13 -- P2 CI gates (branch `ce/p2-ci`).**
+Per plan-ce-p2-ci: security.yml blocks (bandit -ll + `.bandit-baseline.json`, pip-audit on tests/requirements.txt, pinned, upload `if: always()`), ci.yml concurrency group (PR-only cancel) and `check-ceiling-raise.py` step; tests `test_ceiling_raise*.py`, `test_ci_workflow_gates.py`. Follow-up: bump pytest/setuptools pins in tests/requirements.txt and drop the pip-audit ignores by 2027-03-01.
+
+**2026-12-13 -- P5 hook wiring (branch `ce/p5-hook-wiring`).**
+Added `tests/test_hook_inventory.py` and `tests/test_fail_closed_events.py`; `UNWIRED` in test_structure is now a dict with reasons. Declared fail-closed set: PreToolUse only (via `dispatch.sh`); PostToolUse, PostToolUseFailure, UserPromptSubmit, SessionStart, PreCompact, Stop, SubagentStop fail open on a crash by design. Open owner decisions: per-handler timeout (Tier 3, dispatch.sh); `panel-guard`/`team-edit-gate` stay in the fail-open baseline (accepted); Stop/SubagentStop stay fail open; confirm the double registration of delegate-nudge, memory-first, untrusted-ingest-gate.
+
+**2026-12-13 -- memory budget hook (branch `ce/p6-memory-budget`).**
+P6a per plan-ce-p6-memory-budget: advisory hook `memory-budget.py` + `--probe`. Open owner steps: apply the two settings entries from `tests/fixtures/owner_settings_pending.json`, trim fixture to `{}`, confirm Stop `systemMessage` renders. P6b (ratchet) deferred.
+
+**2026-12-13 -- P4 git guards (worktree `claudekit-ce-p4-git-guards`).**
+Per plan-ce-p4-git-guards: R1 stash-foreign, R2 rebase-dependent, R3 branch-unpushed-destroy, state-cwd-changed in `concurrency-guard.py` + `git_state.py`; tests in `tests/test_git_state_*.py`. Owner decisions: cd-prefixed state commands denied; R2 only when another worktree depends on the commits.
+
+**2026-12-13 -- P3 doctor + install lock (branch `ce/p3-doctor`).**
+Per plan-ce-p3-doctor: `ck doctor --json` (`cli/doctor_report.py`, `tests/test_doctor_json.py`); `install.sh` project lock + EXIT trap + stale staging sweep (`tests/test_install_lock*.py`). Deviation: dead-holder takeover is serialized by a second mkdir mutex (`.claude.install.lock.takeover`), not the planned mv; the mv variant let two racers both win with 8 installs.
+
+**2026-12-13 -- P11 test depth by risk (branch `ce/p11-test-depth`).**
+Per plan-ce-p11-test-depth: tester, writing-plans, the planner template and reviewer-reference now point to one "Test Depth by Tier" table in test-driven-development. Owner decisions taken: "Integration Tests" demoted to "from Tier 2"; public-API/novel bump affects test depth only; prompt/doc-only exemption row kept with a real-install check.
+
+**2026-12-09 -- reviewer to Opus (branch `fix/reviewer-opus`, built on `fix/code-review-gate` 7cbf3da4).**
+Per plan-reviewer-opus: reviewer tier flipped, `--reviewer-model` recorded per verdict, `record-code-review` + `.post.jsonl` sidecar, `review-record.py rates`. `code-review.md` stays at 138 lines (budget 140). Re-check `rates` once `opus` and `legacy` each reach 20 plans (target 2027-01-15).
+
+**2026-12-09 -- /code-review gate (branch `fix/code-review-gate`).**
+Per plan-code-review-gate: `post-implement.sh` runs `lint_cmd`; `code-review.md` Step 2b gates the reviewer (GATE PASS/RED/SKIPPED, `--skip-gate`), 138 lines. Open owner question: gate on lint+build only instead of full `test_cmd`.
+
+**2026-12-07 -- security guard hardening (branch `claude/brave-pasteur-x9t2sk`).**
+Second-audit findings fixed in `command_validator.py` and `path_guard.py` per plan-security-guard-hardening (APPROVED 91). Open
+owner decisions: `git push --force-with-lease` to main stays allowed (pinned by two tests); `PathGuard` is not hook-wired; env-var
+git routes are out of scope. Pre-existing and unrelated: `test_A03_unwritable_archive_dir_deletes_nothing` fails as root.
+
 **2026-11-29 -- harness ops integration (I1, worktree `claudekit-wt-ops-int`).**
 Merged: ops-docs #82, ops-context #83, ops-evals #81, ops-agents acdffc80. Docs now carry rows for
-`post-edit-diagnostics.py` and `loop-detect.py` (unwired) and `brief-contract-gate.py`, the E5 pointer-then-read note and
-the E2/E3/F3 owner snippets. NO owner settings rows applied (reflection-gate, untrusted-ingest-gate, loop-detect,
-post-edit-diagnostics); E2 is on hold. The plan's "SESSION_STATE.md:108 fix" could not be located and was skipped.
+`post-edit-diagnostics.py` and `loop-detect.py` (both wired since: loop-detect `settings.json:188`, `dispatch-registry.json:91`; post-edit-diagnostics `settings.json:197`) and `brief-contract-gate.py`, the E5 pointer-then-read note and
+the E2/E3/F3 owner snippets. owner settings rows applied since: reflection-gate (Stop/SubagentStop/SessionStart/PostToolUseFailure), untrusted-ingest-gate (`settings.json:124`), loop-detect, post-edit-diagnostics; E2 is on hold. The plan's "SESSION_STATE.md:108 fix" could not be located and was skipped.
 
 **2026-11-29 -- harness security integration (branch `harness/sec-int`, S-I1).**
 Branches sec-a (#84), sec-b (#86), sec-g (#89) are merged. Wiring state read from `.claude/settings.json`: the three

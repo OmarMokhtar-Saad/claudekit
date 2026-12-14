@@ -71,7 +71,15 @@ import shlex
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple
+
+# Sibling helper (read-only git state). A missing sibling must fail CLOSED for the
+# state-checked commands only (rule `state-unreadable`), never break the whole hook.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import git_state
+except ImportError:  # pragma: no cover - exercised by a subprocess test
+    git_state = None  # type: ignore[assignment]
 
 HOOK_NAME = "concurrency-guard"
 DEFAULT_PROFILE = "standard"
@@ -1447,10 +1455,117 @@ FIXES = {
     "stash-mutating": "commit to your own branch instead",
     "rm-tree-wide": "name the paths: git rm path/to/file",
     "worktree-force-remove": "let the owning session close its own worktree",
+    "stash-foreign": ("run `git stash list`, then `git stash pop stash@{N}` for the entry made on "
+                      "YOUR branch (a stash entry belongs to the branch named in its subject)"),
+    "rebase-dependent": ("land or merge the dependent branch first, or rebase a copy: "
+                         "`git switch -c <branch>-rebased`"),
+    "branch-unpushed-destroy": ("push it first, or merge it, or keep it: "
+                                "`git branch -m <branch> <branch>-keep`; if it was "
+                                "squash-merged and its remote branch deleted, confirm that on "
+                                "the remote, then re-run with CK_ALLOW_BROAD_GIT=1"),
+    "state-unreadable": "fix the repository state, or run the command yourself outside the agent",
+    "state-cwd-changed": "use `git -C <dir> <command>` instead of `cd` (the guard honours -C)",
 }
 
+#: Rules decided from live git state rather than from the command text alone.
+STATE_RULES = frozenset({
+    "stash-foreign", "rebase-dependent", "branch-unpushed-destroy",
+    "state-unreadable", "state-cwd-changed",
+})
 
-def decide_git(argv: Sequence[str], stdin_fed: bool = False) -> Optional[Tuple[str, str]]:
+#: Commands that move the shell's working directory; a later state-checked git call
+#: would be evaluated against the wrong tree, so it is denied (rule state-cwd-changed).
+CWD_CHANGERS = frozenset({"cd", "pushd", "popd", "chdir"})
+
+
+def _c_dirs(argv: Sequence[str]) -> Tuple[List[str], bool]:
+    """`-C <dir>` values before the subcommand, and whether --git-dir/--work-tree is used."""
+    toks = list(argv[1:])
+    dirs: List[str] = []
+    redirected = False
+    i = 0
+    while i < len(toks):
+        tok = toks[i]
+        if tok == "-C" and i + 1 < len(toks):
+            dirs.append(toks[i + 1])
+            i += 2
+        elif tok.startswith("-C") and len(tok) > 2:
+            dirs.append(tok[2:])
+            i += 1
+        elif tok.split("=", 1)[0] in ("--git-dir", "--work-tree", "--namespace"):
+            redirected = True
+            i += 1 if "=" in tok else 2
+        elif tok in GIT_GLOBAL_WITH_VALUE:
+            i += 2
+        elif tok.startswith("-"):
+            i += 1
+        else:
+            break
+    return dirs, redirected
+
+
+def _state_check(rule: str, sub: str, argv: Sequence[str], cwd_changed: bool,
+                 probe: Callable[[str], bool],
+                 base_cwd: Optional[str] = None) -> Optional[Tuple[str, str]]:
+    """Run `probe(cwd)` against live git state; (sub, rule) when it says deny."""
+    if cwd_changed:
+        return sub, "state-cwd-changed"
+    if git_state is None:
+        return sub, "state-unreadable"
+    dirs, redirected = _c_dirs(argv)
+    if redirected:
+        return sub, "state-unreadable"
+    cwd = git_state.base_dir(base_cwd) or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    for d in dirs:
+        cwd = os.path.join(cwd, d)
+    try:
+        return (sub, rule) if probe(cwd) else None
+    except git_state.NotARepo:
+        return None
+    except git_state.StateUnreadable:
+        return sub, "state-unreadable"
+
+
+def _stash_probe(ref: Optional[str]) -> Callable[[str], bool]:
+    return lambda cwd: git_state.stash_foreign(cwd, ref)
+
+
+def _rebase_probe(target: Optional[str]) -> Callable[[str], bool]:
+    return lambda cwd: git_state.rebase_dependent(cwd, target)
+
+
+def _branch_probe(names: Sequence[str]) -> Callable[[str], bool]:
+    return lambda cwd: git_state.any_only_on_branch(cwd, names)
+
+
+def _maybe_destructive(sub: str, args: Sequence[str]) -> bool:
+    """Superset test used only when git_state is missing (fail closed, no parsing)."""
+    if sub == "update-ref":
+        return any(t in ("-d", "--delete") for t in args)
+    if sub == "fetch":
+        return "." in args or any(":" in t for t in args)
+    if sub == "push":
+        return "." in args
+    letters = {"branch": "dDf", "checkout": "B", "switch": "C"}[sub]
+    return any(
+        (t.startswith("-") and not t.startswith("--") and any(c in t for c in letters))
+        or t in ("--force", "--delete", "--force-create") or t.startswith("--force-create=")
+        for t in args)
+
+
+def _destroy_check(sub: str, argv: Sequence[str], args: Sequence[str],
+                   cwd_changed: bool, base_cwd: Optional[str] = None) -> Optional[Tuple[str, str]]:
+    if git_state is None:
+        return (sub, "state-unreadable") if _maybe_destructive(sub, args) else None
+    names = git_state.destroyed_branches(sub, args)
+    if not names:
+        return None
+    return _state_check("branch-unpushed-destroy", sub, argv, cwd_changed,
+                        _branch_probe(names), base_cwd)
+
+
+def decide_git(argv: Sequence[str], stdin_fed: bool = False, cwd_changed: bool = False,
+               base_cwd: Optional[str] = None) -> Optional[Tuple[str, str]]:
     """Return (subcommand, rule_id) if this git invocation is tree-wide, else None."""
     # An UnknownGitGlobal propagates to `analyse`'s caller, which fails closed on
     # ValueError exactly as it does for untokenisable text.
@@ -1609,6 +1724,8 @@ def decide_git(argv: Sequence[str], stdin_fed: bool = False) -> Optional[Tuple[s
             return sub, "checkout-force"
         if tree_wide(pathspecs):
             return sub, "checkout-tree-wide"
+        if sub in ("checkout", "switch"):
+            return _destroy_check(sub, argv, args[1:], cwd_changed, base_cwd)
         return None
 
     if sub == "clean":
@@ -1633,6 +1750,13 @@ def decide_git(argv: Sequence[str], stdin_fed: bool = False) -> Optional[Tuple[s
         # and the suite stayed green, while the doc credited it with protecting `pop`.
         # A guard that is credited with a protection it does not provide is worse than
         # no guard, so the default is now DENY and this line is what lifts it.
+        if operands and operands[0] in ("pop", "apply", "drop", "branch"):
+            # The stack is shared by every worktree: consume only your own branch's entry.
+            # `branch <name> [<stash>]` pops its entry too, so its ref is the THIRD word.
+            idx = 2 if operands[0] == "branch" else 1
+            ref = operands[idx] if len(operands) > idx else None
+            return _state_check("stash-foreign", "stash", argv, cwd_changed,
+                                _stash_probe(ref), base_cwd)
         if operands and operands[0] in STASH_RESTORATIVE:
             return None
         # `push` is the ONLY stash form that takes pathspecs, so only it may be scoped
@@ -1658,10 +1782,21 @@ def decide_git(argv: Sequence[str], stdin_fed: bool = False) -> Optional[Tuple[s
             return "worktree", "worktree-force-remove"
         return None
 
+    if sub == "rebase":
+        parsed = git_state.rebase_target(args[1:]) if git_state else {"target": None}
+        if parsed is None:
+            return None                       # --abort/--continue/...: can only finish or undo
+        return _state_check("rebase-dependent", "rebase", argv, cwd_changed,
+                            _rebase_probe(parsed["target"]), base_cwd)
+
+    if sub in ("branch", "update-ref", "push", "fetch"):
+        return _destroy_check(sub, argv, args[1:], cwd_changed, base_cwd)
+
     return None
 
 
-def analyse(command: str, stdin_fed: bool = False) -> Optional[Tuple[str, str]]:
+def analyse(command: str, stdin_fed: bool = False, cwd_changed: bool = False,
+            base_cwd: Optional[str] = None) -> Optional[Tuple[str, str]]:
     """Tokenise a shell command and return the first tree-wide git finding, if any.
 
     Raises ValueError if the text cannot be tokenised (caller fails closed).
@@ -1695,7 +1830,7 @@ def analyse(command: str, stdin_fed: bool = False) -> Optional[Tuple[str, str]]:
             # subcommand, so every piece looked harmless. The quoted
             # `eval 'git add -A'` was the only form tested and the only one caught.
             for candidate in [" ".join(segment[1:])] + list(segment[1:]):
-                inner = analyse(candidate, fed)
+                inner = analyse(candidate, fed, cwd_changed, base_cwd)
                 if inner:
                     return inner
             continue
@@ -1753,14 +1888,17 @@ def analyse(command: str, stdin_fed: bool = False) -> Optional[Tuple[str, str]]:
                 if is_c and i + 1 < len(segment):
                     # No try/except: an untokenisable inner script must fail CLOSED
                     # exactly as the same text does at the top level.
-                    inner = analyse(segment[i + 1], fed)
+                    inner = analyse(segment[i + 1], fed, cwd_changed, base_cwd)
                     if inner:
                         return inner
                     break
             continue
+        if os.path.basename(segment[0]) in CWD_CHANGERS:
+            cwd_changed = True
+            continue
         if not is_git(segment[0]):
             continue
-        found = decide_git(segment, fed)
+        found = decide_git(segment, fed, cwd_changed, base_cwd)
         if found:
             return found
     return None
@@ -1775,6 +1913,13 @@ def denial_message(subcommand: str, rule: str) -> str:
     be false half the time. The exit code carries the verdict; this text carries the
     reason.
     """
+    if rule in STATE_RULES:
+        return (
+            "%s: `git %s` refused (%s) - the repository state shows it would lose or "
+            "take over work that belongs to another worktree or branch. Instead: %s. "
+            "Deliberate? re-run with %s=1 (logged)."
+            % (HOOK_NAME, subcommand, rule, FIXES[rule], ESCAPE_ENV)
+        )
     return (
         "%s: tree-wide `git %s` - it acts on files another concurrent session "
         "may own, which is how one session's work gets committed or deleted by another. "
@@ -1784,36 +1929,36 @@ def denial_message(subcommand: str, rule: str) -> str:
     )
 
 
-def read_command() -> Tuple[bool, Optional[str]]:
-    """Return (payload_ok, command_text)."""
+def read_command() -> Tuple[bool, Optional[str], Optional[str]]:
+    """Return (payload_ok, command_text, payload_cwd)."""
     try:
         payload = json.load(sys.stdin)
     except (json.JSONDecodeError, UnicodeDecodeError, ValueError, OSError):
-        return False, None
+        return False, None, None
     if not isinstance(payload, dict):
-        return False, None
+        return False, None, None
     tool_input = payload.get("tool_input")
     if tool_input is not None and not isinstance(tool_input, dict):
         # Present but malformed. Reporting "no command" made this the sibling fail-OPEN
         # of the non-string `command` field, on the same sentence of the same doc.
-        return False, None
+        return False, None, None
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if command is None:
         command = payload.get("command")
     if command is None:
-        return True, None
+        return True, None, None
     if not isinstance(command, str):
         # A `command` key that is not a string is a MALFORMED payload, not an absent
         # one. Reporting "no command" here made a non-string field the one malformed
         # payload that failed OPEN, while the doc claims every one of them blocks.
-        return False, None
-    return True, command
+        return False, None, None
+    return True, command, payload.get("cwd")
 
 
 def main() -> int:
     may_block = blocking_enabled()
 
-    payload_ok, command = read_command()
+    payload_ok, command, payload_cwd = read_command()
     if not payload_ok:
         if not may_block:
             hlog("WOULD-BLOCK", "unparseable tool payload")
@@ -1826,7 +1971,7 @@ def main() -> int:
         return 0
 
     try:
-        found = analyse(command)
+        found = analyse(command, base_cwd=payload_cwd)
     except ValueError:
         if not may_block:
             hlog("WOULD-BLOCK", "untokenisable command containing git")

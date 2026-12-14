@@ -10,7 +10,7 @@ pytest, pytest-timeout, pytest-cov, coverage, ruff, mypy, jsonschema>=4. Also `t
 
 ## CI / GitHub Actions
 
-All actions **SHA-pinned** (audit item 21); Dependabot (`.github/dependabot.yml`) keeps pins fresh. Workflows: `ci.yml` (11 jobs), `release.yml` (PyPI **Trusted Publishing** — no token secrets), `security.yml`. Renovate/upgrade policy: accept Dependabot PRs when CI is green; never unpin.
+All actions **SHA-pinned** (audit item 21); Dependabot (`.github/dependabot.yml`) keeps pins fresh. Workflows: `ci.yml` (8 jobs), `release.yml` (PyPI **Trusted Publishing** — no token secrets), `security.yml`. Renovate/upgrade policy: accept Dependabot PRs when CI is green; never unpin.
 
 ## MCP servers (optional templates, `templates/mcp/`)
 
@@ -22,4 +22,4 @@ GitHub (repo, Actions, releases) · PyPI (`claudekit-agents` via Trusted Publish
 
 ## Version constraints recap
 
-Python ≥3.9 (pyproject `requires-python`) · test matrix 3.9/3.10/3.12/3.13 · ruff target py39 · mypy python_version 3.9 · bash 3.2 floor for all shipped shell.
+Python ≥3.9 (pyproject `requires-python`) · test matrix 3.12 on pull requests, 3.9/3.10/3.12/3.13 nightly and manual · ruff target py39 · mypy python_version 3.9 · bash 3.2 floor for all shipped shell.

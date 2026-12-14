@@ -28,7 +28,7 @@ chmod +x .claude/hooks/*.sh
 | Hook | File | Trigger | Blocking | Purpose |
 |------|------|---------|----------|---------|
 | Pre-Commit | `pre-commit.sh` | Before git commit | Yes | Validate ops configs, check secrets |
-| Post-Implement | `post-implement.sh` | After implementation | No | Run tests, check coverage |
+| Post-Implement | `post-implement.sh` | After implementation | No | Run build, tests, lint, check coverage |
 | Pre-Plan | `pre-plan.sh` | Before plan creation | No | Detect duplicate plans |
 | Pre-Push | `pre-push.sh` | Before git push | Yes | Full validation suite |
 | Post-Tool-Use | `post-tool-use.sh` | After Edit/Write/Bash | No | Track modifications |
@@ -85,9 +85,10 @@ Runs after implementation completes. Non-blocking -- reports results but does no
 **Steps:**
 1. Runs `build_cmd`
 2. Runs `test_cmd`
-3. Runs `coverage_cmd`
+3. Runs `lint_cmd`
+4. Runs `coverage_cmd` (advisory)
 
-**Output:** Summary table showing PASS/FAIL for each step.
+**Output:** Summary table showing PASS/FAIL for each step. Exit 1 if build, tests or lint fail. `/code-review` calls this script as its gate (Step 2b; `--skip-gate` bypasses it).
 
 ### Pre-Plan (`pre-plan.sh`)
 
@@ -107,9 +108,10 @@ Full validation before pushing to remote. Blocking -- a failure prevents the pus
 **Steps:**
 1. Warns if pushing to `main` or `master` (non-blocking warning)
 2. Warns about uncommitted changes (non-blocking warning)
-3. Runs `test_cmd` (blocking)
-4. Runs `lint_cmd` (blocking)
-5. Runs `build_cmd` (blocking)
+3. Prints a one-line advisory when the pushed commits change source code but no test file (non-blocking, fails open; `operations/scripts/src-no-test.py`)
+4. Runs `test_cmd` (blocking)
+5. Runs `lint_cmd` (blocking)
+6. Runs `build_cmd` (blocking)
 
 ### Post-Tool-Use (`post-tool-use.sh`)
 
@@ -134,6 +136,19 @@ Stop/SubagentStop reflection-gate fails open on a malformed payload by design
 `team-edit-gate` currently exit 0 on malformed stdin; they are tracked in the
 shrink-only `UNRESOLVED_FAIL_OPEN` baseline in `tests/test_failure_policy.py`.
 
+By event (pinned by `tests/test_fail_closed_events.py`):
+
+| Event | Policy | Reason |
+|---|---|---|
+| PreToolUse | FAIL_CLOSED | every handler runs through `dispatch.sh`; a blocking-tier crash, missing file or signal exits 2 |
+| PostToolUse | FAIL_OPEN | the tool already ran; telemetry or rewrite only |
+| PostToolUseFailure | FAIL_OPEN | the tool already failed; telemetry only |
+| UserPromptSubmit | FAIL_OPEN | a crashed advisory must not wedge a session |
+| SessionStart | FAIL_OPEN | a crashed advisory must not wedge a session |
+| PreCompact | FAIL_OPEN | blocking semantics unverified (dispatch-registry.json) |
+| Stop | FAIL_OPEN | a crashed reflection check must not trap the operator in an un-endable turn |
+| SubagentStop | FAIL_OPEN | a crashed reflection check must not trap the operator in an un-endable turn |
+
 ### Credential protection
 
 `file-guard-gate` is advisory under the strict profile and off in standard. It always exits 0 and only warns
@@ -145,6 +160,28 @@ crypto-wallets, sensitive-backups, production-data, k8s-secrets.
 Real read protection is the `permissions.deny` entries in `.claude/settings.json`:
 `Read(~/.ssh/**)`, `Read(~/.aws/**)`, `Read(**/.env)`. The owner applies them (agents do not edit settings files). A blocking
 file-guard-gate is a separate decision and is not part of this hook set.
+
+## dod-stop-gate (ships unwired)
+
+`dod-stop-gate.py` is a Stop hook that blocks session end ONCE (exit 2) when code files were
+edited and no passing verification followed. It reads the main-session transcript tail: an
+Edit/Write/MultiEdit/NotebookEdit on a code-extension path. After the last edit the latest
+test run must have passed: a later passing lint or reviewer call does not clear a failed
+test. With no test run after the edit, a passing lint or verifier call still satisfies the
+gate; no receipt at all, or a failed latest receipt, blocks. Off under the `minimal`
+profile; `stop_hook_active` allows the retry; at or above `CK_CONTEXT_WARN` it downgrades to
+an advisory (G-010).
+
+It FAILS OPEN: any internal error, unreadable transcript, missing `transcript_path` or
+deadline overrun (5 s) exits 0. Only the last 8 MiB of the transcript is read, so a very old
+edit can be missed (never a false block).
+
+Owner wiring (not done by the kit): add an entry to the `Stop` array in
+`.claude/settings.json`, same shape as the `reflection-gate.py` entry, running
+`python3 "$ROOT/.claude/hooks/dod-stop-gate.py"`, placed AFTER the reflection-gate entry (no
+dispatch row). At wiring time: run a live smoke (confirm the `is_error` shape and how two
+exit-2 Stop hooks surface), and add a `"dod-stop-gate": "off"` row to
+`.claude/profiles/minimal/profile.json`.
 
 ## Configuration
 

@@ -125,20 +125,21 @@ class TestVerdictWins:
 
 
 @pytest.fixture()
-def guard_mutant():
-    made = []
+def guard_mutant(tmp_path):
+    # Mutants live in a private copy of the hooks dir, never in the repo tree: under xdist a
+    # parallel test that copies .claude/hooks (install tests) would pick up a live mutant.
+    import shutil
+    hooks = tmp_path / "mutant-hooks"
+    shutil.copytree(HOOKS, hooks, ignore=shutil.ignore_patterns("*.log", ".state", "_mutant_*"))
 
     def _make(find: str, replace: str, tag: str) -> Path:
         src = HOOK.read_text(encoding="utf-8")
         assert src.count(find) == 1, f"mutation anchor {tag!r} is not unique"
-        dst = HOOKS / f"_mutant_{tag}_command-guard.sh"
+        dst = hooks / f"_mutant_{tag}_command-guard.sh"
         dst.write_text(src.replace(find, replace), encoding="utf-8")
-        made.append(dst)
         return dst
 
-    yield _make
-    for p in made:
-        p.unlink(missing_ok=True)
+    return _make
 
 
 class TestMutationControls:
@@ -164,8 +165,8 @@ class TestMutationControls:
         a refusal that echoes the command carried the crash token into the
         channel being searched. Search $OUT as well and it reopens."""
         mutated = guard_mutant(
-            'printf \'%s\\n\' "$ERR" | grep -qE \\',
-            'printf \'%s\\n\' "$OUT$ERR" | grep -qE \\',
+            '<<< "$ERR"; then',
+            '<<< "$OUT$ERR"; then',
             "merged",
         )
         rc, out = run_hook(tmp_path, RC1_STDOUT_CRASH_TOKEN, "rm -rf /tmp/zzz",
@@ -174,8 +175,8 @@ class TestMutationControls:
 
     def test_widening_the_pattern_reopens_the_bypass(self, tmp_path, guard_mutant):
         mutated = guard_mutant(
-            "'^(Traceback \\(most recent call last\\):|[A-Za-z_.]*(ModuleNotFoundError|ImportError): )'; then",
-            "''; then",
+            "'^(Traceback \\(most recent call last\\):|[A-Za-z_.]*(ModuleNotFoundError|ImportError): )' <<< \"$ERR\"; then",
+            "'' <<< \"$ERR\"; then",
             "toowide",
         )
         # rc 1 with arbitrary stderr now reads as a crash.
@@ -255,3 +256,11 @@ class TestVendoredFallback:
             data = (vendor / "claudekit_security" / name).read_bytes()
             assert hashlib.sha256(data).hexdigest() == digest
             assert data == (src / name).read_bytes()
+
+
+def test_mutants_never_land_in_the_repo_hooks_dir(guard_mutant):
+    """Regression (#157 macOS, 2026-12-14): a mutant written into .claude/hooks was copied by a
+    parallel install test, which then saw `D _mutant_toowide_command-guard.sh` on reinstall."""
+    mutant = guard_mutant("SCRIPT_DIR=", "SCRIPT_DIR=", "where")
+    assert HOOKS not in mutant.parents, f"mutant written into the repo tree: {mutant}"
+    assert (mutant.parent / "lib.sh").is_file(), "the mutant needs lib.sh beside it"

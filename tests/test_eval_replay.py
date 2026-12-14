@@ -53,12 +53,12 @@ class CassetteDir:
 
     def __init__(self, testcase):
         self.dir = tempfile.mkdtemp(prefix="ck-cassettes-")
-        self.previous = RE.CASSETTES_DIR
-        RE.CASSETTES_DIR = self.dir
+        self.previous = RE.evalcassette.CASSETTES_DIR
+        RE.evalcassette.CASSETTES_DIR = self.dir
         testcase.addCleanup(self.restore)
 
     def restore(self):
-        RE.CASSETTES_DIR = self.previous
+        RE.evalcassette.CASSETTES_DIR = self.previous
         shutil.rmtree(self.dir, ignore_errors=True)
 
 
@@ -82,9 +82,9 @@ class DefinitionsNameTiersNotModels(unittest.TestCase):
         d["model"] = "opus"
         tmp = tempfile.mkdtemp(prefix="ck-defs-")
         self.addCleanup(shutil.rmtree, tmp, True)
-        previous = RE.DEFS_DIR
-        RE.DEFS_DIR = tmp
-        self.addCleanup(setattr, RE, "DEFS_DIR", previous)
+        previous = RE.evaldefs.DEFS_DIR
+        RE.evaldefs.DEFS_DIR = tmp
+        self.addCleanup(setattr, RE.evaldefs, "DEFS_DIR", previous)
         with open(os.path.join(tmp, "bad.json"), "w", encoding="utf-8") as fh:
             json.dump(d, fh)
         with self.assertRaises(ValueError) as ctx:

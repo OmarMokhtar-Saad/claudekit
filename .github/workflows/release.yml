@@ -22,15 +22,22 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment: pypi
     permissions:
       contents: write   # create the GitHub Release
       id-token: write   # PyPI Trusted Publishing (OIDC)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # test_kit_update_e2e reads older shipped blobs via git cat-file
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+
+      - name: Every changelog file is in CHANGELOG.md
+        run: python scripts/build-changelog.py --released
 
       - name: Install package + test deps
         run: |
@@ -51,8 +58,11 @@ jobs:
       - name: Install ruff
         run: pip install ruff==0.16.5
 
-      - name: Run the full test suite
-        run: python -m pytest tests/ -v
+      # Same two passes as ci.yml, but no `if:` on the second: a red pass stops the release.
+      - name: Run the test suite (parallel)
+        run: python -m pytest tests/ -v -m "not serial" -n auto --dist loadfile
+      - name: Run the timing-bound tests (serial)
+        run: python -m pytest tests/ -v -m serial
 
       - name: Build sdist + wheel
         run: |

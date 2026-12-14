@@ -63,13 +63,14 @@ change: **80 review records, 80 APPROVED, 79 of 80 single-round.** Not because r
 passes — because only the round that passed was ever written. `rounds[]` is the only durable
 trace a verdict leaves, so a rejection that is never written leaves none at all.
 
-**Why `/code-review` records only BLOCK and REQUEST CHANGES.** `review-record.py` writes
-score/decision at the TOP level of the record, and `cmd_check` authorises execution on
-`decision == "APPROVED"` plus a threshold. Recording an APPROVE from a **diff** review would
-therefore let a review that never scored the plan authorise execution of its ops.json — a
-privilege escalation. A non-approving verdict cannot do that: `check` still exits 4.
-`--only-non-approving` enforces it **inside the parser**, because an earlier shell filter and
-`parse_verdict` could read different verdict blocks when the anchors differed in whitespace.
+**Why `/code-review` never authorises a plan.** `plan-check` authorises execution on
+`decision == "APPROVED"` plus a threshold of the plan record. An APPROVE from a **diff** review
+must never reach that record, or a review that never scored the plan would authorise it — a
+privilege escalation. `--only-non-approving` now means "this command never authorises a plan":
+`record-code-review` writes every verdict to a separate sidecar `<slug>.post.jsonl`, never
+read by `plan-check` and used only by `review-record.py rates`. The original design (non-approving
+rounds written into the plan record) was never implemented: the subcommand did not exist (F1 of
+plan-reviewer-opus), so the call in `/code-review` Step 5c recorded nothing until now.
 
 **Why a hit is a PRIOR and not a proof.** A brief records what one reviewer decided about one
 plan at one commit. Re-read the files before acting on it, and separate the three causes that

@@ -620,11 +620,12 @@ class TestCodeReviewVerdictHasAConsumer:
         # review-record.py, which is what got /code-review back under its line budget.
         assert "review-record.py record-code-review" in text
 
-    def test_code_review_records_only_non_approving_verdicts(self):
+    def test_code_review_never_authorises_a_plan(self):
         """Safety property: an APPROVE from a DIFF review must never satisfy the
         execution gate for an ops.json it never scored."""
         text = (REPO / ".claude" / "commands" / "code-review.md").read_text(encoding="utf-8")
         assert "--only-non-approving" in text
+        assert "Only rejections are recorded" not in text
 
     def test_the_command_does_no_verdict_parsing_of_its_own(self):
         """A second parser is a second scope, and two scopes disagree.

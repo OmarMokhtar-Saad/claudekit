@@ -274,6 +274,25 @@ If any FAIL: revert refactor, refactor more carefully
 
 ---
 
+## Test Depth by Tier
+
+Pick test depth from the plan's existing `Tier:` line (blast radius). This is the one table; tester, writing-plans, the planner template and the reviewer point here.
+
+| Test-depth tier | Minimum tests |
+|---|---|
+| Tier 1 (one file, no API/security/schema) | Targeted unit test of the changed behavior; bug fix adds its regression test |
+| Tier 2 (several files, no security/schema) | Tier 1 + integration/behavioral test that runs the real hook/CLI/endpoint and asserts the outcome |
+| Tier 3 (security, schema/migration, >15 files) | Tier 2 + negative/abuse cases, invariants (idempotence, round-trip, no-state-leak), a regression pin per known-bad input, all 8 edge cases |
+| Prompt/doc-only (explicit exemption, any tier) | No unit tests (no code path). The behavior under test is what an agent actually loads: a check that the shipped/installed artifact carries the text, plus a text-presence pin |
+
+The last row is a named exemption, not a loophole: it applies only when the diff has no executable code.
+
+Bump rule: test-depth tier = plan Tier, plus one (max 3) if the change alters a public API/contract (CLI flags, hook I/O, file formats, registry shape) or is novel (no sibling pattern in the repo). A change touching a security or data surface is Tier 3 by definition. The bump affects test depth only; process tier (plan/reviewer requirements) is unchanged.
+
+Regression pin: a test that fails when the fix or guard is reverted, proven by the "Proving a check binds" step in `.claude/skills/verification-gap-lens/SKILL.md`, not by assertion alone.
+
+---
+
 ## Required Test Types
 
 ### Unit Tests (Always Required)
@@ -281,7 +300,7 @@ If any FAIL: revert refactor, refactor more carefully
 - Mock all external dependencies
 - Cover: happy path, error path, edge cases
 
-### Integration Tests (Always Required)
+### Integration Tests (Required from Tier 2)
 - API endpoints with real HTTP calls
 - Database operations with test DB
 - Service-to-service interactions
@@ -295,6 +314,8 @@ If any FAIL: revert refactor, refactor more carefully
 ## The 8 Edge Cases That Must Be Tested
 
 Every feature must have tests for:
+
+Tier 3: all eight. Tier 1-2: those the change can reach; list the skipped ones with why.
 
 1. **Null/undefined inputs** — `authenticate(null, undefined)`
 2. **Empty strings/arrays** — `authenticate("", "")`

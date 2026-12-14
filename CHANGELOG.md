@@ -12,6 +12,97 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Git guards
+- The Bash command guard refuses git remote, push, pull, fetch, clone, ls-remote, config and submodule commands whose URL embeds credentials (`https://user:token@host`, or a `ghp_`/`github_pat_`/`glpat-` token as the user); the refusal never repeats the secret. Speed bump, not a sandbox: a secret in a variable is not seen.
+
+### Handoff receipt
+- Added `claudekit.handoff_receipt`: `/save-session` now also writes `.claude/session-receipt.json` (goal, plan path and step, branches, PRs, pending changes, verify commands) and `/resume-session` validates and shows it. `python3 -m claudekit.handoff_receipt {write|validate|show}`; an invalid or newer-schema receipt is refused, and verify commands are stored, never run. Auto-load at session start is a follow-up.
+
+### Instruction-conflict scan
+- Added: `ck doctor` warns when CLAUDE.md, AGENTS.md, a skill or an agent contains a line that contradicts a gate (`--no-verify`, force push, commit to main, skip review/plan/tests, "just commit"). Lines that forbid the action and fenced code are ignored. Rules live in `src/claudekit/instruction_conflicts.json`; list every hit with `python3 -m claudekit.instruction_conflicts`. Ported from ChaosEngine.
+
+### Tests
+- Added: gate-proven-red check (`tests/test_gate_proven_red.py`, helper `tests/gate_red_proof.py`). Every registered blocking hook must exit 2 with a reason on a known-bad fixture; hooks that cannot be proven yet sit in a shrink-only allow-list with the reason, and the meta-test names any blocking hook with neither.
+
+### Command validator speed
+- Fixed: 15 dangerous-command patterns took quadratic or cubic time on repeated keywords (a 20 KB `python -c` command could hold the guard for two minutes). They are now linear, with unchanged verdicts; a new test times every pattern and compares the rewritten ones with the old ones.
+
+### Fixed
+- Session start prints the repo-hygiene line whether or not a project graph exists (it ran only when none did); `ck decide match "<text>"` takes the positional text and exits 1 with a message when given no text or path; tests import the checkout's own `src/` (conftest puts it first on `sys.path` and `PYTHONPATH`) instead of the main checkout's editable install.
+- `install.sh`: two installs racing to take over a dead lock could both exit with nothing installed, because the winner stopped when it could not delete the loser's leftover lock directory. That cleanup is now best effort.
+- Test-outcome parsers: ANSI colour codes are stripped, pytest 9 `N subtests passed|failed` lines parse, TAP is no longer read as Go, unittest `unexpected successes` count as failures, and Maven `Tests run:` is no longer read as jest. OSC sequences (terminal hyperlinks) are stripped too; a pytest summary line needs a real outcome word, so a later `12 packages cached in 0.4s` line no longer hides it.
+- `flake_triage quarantine add`: an all-pass isolated run needs `--failure-log` (a failing run naming the test; sha256 stored, evidence not proof); `--today` is rejected on `add`.
+- `failure-classify.py`: ValueError/KeyError/IndexError, Java, Go and Rust logic failures now count as product; `flaky` only matches as a bare marker, not inside test names or paths; ANSI is stripped; a `@flaky` / `@flaky(max_runs=3)` decorator in the log is not a flake verdict.
+- Eval pre-registration: ids reject a trailing newline, `MODEL_MISSING` flags registered models that did not run, a tampered report yields `RECORD_TAMPERED` instead of a crash, and `record_path` is stored relative to the prereg directory. A spec with `models` but no `eval_ids` means all evals (no false `MODEL_MISSING`).
+- `project-map.py` reports files it cannot read as text (UTF-16, NUL heads) in its summary.
+
+### CI gates
+- The protected-file differential test mutates a copy of `shared.py`, not the live file; the live rewrite made `test_eval_replay.py` fail at random when both ran in parallel.
+- CI starts 8 jobs per pull request instead of 18: eight short check jobs are one `checks` job (every check still runs, also after a red one), the Linux 3.12 suite runs once, in `coverage`, and the macOS suite is split into two parts. The other Linux test legs are gone; `coverage` stands in for Linux and WSL. Nightly and manual runs test all four Python versions on macOS (8 jobs).
+- New `ci-ok` job: one check that is red unless every other `ci.yml` job succeeded, for a branch rule to require. Every workflow job has a time limit, no checkout keeps its token, superseded security scans of a pull request are cancelled, and a release runs the suite in the same two passes as CI.
+- The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
+- CI concurrency group cancels superseded pull-request runs only; pushes to main are never cancelled.
+- `tests/test_concurrency_guard.py` runs plain commands in-process instead of starting one Python per case; cases with their own payload, environment, profile or cwd still run the real hook process.
+- `scripts/check-ceiling-raise.py` fails a PR that raises a lint-baseline, context-floor or `NEW_COMMAND_BUDGET` ceiling, grows the bandit baseline, or lowers the `--cov-fail-under` floor, unless a commit carries a `Ceiling-Raise: <file> <reason>` trailer. Sibling packages that land after this (e.g. p11-test-depth) and raise a registered budget need that trailer; merge order matters.
+### Hook wiring inventory (P5)
+- Added: hook inventory gate (agent-frontmatter and pending-fixture hook paths must exist; every file in `.claude/hooks/` classified; inert hooks carry reasons) and a declared fail-closed event set proven against the real dispatch registry.
+- Fixed: stale loop-detect/wiring notes in SESSION_STATE; `docs/HOOKS.md` exit-2 claim.
+### Atomic fleet writes
+- `fleet-sync.py` writes settings.json, `code-reviewer.md`, `skills-registry.json` and its report atomically (same-dir temp, fsync, `os.replace`, directory fsync); the settings.json and registry read-modify-write holds a `flock`, so concurrent fleet-sync runs no longer lose keys and an interrupted run no longer truncates a project's live config. `adapt.write_atomic` now fsyncs the file and its directory. New stdlib-only `operations/scripts/atomic_io.py`.
+- Atomic writes (`atomic_io.py`, `adapt.write_atomic`): a new file follows the umask instead of 0600; `adapt.write_atomic` resolves symlinks; `locked_update` and fleet-sync keep CRLF files CRLF; the lock file name carries the uid; "lock busy" is reported only for real contention (other OS errors say what failed), and a settings.json that vanishes mid-run is skipped, not an assertion. The temp file is created with the target's own mode, so a 0600 file's new content is never briefly readable at the umask mode; fleet-sync's code-reviewer.md routing edit keeps a CRLF file CRLF.
+- Atomic writes, review follow-ups: a new file is capped at 0644 (0600 with `secret=True`) even at umask 0; a symlink is written through to its target (created when dangling) and a link into a missing directory raises a clear `OSError`; the lock file is named `ck-lock-<digest>` again (no uid) so old and new code exclude each other; `ck doctor --json` ids fall back to a hash for names with no ASCII letters and shared ids get a hash suffix; the `install.sh` takeover mutex verifies it still owns its pid file (before and after the write) and refuses with the lock message instead of dying under `set -e`.
+- `install.sh`: refuses an unwritable target with a clear message; takes over an old pid-less lock and a dead taker's `.takeover` mutex (swept on the next run), re-checking the lock's age and pid under the mutex.
+- `ck doctor`: the missing-jsonschema warning's `fix_next` is the pip extra; `--json` checks carry a stable `id`, and the error report has the same top-level keys as a normal one.
+- Bandit B613 in `project_map_extract.py` cleared by spelling the character class with `\N{...}` names (no baseline raise).
+### Memory budget hook
+
+Fixed: an unwritable state dir no longer swallows the SessionStart warning, and Stop nudges once per growth instead of every Stop. No shrink-only ratchet shipped and `scripts/check-context-floor.py` is untouched (P6b deferred).
+
+Added: advisory hook `memory-budget.py` (SessionStart/Stop) warns before Claude Code's 200-line / ~25 KB MEMORY.md cut, which silently drops the rest of an oversized index; `--probe` confirms which memory dir it resolved; retirement guidance in `docs/LEARNING_LOOP.md`. Wiring in `settings.json` is an owner step.
+
+Changed: hook count 52 -> 53.
+### Eval pre-registration
+- `ck eval --prereg-lock SPEC` writes a hashed, timestamped, never-overwritten record; `--prereg RECORD` checks it before any spend and appends per-model verdicts (primary, secondary, exploratory); `--prereg-verify REPORT.json` flags fields or metrics changed after the run.
+- Exit codes: 0 ok, 1 an eval failed, 2 refusal or usage error, 3 integrity flag (`RECORD_TAMPERED`, `SAMPLE_SIZE_DEVIATION`, `METRIC_ADDED`, ...). `NOT_CONFIRMED` and the `DEFINITIONS_CHANGED` warning stay 0.
+- Tamper-evident, not tamper-proof: commit the record before the run.
+### Project map (project-map.py)
+- New ops script `project-map.py` (+ `project_map_extract.py`): `build` / `show [--path P]` / `check` write a derived, deterministic one-line-per-file map (`.claude/project-map.md`) for cheap orientation. Default cap 12000 bytes (`--max-bytes`, env `CLAUDEKIT_MAP_MAX_BYTES`, floor 1000); big directories collapse to counts, drill down with `show --path <dir>`.
+- Incremental: refresh by stat, then sha256, so a touch or checkout with identical bytes re-parses nothing. Outputs are gitignored derived files. Purposes are quoted file text (data, not instructions), sanitized and length-capped; hostile file names are skipped. Not wired into session start.
+- Honest limit: purposes are only as good as the header comments; files with none show the path only.
+### Failure classifier (P8)
+- New `failure-classify.py` ops script classifies failing build/test output as product, non-product (missing binary, network, permission, port in use, timeout, resource, toolchain, flake) or unknown. `build-error-resolver`, `/build-fix`, `autonomous-loop`, `loop-operator`, `/loop-start` and `systematic-debugging` now consult it before editing code and stop with an environment report on a non-product verdict. The script and its tests are enforced by the suite; the agent/command consultation is prompt-enforced (nothing blocks an edit after a non-product verdict). Unknown import errors are diagnosed, never auto-installed.
+### Added
+- Test result integrity (CE-P7a): `tri_state_outcome.py` classifies a test run as pass / fail / unmeasured (skips, no-run, timeouts and a non-zero exit with no failed test never count as pass); `flake_triage.py` reruns one test in isolation to separate flakes from defects and keeps an owner/ticket/date quarantine register. Skill prose in verification-before-completion, defect-pinning, ci-cd-pipeline.
+### Git state guards
+
+Fixed: the state rules read the hook payload `cwd` (not only `CLAUDE_PROJECT_DIR`); `stash branch`, `branch -M/-C/-m -f` overwrites, `update-ref -d`, `push .` and `fetch .` forced or delete refspecs are guarded (`--dry-run` exempt); remote-less repos no longer deny every linked-worktree rebase; the branch-destroy deny text names the squash-merge case. Review follow-up: `update-ref -d HEAD` and bundled `-dm <msg>` are caught; options with a separate value (`fetch --depth 1 .`, `-j 4`, `push -o x .`) no longer hide the repository operand; a forced `fetch <any-remote> +a:b` into a local branch is checked, glob destinations are matched against local branches; `rebase --empty drop <base>` parses its target.
+- `concurrency-guard.py` gains three state-aware denials: `stash pop|apply|drop` of another branch's stash entry across worktrees, `rebase` of commits another worktree depends on, and destroying a branch that holds unpushed commits (`branch -D/-f`, `checkout -B`, `switch -C`). A `cd` before such a command is denied (use `git -C`). State is read by the new helper `.claude/hooks/git_state.py`; escape `CK_ALLOW_BROAD_GIT=1`.
+- Git-guard review residuals: `branch` value options (`--contains`, `--merged`, `--points-at`, `--sort`, `-u`, ...) are no longer read as branch names; a rebase in a repo with no remote-tracking refs is judged against the local `main`/`master`; `update-ref --stdin` (commands unseen by the hook) is denied while any local branch holds unpushed-only commits. `push origin +main:feat` / `push origin :feat` stay allowed by design (they write the remote).
+### doctor --json + install lock
+- `ck doctor --json` prints one JSON object (schema_version 1: `checks[]` with `status` and a `fix_next` command on every warn/fail, `summary`, `score`, `verdict`, `next`, `log`); exit codes unchanged.
+- `install.sh` refuses a second concurrent install on the same project (`.claude.install.lock`, mkdir-based, serialized stale-PID takeover; a lock-less older install.sh running at the same time is not protected), removes its staging dir on every exit path via an EXIT trap, and sweeps `.claude.staging.*` left by a killed install.
+### Test depth by risk
+- Test depth now follows the plan's existing Tier (plus one for public-API or novel changes): Tier 1 targeted unit, Tier 2 plus integration/behavioral, Tier 3 plus negative/abuse cases, invariants and a regression pin. One table in `test-driven-development`; tester, writing-plans, the planner template and the reviewer depth check point to it. Integration tests are no longer 'always required' for one-file changes.
+
+### Reviewer on the most-capable tier + review measurement
+- The plan `reviewer` now runs on the most-capable tier (Opus): a weaker reviewer is the risky case. `.claude/model-policy.json`, the `/review` and `ck flow` literals and the coordinator prose follow; plan critics stay Sonnet.
+- Every plan verdict now records `reviewer_model` (read from the subagent transcript when there is one; `--reviewer-model` otherwise). New `review-record.py rates [--since D] [--last N]` prints kickback and missed-bug rates by model bucket; it is indicative, not comparable (user-triggered reviews, selection bias).
+- `review-record.py record-code-review` is implemented; `/code-review` Step 5c called it but it did not exist, so nothing was ever logged. It appends every verdict to a non-authorising sidecar `<slug>.post.jsonl`. `--only-non-approving` now means "this command never authorises a plan".
+
+### /code-review gate
+- `/code-review` runs the project's build/lint/tests (`post-implement.sh`) first and stops on red without spawning the reviewer; `--skip-gate` bypasses it (announced). `post-implement.sh` now also runs `lint_cmd`. The gate runs the full `test_cmd`.
+
+### Security guard hardening
+- `CommandValidator` now blocks: the `>|` clobber redirect into system dirs and devices; `find` exec-style and file-writing options (`-execdir`, `-fprint`); `git checkout/switch -f`; `git rebase -x`; `git submodule foreach`; `git diff --ext-diff`; code-running keys via `git -c` / `git config` (`core.pager`, `core.hooksPath`, `core.sshCommand` and similar); and `docker run` mounts of system dirs or `--pid=host`. All new gaps are bounded to 500 characters, so a command with a longer gap between keyword and flag is not caught. The key rows can false-positive on commands that merely mention such a key.
+- `PathGuard` protects more: `.env.*` (templates such as `.env.example` stay writable), `.envrc`, `.npmrc`, `.pypirc`, `.netrc`, SSH private-key names, `.kube/`, `.aws/config`, `.git/hooks/`, `.github/workflows/` and the Claude settings files. Matching is now case-insensitive for every pattern, including `extra_protected`.
+- Still allowed on purpose: force pushes to non-main branches and `--force-with-lease`, `npx`, `npm run`, and env-var routes (`GIT_SSH_COMMAND`, `GIT_EXTERNAL_DIFF`). `PathGuard` is a library and `check-path` CLI only; no hook calls it. Both guards remain a denylist speed bump, not a sandbox.
+
+### install.sh cleanup on interrupt
+- `install.sh` now removes its staging dir and `ck-skip.*`/`ck-keep.*` temp files on Ctrl-C, `kill` and late failures; an interrupt after the swap keeps the new `.claude` and its backup. New `tests/test_install_signals.py`.
+
+### Git floor for worktree tests
+- Worktree squash-detection tests need git >= 2.38 (`merge-tree --write-tree`) and now skip on older git; `CONTRIBUTING.md` states the minimum. A guard test fails if the probe wrongly skips on a modern git.
+
 ### Glob allowed again (C1, BUG-1)
 - `settings.json` no longer bare-denies `Glob`, which kit agents list in their frontmatter. New `tests/test_tool_deny_parity.py` fails when a tool listed by an agent, command or skill is denied. Projects that already installed the kit keep their own `permissions.deny`.
 
@@ -35,10 +126,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Docs:** `docs/HOOKS.md` states "speed bump, not a sandbox": hooks run with the full session environment, there is no enforced secret sentinel, and `permissions.deny` `Read(...)` entries do not cover Bash reads.
 
 ### Changed
+- The plan index (`.claude/plans/INDEX.md`) is no longer committed; `python3 scripts/gen-plan-index.py` writes it locally, and `--check` now fails on a shallow clone or a plan slug in both `plans/` and `plans/archive/`.
 - **Stop and SubagentStop re-wiring (owner decision 2026-11-28).** `reflection-gate` is registered again on Stop and SubagentStop (exit 2 is honoured on both); it stays off PreCompact and PostToolUse (`docs_only` rows in the dispatch registry). The `settings.json` entries are staged in `tests/fixtures/owner_settings_pending.json` and take effect once the owner applies them; `tests/test_settings_registry_parity.py` fails on any registry row that is neither wired nor `docs_only`.
 - **Plan-adherence advisory.** On Stop, `reflection-gate` warns once per session when the newest valid approved plan record (APPROVED, score >= 90, sha matches, <= 7 days) lists files never touched, or its plan file has unchecked `- [ ]` items. The Stop block downgrades to an advisory when the context is at or above `CK_CONTEXT_WARN`.
 - **Review-record advisory in `pre-commit.sh`:** staging a non-doc file with no APPROVED >= 90 plan review record logs a WARN. The exit code never changes.
 - Fail-open hooks are documented in `.claude/hooks/README.md` (Failure policy), pinned by a shrink-only baseline in `tests/test_failure_policy.py`.
+- **Faster CI.** Pull requests and pushes to `main` run Python 3.12 on macOS in two parts that share the test files; all four versions run in a nightly scheduled run, and the workflow can be started by hand (`workflow_dispatch`), which is worth doing before a release. The suite runs as a parallel `pytest-xdist` pass plus a `serial` pass for timing-bound tests (`test_install_signals.py`, `test_no_super_linear_backtracking`); `tests/test_ci_parallel_suite.py` pins both passes.
 
 ### Fixed
 - `session-start.sh`: `CK_SMOKE_CMD` is now limited to 10 s on systems without `timeout(1)` (stock macOS); it ran unbounded there.

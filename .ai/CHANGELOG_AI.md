@@ -1,6 +1,47 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-14 -- CE follow-ups (branch `ce/followups`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-followups.md`. session-start.sh hygiene block moved out of the graph else-branch; `ck decide match` reads the positional text and fails loudly on empty input; tests/conftest.py prepends this checkout's `src/` to `sys.path` and `PYTHONPATH` (worktrees tested main's editable install before).
+## 2026-12-14 -- git guard + memory budget fixes (branch `ce/fix-git-guard`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-fix-git-guard.md`. `git_state.py` gained `base_dir`, `has_remote_refs`, probe bodies and ref-writer extraction; the guard shrank to 1999 lines. Tests: `test_git_state_cwd.py`, `test_git_state_refs.py`, `test_memory_budget_followups.py` plus rows in the stash/rebase/branch files. Finding 9 and the 10 follow-up stay open.
+## 2026-12-14 -- test integrity fixes (branch `ce/fix-test-integrity`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-fix-test-integrity.md`. Fixed P7 parsers/quarantine, P8 failure-classify, P9 prereg, P10 project-map review findings with red-first tests. Dropped: #7 randomly probe, #8/#16/#18 info-only, #14 unkeyed hash. Follow-ups: mocha/rspec/TAP parsers, git-anchored prereg hash, UTF-16 mapping, `--max-bytes` validation, run-evals.py/evalprereg.py split under G-040.
+## 2026-12-13 -- P2 CI gates (branch `ce/p2-ci`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p2-ci.md`. Blocking security scan, PR-only concurrency cancel, ceiling-raise gate (`Ceiling-Raise: <file> <reason>` trailer) with behavioral tests. Deviation: safety replaced by pip-audit (decision 2); three ignore ids pending pin bumps outside Files:.
+## 2026-12-13 -- atomic writes (branch ce/p1-atomic)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p1-atomic.md`. A sibling stdlib helper `operations/scripts/atomic_io.py` instead of importing `claudekit.adapt`: ops scripts run as plain `python3` with no install; `adapt.write_atomic` keeps its own fsync copy and a test pins both to one syscall order. Lock file lives in the OS temp dir (`ck-lock-<sha256 realpath>[:16]`, O_NOFOLLOW, never deleted) so kitted repos get no untracked file. Out of scope: copytree/rmtree of skills, `install_overrides.py settings` (takes no lock; owner-gated follow-up), team.py / worktree-manager.py / review-panel.py `os.replace` without fsync.
+## 2026-12-13 -- memory budget hook, P6a (branch `ce/p6-memory-budget`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p6-memory-budget.md`. Added `memory-budget.py` (SessionStart/Stop, `--probe`), registry rows, pending owner wiring in `tests/fixtures/owner_settings_pending.json`, `tests/test_memory_budget_hook.py`, lint allowlist, LEARNING_LOOP section. P6b ratchet deferred. Owner step: apply the 2 settings entries.
+## 2026-12-13 -- eval pre-registration (branch ce/p9-prereg)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p9-prereg.md`. Added `scripts/evalprereg.py`, flag glue in `scripts/run-evals.py`, `ck eval` forwarding, tests (`test_eval_prereg*.py`, `prereg_helpers.py`), docs and `evals/prereg/README.md`.
+Design: the record is hash-locked and the report embeds a spec copy, so later edits to the record are caught. Open decisions: `ck eval --k` forwarding gap, amend flow, module location.
+## 2026-12-13 -- P10 project map (branch `ce/p10-map`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p10-map.md` (APPROVED 91). Added `project-map.py` + `project_map_extract.py`, tests `test_project_map*.py`, gitignored outputs, one-line pointers in explore/codebase-mapping/index. Not wired into session start (session-start.sh nesting bug R5 is a separate owner fix).
+## 2026-12-13 -- P8 failure classifier (branch `ce/p8-failure-class`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p8-failure-class.md`. Added `failure-classify.py`, real-output samples, behavioral and wiring tests; six fix-loop prompts consult it (prompt-enforced only). Mutation proof run: removing the port_in_use rows turned 3 tests red; removing the AssertionError/`E assert` rows turned 8 red; both reverted exactly. Follow-ups: post-implement.sh label and an edit-blocking hook are owner decisions.
+## 2026-12-13 -- CE-P7a test result integrity (branch `ce/p7-test-integrity`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p7-test-integrity.md` (r2, APPROVED 93). New ops scripts `outcome_parsers.py`, `tri_state_outcome.py`, `flake_triage.py`, `quarantine_store.py` and five test files. Owner defaults confirmed: nonzero rc with passed>0 = unmeasured; collection error = fail; `quarantine add` runs triage and quarantines only `flake`. Rule order kept: a timed-out run showing "1 failed" is `fail` (pinned by test). 7b (hooks) is a separate owner-applied plan. Mutation spot-checks from the plan were not run.
+## 2026-12-13 -- P4 git guards
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p4-git-guards.md`. Added `git_state.py`, three state rules plus `state-cwd-changed`/`state-unreadable`, and four test files. Fix found while testing: `rev-list --exclude` patterns are relative to `refs/heads/`, so the full-ref spelling matched nothing.
+## 2026-12-13 -- P3 doctor --json + install lock (branch `ce/p3-doctor`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p3-doctor.md`. Added `doctor --json`, `install.sh` lock/EXIT trap/sweep and their tests. The planned atomic-mv takeover failed the 8-racer test (two winners), so takeover uses a mkdir mutex. Follow-up: a taker killed mid-takeover leaves `.claude.install.lock.takeover` until removed by hand.
+
+## 2026-12-13 -- P11 test depth by risk (branch `ce/p11-test-depth`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p11-test-depth.md` (round 2, 92). One table in test-driven-development; four assets point to it; `tests/test_test_depth_by_tier.py` pins text and the installed artifact. Owner accepted all three assumed decisions.
+
+## 2026-12-09 -- reviewer to Opus + `rates` (branch `fix/reviewer-opus`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-reviewer-opus.md` (r2, APPROVED 93). Rationale: the plan reviewer is the gate that scores plans adversarially; a weaker model there is the risky case, and the owner approved only the reviewer. Plan critics stay Sonnet (advisory, effort low, run every `/review`). Revert criterion: if `rates` shows no kickback or missed-bug gap once both `opus` and `legacy` have >=20 plans, reconsider. Reading `rates`: bucket = model of the first round (kickback) or of the approving round (missed-bug); `legacy` = records written before the model was stored (Sonnet by policy then). Deviation: two fixtures in `tests/test_model_policy.py` assumed a balanced reviewer and were adjusted.
+
+## 2026-12-09 -- /code-review gate (branch `fix/code-review-gate`)
+Claude Sonnet 5.5. Plan `.claude/plans/plan-code-review-gate.md` (APPROVED 91) plus panel Majors. Added `run_lint`, Step 2b gate, `tests/test_code_review_gate.py`, gitignored `last-review-gate.txt`. Trimmed code-review.md prose to stay <=139 lines.
+
+## 2026-12-07 -- security guard hardening (branch `claude/brave-pasteur-x9t2sk`)
+Claude Sonnet 5.5. Plan `.claude/plans/plan-security-guard-hardening.md` (rev 4, APPROVED 91). Added validator rows and
+widened `PathGuard`; tests in `tests/test_security_hardening.py` and `tests/test_path_guard_hardening.py`. Deviation: probes
+for the new rows added to `scripts/check-validator-differential.py` (its test requires one per pattern). Follow-ups: older
+unbounded `[^;&|]*` rows may be super-linear; `--force-with-lease` to main and wiring `PathGuard` into a hook are owner decisions.
+
 ## 2026-11-29 -- harness ops integration I1 (worktree `claudekit-wt-ops-int`)
 Claude Sonnet 5.5. After #81, #82, #83 and ops-agents. Fixed RESEARCH.md replay claim, stale output_filter paths, added
 hook rows and owner snippets (E2 on hold, E3, F3) in `.ai/HOOKS.md`, `docs/HOOKS.md`, `.claude/hooks/README.md`; added

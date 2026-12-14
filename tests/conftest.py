@@ -18,9 +18,25 @@ depend on the developer's own session profile).
 """
 
 import os
+import sys
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "serial: timing-bound; CI runs it outside the parallel pass"
+    )
+    # The editable install points at the main checkout; a worktree must test its own src/.
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    inherited = os.environ.get("PYTHONPATH")
+    os.environ["PYTHONPATH"] = src + (os.pathsep + inherited if inherited else "")
+    for name in [m for m in sys.modules if m == "claudekit" or m.startswith("claudekit.")]:
+        del sys.modules[name]
 
 
 @contextmanager
@@ -43,7 +59,14 @@ def scoped_env(**overrides):
 @pytest.fixture()
 def reflection_env(tmp_path):
     """Per-test ledger and inbox directories, restored on teardown."""
+    # A receipt is bridged into `<project>/.claude/knowledge/issues/` when that directory
+    # exists. Left unset, the project root resolves to the real repo and an accepted
+    # example receipt rewrites the tracked reflection-c8d887f42d4b.md. Pin it to an empty
+    # per-test dir so the bridge is a no-op.
+    project = tmp_path / "reflection-project"
+    project.mkdir(exist_ok=True)
     overrides = {
+        "CLAUDE_PROJECT_DIR": str(project),
         "CLAUDEKIT_REFLECTION_DIR": str(tmp_path / "ledger"),
         "CLAUDEKIT_REFLECTION_INBOX": str(tmp_path / "inbox"),
         "ECC_HOOK_PROFILE": "minimal",

@@ -1,7 +1,7 @@
 # Hooks
 
-ClaudeKit ships 52 hook scripts (plus `lib.sh`, a shared helper library).
-49 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
+ClaudeKit ships 56 hook scripts (plus `lib.sh`, a shared helper library).
+51 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
 registry, an agent's frontmatter `hooks:` block (`panel-format-check.py` and
 `critic-read-scope.py` on the /review critics), or resolved by a gate wrapper. They enforce guardrails, capture telemetry, and automate housekeeping
 around the agent workflow.
@@ -23,7 +23,9 @@ from the tree again.
 > **anything else -> ERROR**), clamps `advisory` handlers, and takes the **most
 > restrictive** outcome, so a result can never depend on registration order and a
 > handler that crashes can never fail open. The other seven events are still
-> invoked directly: `exit 2` is not honoured on them, and several of their hooks
+> invoked directly: `exit 2` is honoured on Stop and SubagentStop (not through the
+> dispatcher), a crashing hook on a non-dispatched event fails open by design
+> (`tests/test_fail_closed_events.py`), and several of their hooks
 > are backgrounded with `&`, which the dispatcher does not model yet. So "one
 > dispatcher per event" is the design; **one of the eight events** is routed
 > through it, and the merge rule and the event-log records apply to that event
@@ -142,6 +144,7 @@ Unset defaults to `standard`.
 | `post-edit-diagnostics.py` | PostToolUse (Edit/Write/MultiEdit) | Advisory ruff diagnostics on the edited file. Wired in `settings.json` (matcher `Edit\|Write`) |
 | `loop-detect.py` | PostToolUse (all) | Advisory warning on the 3rd identical call in the last 20. Wired in `settings.json` |
 | `brief-contract-gate.py` | PreToolUse (Agent/Task, via dispatch) | Blocks only under `strict`; checks the subagent brief contract |
+| `retry-receipt-gate.py` | PreToolUse (Agent/Task, via dispatch once the owner registers it) | Blocks (exit 2) a redo/retry brief that carries no live-state receipt; ships unwired |
 
 E2 is on hold until a real Grep payload is captured: it would change the `output_filter.py`
 matcher `"Bash"` to `"Bash|Grep"`. Revert by restoring `"Bash"`.

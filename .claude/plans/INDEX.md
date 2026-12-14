@@ -1,6 +1,6 @@
 # Plan Index
 
-<!-- GENERATED FILE - owned by scripts/gen-plan-index.py; never hand-edit. -->
+<!-- LOCAL GENERATED FILE - gitignored, never commit it; never hand-edit. -->
 <!-- Regenerate with: python3 scripts/gen-plan-index.py -->
 
 Every state below is **derived** from evidence committed to the repo -- `Plan-Id:`
@@ -18,10 +18,10 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 
 | State | Plans |
 |---|---:|
-| `open` | 155 |
-| `executed` | 30 |
+| `open` | 193 |
+| `executed` | 38 |
 | `legacy` | 5 |
-| **total** | **190** |
+| **total** | **236** |
 
 ## Plans
 
@@ -42,6 +42,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-agent-tool-grants.md` | `open` |
 | `.claude/plans/plan-approval-gate-ops-dir-layout.md` | `executed` |
 | `.claude/plans/plan-approval-machinery.md` | `open` |
+| `.claude/plans/plan-audit-findings-fixes.md` | `open` |
 | `.claude/plans/plan-backlog-triage-pass.md` | `executed` |
 | `.claude/plans/plan-backup-history.md` | `open` |
 | `.claude/plans/plan-bash-payload-gate.md` | `open` |
@@ -50,11 +51,50 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-capability-tiers-audit.md` | `open` |
 | `.claude/plans/plan-capability-tiers-followup.md` | `open` |
 | `.claude/plans/plan-capability-tiers.md` | `open` |
+| `.claude/plans/plan-ce-advisory-timeouts.md` | `open` |
+| `.claude/plans/plan-ce-conflict-scan.md` | `open` |
+| `.claude/plans/plan-ce-docs-round2.md` | `open` |
+| `.claude/plans/plan-ce-dod-require-pass.md` | `open` |
+| `.claude/plans/plan-ce-dod-stop.md` | `open` |
+| `.claude/plans/plan-ce-entropy-secret.md` | `open` |
+| `.claude/plans/plan-ce-entropy-stopwords.md` | `open` |
+| `.claude/plans/plan-ce-eval-k.md` | `open` |
+| `.claude/plans/plan-ce-followups.md` | `open` |
+| `.claude/plans/plan-ce-gate-red.md` | `open` |
+| `.claude/plans/plan-ce-handoff-receipt.md` | `open` |
+| `.claude/plans/plan-ce-hook-latency.md` | `open` |
+| `.claude/plans/plan-ce-p1-atomic.md` | `open` |
+| `.claude/plans/plan-ce-p10-map.md` | `open` |
+| `.claude/plans/plan-ce-p11-test-depth.md` | `open` |
+| `.claude/plans/plan-ce-p2-ci.md` | `open` |
+| `.claude/plans/plan-ce-p3-doctor.md` | `open` |
+| `.claude/plans/plan-ce-p4-git-guards.md` | `open` |
+| `.claude/plans/plan-ce-p5-hook-wiring.md` | `open` |
+| `.claude/plans/plan-ce-p6-memory-budget.md` | `open` |
+| `.claude/plans/plan-ce-p7-test-integrity.md` | `open` |
+| `.claude/plans/plan-ce-p8-failure-class.md` | `open` |
+| `.claude/plans/plan-ce-p9-prereg.md` | `open` |
+| `.claude/plans/plan-ce-read-dedupe.md` | `open` |
+| `.claude/plans/plan-ce-remote-cred.md` | `executed` |
+| `.claude/plans/plan-ce-resumable-tasks.md` | `open` |
+| `.claude/plans/plan-ce-retry-receipt.md` | `open` |
+| `.claude/plans/plan-ce-risk-review.md` | `open` |
+| `.claude/plans/plan-ce-src-no-test.md` | `open` |
+| `.claude/plans/plan-ce-validator-ce-fixtures.md` | `open` |
+| `.claude/plans/plan-changelog-fragments.md` | `executed` |
+| `.claude/plans/plan-ci-faster-tests.md` | `executed` |
+| `.claude/plans/plan-ci-fewer-jobs.md` | `executed` |
+| `.claude/plans/plan-ci-mac-first.md` | `executed` |
+| `.claude/plans/plan-ci-macos-nightly-only.md` | `open` |
+| `.claude/plans/plan-ci-nightly-macos.md` | `executed` |
+| `.claude/plans/plan-ci-skip-mac-on-main.md` | `open` |
+| `.claude/plans/plan-ci-versions-on-linux.md` | `open` |
 | `.claude/plans/plan-ck-adapt.md` | `open` |
 | `.claude/plans/plan-ck-fleet.md` | `open` |
 | `.claude/plans/plan-ck-implement.md` | `open` |
 | `.claude/plans/plan-cli-live-findings.md` | `executed` |
 | `.claude/plans/plan-close2.md` | `executed` |
+| `.claude/plans/plan-code-review-gate.md` | `open` |
 | `.claude/plans/plan-code-review-on-request.md` | `executed` |
 | `.claude/plans/plan-code-review-triage.md` | `open` |
 | `.claude/plans/plan-command-bash-parse-gate.md` | `executed` |
@@ -102,6 +142,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-hook-stdin-and-reflection.md` | `open` |
 | `.claude/plans/plan-implement-subagent.md` | `open` |
 | `.claude/plans/plan-implementer-no-git.md` | `open` |
+| `.claude/plans/plan-index-untracked.md` | `executed` |
 | `.claude/plans/plan-install-preservation-and-xpipe-policy.md` | `open` |
 | `.claude/plans/plan-install-receipts.md` | `open` |
 | `.claude/plans/plan-installer-python-hooks.md` | `open` |
@@ -175,12 +216,14 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-review-round-2.md` | `executed` |
 | `.claude/plans/plan-review-round-history.md` | `open` |
 | `.claude/plans/plan-review-truthfulness-batch.md` | `open` |
+| `.claude/plans/plan-reviewer-opus.md` | `open` |
 | `.claude/plans/plan-round-3-and-gate-residuals.md` | `executed` |
 | `.claude/plans/plan-round-4-derived-corpus.md` | `executed` |
 | `.claude/plans/plan-round-5-sixth-axis.md` | `executed` |
 | `.claude/plans/plan-run-command-op.md` | `open` |
 | `.claude/plans/plan-runtime-review-gate-and-config-healing.md` | `open` |
 | `.claude/plans/plan-scanner-coverage.md` | `executed` |
+| `.claude/plans/plan-security-guard-hardening.md` | `open` |
 | `.claude/plans/plan-session-close-fix.md` | `executed` |
 | `.claude/plans/plan-session-close.md` | `executed` |
 | `.claude/plans/plan-shellcheck-version-drift.md` | `open` |
@@ -206,7 +249,10 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-validator-comment-escape.md` | `open` |
 | `.claude/plans/plan-validator-comment-inert.md` | `open` |
 | `.claude/plans/plan-validator-differential-gate.md` | `open` |
+| `.claude/plans/plan-validator-linear-patterns.md` | `executed` |
+| `.claude/plans/plan-validator-restore-linear.md` | `open` |
 | `.claude/plans/plan-validator-segmentation.md` | `open` |
+| `.claude/plans/plan-validator-split.md` | `open` |
 | `.claude/plans/plan-version-source-precedence.md` | `open` |
 | `.claude/plans/plan-work-loss-protection.md` | `open` |
 | `.claude/plans/plan-workflow-file-templates-ops-schema.md` | `open` |

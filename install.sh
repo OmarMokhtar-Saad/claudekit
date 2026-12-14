@@ -128,6 +128,11 @@ if [[ ! -d "$TARGET_DIR" ]]; then
     exit 1
 fi
 
+if [[ ! -w "$TARGET_DIR" ]]; then
+    print_err "Target directory is not writable: $TARGET_DIR"
+    exit 1
+fi
+
 FINAL_DEST="$TARGET_DIR/.claude"
 STAGING="$TARGET_DIR/.claude.staging.$$"
 DEST="$STAGING"   # install writes to staging; atomically swapped into place on success
@@ -135,12 +140,128 @@ BACKUP=""
 
 # Cleanup on failure removes ONLY the staging dir. The user's real .claude is
 # never touched until the atomic swap succeeds — no more rm -rf of live data.
-_cleanup_on_failure() {
-    [[ -d "$STAGING" ]] && rm -rf "$STAGING"
+_cleanup_temp_files() {
     rm -f "${CK_SKIP_FLAT:-}" "${CK_SKIP_JSON:-}" 2>/dev/null || true
+    if [[ -n "${CK_KEEP_FLAT:-}" ]]; then
+        rm -f "$CK_KEEP_FLAT" "${CK_KEEP_JSON:-}" "${CK_KEEP_REPORT:-}" "$CK_KEEP_FLAT.history" 2>/dev/null || true
+    fi
+}
+_cleanup_on_failure() {
+    [[ -d "${STAGING:-}" ]] && rm -rf "$STAGING"
+    _cleanup_temp_files
     print_err "Installation failed. Your existing .claude (if any) was left untouched."
 }
 trap '_cleanup_on_failure' ERR
+# A trap on INT/TERM does not stop the script by itself, hence the explicit exit.
+trap '_cleanup_on_failure; exit 130' INT
+trap '_cleanup_on_failure; exit 143' TERM
+
+# Per-project install lock (mkdir is the atomic primitive: no flock on macOS, bash 3.2).
+LOCK_DIR="$TARGET_DIR/.claude.install.lock"
+LOCK_HELD=false
+_release_lock() {
+    if [[ "$LOCK_HELD" == true ]]; then
+        rm -rf "$LOCK_DIR"
+        LOCK_HELD=false
+    fi
+}
+# Runs on every exit path (set -e safe: only `if` forms). Never calls exit, so the
+# script's exit code is preserved. After the swap $STAGING no longer exists.
+_on_exit() {
+    if [[ -d "${STAGING:-}" ]]; then
+        rm -rf "$STAGING"
+    fi
+    _cleanup_temp_files
+    _release_lock
+}
+trap '_on_exit' EXIT
+_pid_alive() {
+    kill -0 "$1" 2>/dev/null && return 0
+    ps -p "$1" >/dev/null 2>&1
+}
+# True when the directory was last modified more than a minute ago (an age floor, not 60 s).
+_old() {
+    [ -n "$(find "$1" -maxdepth 0 -mmin +1 2>/dev/null)" ]
+}
+_refuse_lock() {
+    print_err "Another claudekit install is running on $TARGET_DIR (pid ${1:-unknown}). Wait for it, or remove $LOCK_DIR if that process is gone."
+    exit 1
+}
+_acquire_lock() {
+    local pid now stale take tpid
+    local blank=false
+    if mkdir "$LOCK_DIR" 2>/dev/null; then
+        echo "$$" > "$LOCK_DIR/pid"
+        LOCK_HELD=true
+        return 0
+    fi
+    pid=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+    if [[ ! "$pid" =~ ^[0-9]+$ ]]; then
+        # Empty or garbage pid: a holder between mkdir and its pid write is young.
+        if ! _old "$LOCK_DIR"; then
+            _refuse_lock "$pid"
+        fi
+        blank=true
+    elif _pid_alive "$pid"; then
+        _refuse_lock "$pid"
+    fi
+    # Stale holder: serialize takers with a second mkdir mutex, then re-check under it.
+    take="$LOCK_DIR.takeover"
+    if ! mkdir "$take" 2>/dev/null; then
+        tpid=$(cat "$take/pid" 2>/dev/null || true)
+        if [[ "$tpid" =~ ^[0-9]+$ ]]; then
+            if _pid_alive "$tpid"; then
+                _refuse_lock "$pid"
+            fi
+        elif ! _old "$take"; then
+            _refuse_lock "$pid"
+        fi
+        # Dead (or old pid-less) taker: break its mutex once and retry once. Two takers
+        # can both win this mkdir (B moves A's fresh mutex away), so each one verifies
+        # below that the mutex still carries its own pid before and after it acts.
+        if mv "$take" "$take.stale.$$" 2>/dev/null; then
+            rm -rf "$take.stale.$$"
+        fi
+        if ! mkdir "$take" 2>/dev/null; then
+            _refuse_lock "$pid"
+        fi
+    fi
+    # The mutex can be moved away by another taker: a failed write or a foreign pid
+    # means we do not own it, which is "another install is running", not a crash.
+    if ! { echo "$$" > "$take/pid"; } 2>/dev/null || [[ "$(cat "$take/pid" 2>/dev/null)" != "$$" ]]; then
+        _refuse_lock "$pid"
+    fi
+    now=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+    # An equal-empty pid proves nothing: for a pid-less lock only its age does.
+    if [[ "$now" != "$pid" ]] || { [[ "$blank" == true ]] && ! _old "$LOCK_DIR"; }; then
+        rm -rf "$take" 2>/dev/null || true
+        _refuse_lock "$now"
+    fi
+    stale="$LOCK_DIR.stale.$$"
+    if [[ "$(cat "$take/pid" 2>/dev/null)" != "$$" ]]; then
+        _refuse_lock "$now"
+    fi
+    if mv "$LOCK_DIR" "$stale" 2>/dev/null; then
+        rm -rf "$stale"
+    fi
+    if mkdir "$LOCK_DIR" 2>/dev/null; then
+        echo "$$" > "$LOCK_DIR/pid"
+        LOCK_HELD=true
+    fi
+    rm -rf "$take" 2>/dev/null || true
+    if [[ "$LOCK_HELD" != true ]]; then
+        _refuse_lock "$pid"
+    fi
+}
+_acquire_lock
+# Exclusive now: sweep leftovers of killed installs. Best effort: a losing taker can write
+# its pid into the mutex while rm empties it, and that must not end the winner (set -e).
+for _d in "$TARGET_DIR"/.claude.staging.* "$TARGET_DIR"/.claude.install.lock.stale.* \
+    "$TARGET_DIR"/.claude.install.lock.takeover*; do
+    if [[ -d "$_d" ]]; then
+        rm -rf "$_d" 2>/dev/null || true
+    fi
+done
 rm -rf "$STAGING" 2>/dev/null || true
 
 # Check for existing installation
@@ -175,7 +296,7 @@ detect_language() {
         echo "swift"
     elif [[ -f "$TARGET_DIR/Cargo.toml" ]]; then
         echo "rust"
-    elif find "$TARGET_DIR" -maxdepth 3 \( -name '*.csproj' -o -name '*.sln' \) -print -quit 2>/dev/null | grep -q .; then
+    elif [[ -n "$(find "$TARGET_DIR" -maxdepth 3 \( -name '*.csproj' -o -name '*.sln' \) -print -quit 2>/dev/null)" ]]; then
         # .csproj/.sln commonly live in subdirs (src/App/App.csproj), so search a
         # few levels, not just the top of the project.
         echo "csharp"
@@ -500,11 +621,11 @@ if [[ "$WITH_MCP" == true ]]; then
     print_step "Installing MCP server configurations..."
     if [[ -d "$SCRIPT_DIR/templates/mcp" ]]; then
         mkdir -p "$DEST/mcp"
-        cp -r "$SCRIPT_DIR"/templates/mcp/* "$DEST/mcp/" 2>/dev/null || true
+        cp -R "$SCRIPT_DIR"/templates/mcp/* "$DEST/mcp/" 2>/dev/null || true
         print_ok "MCP configurations installed"
     elif [[ -d "$CLAUDE_SRC/mcp" ]]; then
         mkdir -p "$DEST/mcp"
-        cp -r "$CLAUDE_SRC"/mcp/* "$DEST/mcp/" 2>/dev/null || true
+        cp -R "$CLAUDE_SRC"/mcp/* "$DEST/mcp/" 2>/dev/null || true
         print_ok "MCP configurations installed"
     else
         print_warn "MCP directory not found, skipping"
@@ -516,7 +637,7 @@ if [[ "$WITH_I18N" == true ]]; then
     print_step "Installing i18n files..."
     if [[ -d "$SCRIPT_DIR/i18n" ]]; then
         mkdir -p "$TARGET_DIR/i18n"
-        cp -r "$SCRIPT_DIR"/i18n/* "$TARGET_DIR/i18n/" 2>/dev/null || true
+        cp -R "$SCRIPT_DIR"/i18n/* "$TARGET_DIR/i18n/" 2>/dev/null || true
         print_ok "i18n files installed"
     else
         print_warn "i18n directory not found, skipping"
@@ -776,6 +897,9 @@ if [[ -d "$FINAL_DEST" ]] && [[ "$FORCE" != true ]]; then
 fi
 
 # ---- Atomic swap: back up any existing .claude, move staging into place ----
+# Swap window: a signal here would delete staging after .claude moved to .bak. Ignored
+# until the traps are re-set below.
+trap '' INT TERM
 if [[ -d "$FINAL_DEST" ]]; then
     BACKUP="$TARGET_DIR/.claude.bak-$(date +%Y%m%d-%H%M%S)"
     mv "$FINAL_DEST" "$BACKUP"
@@ -799,7 +923,10 @@ if [[ -s "$CK_KEEP_REPORT" ]]; then
 else
     rm -f "$FINAL_DEST/runtime/kit-update.json"
 fi
-trap - ERR   # past the destructive phase; nothing left to clean up
+trap - ERR   # past the destructive phase: never touch the live .claude or print "left untouched"
+# Post-swap: the ERR trap stays cleared (the manifest step still reads the temp files).
+trap '_cleanup_temp_files; echo "Interrupted after the swap: the new .claude is live; the previous copy is kept in .claude.bak-*" >&2; exit 130' INT
+trap '_cleanup_temp_files; echo "Terminated after the swap: the new .claude is live; the previous copy is kept in .claude.bak-*" >&2; exit 143' TERM
 
 # ---- Backup retention: every install/update leaves a .claude.bak-<ts>; keep the newest N ----
 # Measured 2026-09-17: fleet projects carried 11-27 untracked backup dirs each (2.8 MB+ per
@@ -1011,8 +1138,8 @@ else
 fi
 print_ok ".gitignore updated"
 
-# Disable cleanup trap on success
-trap - ERR
+# Disable failure traps on success; the EXIT trap stays armed to release the lock
+trap - ERR INT TERM
 
 # Summary
 echo ""

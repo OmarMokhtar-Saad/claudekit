@@ -14,378 +14,27 @@ import re
 import shlex
 from typing import List, Optional, Set, Tuple, Union
 
-# Commands that are always allowed in safe mode.
-DEFAULT_ALLOWLIST = {
-    "python", "python3", "node", "npm", "npx", "yarn", "pnpm",
-    "git", "make", "cargo", "go", "dotnet", "bundle", "composer",
-    "pytest", "jest", "rspec", "phpunit",
-    "ruff", "mypy", "eslint", "prettier", "rubocop", "phpstan",
-    "tsc", "javac", "gcc", "rustc", "swiftc",
-    "docker", "kubectl",
-    # Build/test/lint entry points with no non-mutating substitute: refusing them
-    # ships a language template whose gate can never run. Same class as cargo /
-    # dotnet / composer / bundle / npm above; none is a shell, generic exec wrapper
-    # or network fetcher, and `./vendor/bin/phpunit` already passes, so "repo-local
-    # script" is not a new property. `pip` is deliberately NOT here - needing it was
-    # a config defect (a mutating install used as a build check), not a policy gap.
-    "gradle", "gradlew", "mvn", "mvnw", "golangci-lint",
-    "swift", "swiftlint", "php-cs-fixer",
-    "echo", "cat", "head", "tail", "wc", "grep", "find", "ls", "test",
-}
-# NOTE: bash/sh/env/xargs are deliberately NOT allowlisted. Each lets a caller
-# smuggle an arbitrary payload past base-command inspection
-# (``bash -c 'rm -rf /'``, ``xargs rm``, ``env rm``). In safe mode they fall
-# through to the "not in allowlist" rejection.
+# isort: off
+from .command_rules import (  # noqa: F401
+    _ENV_ASSIGN_RE, _EXEC_STEERING_ENV_NAMES, _REDIRECTS, _SAFE_ENV_ASSIGN_NAMES, _SEPARATORS,
+    _SHELL_BUILTIN_DENY, BLOCKLIST, DANGEROUS_PATTERNS, DEFAULT_ALLOWLIST)
+from .git_checks import (  # noqa: F401
+    _git_restore_args, _git_restore_violation, credential_url_violation)
+from .heredoc import _quoted_heredoc_delimiters, _strip_quoted_heredoc_bodies  # noqa: F401
+from .shell_parse import (  # noqa: F401
+    _expansion_stripped_base, _split_unquoted_newlines, _strip_adjacent_fds,
+    command_substitutions, split_segments)
+# isort: on
 
-# Commands that are NEVER allowed, even in unsafe mode.
-BLOCKLIST = {
-    "rm", "rmdir", "dd", "mkfs", "fdisk", "mount", "umount",
-    "chmod", "chown", "chgrp",
-    "curl", "wget",          # network access should be explicit
-    "scp", "rsync",
-    "sudo", "su", "doas",
-    "kill", "killall", "pkill",
-    "reboot", "shutdown", "halt", "poweroff",
-    "shred", "srm",
-}
 
-# Whole-command dangerous patterns. Anchored/scoped so they don't fire on prose
-# or legitimate arguments. Command *chaining* is handled structurally by
-# segmentation below, not here.
-DANGEROUS_PATTERNS = [
-    (r'>\s*/dev/(?!null\b|stdout\b|stderr\b)', "redirect to a device file"),
-    (r'>\s*/etc/', "redirect into /etc"),
-    (r'>\s*/usr/', "redirect into /usr"),
-    (r'>\s*/sys/', "redirect into /sys"),
-    (r'>\s*/proc/', "redirect into /proc"),
-    (r'\$\{?IFS', "IFS whitespace-evasion"),
-    # eval/exec are NOT here: as whole-string regexes they fired on any bare word,
-    # rejecting `bundle exec rspec`. They are shell builtins, dangerous only in
-    # command position, so they are checked per segment in _validate_segment().
-    # Cost of that precision, measured and accepted: `eval`/`exec` inside an
-    # ARGUMENT no longer trip anything, so `python3 -c "...eval(payload)"` and
-    # `git commit -m "then exec the thing"` now pass. Disclosed in CHANGELOG.
-    (r'\bfind\b[^;&|]*\s-delete\b', "find -delete"),
-    (r'\bfind\b[^;&|]*\s-exec\b', "find -exec"),
-    (r'\bos\.system\s*\(', "python os.system()"),
-    (r'\bsubprocess\.(?:Popen|call|run|check_output|check_call)\b', "python subprocess"),
-    (r'\b__import__\s*\(', "python __import__()"),
-    (r':\s*\(\s*\)\s*\{', "fork bomb"),
-    # Destructive git: silently discards uncommitted work. Another session (or a
-    # later round of the same task) may have unstaged accumulated changes; these
-    # commands wipe them with no undo. Benign forms (branch checkout, -b,
-    # restore --staged) deliberately do not match.
-    (r'\bgit\b[^;&|]*\breset\b[^;&|]*--hard\b', "git reset --hard discards uncommitted work"),
-    (r'\bgit\b[^;&|]*\bclean\b[^;&|]*(?:\s-[a-zA-Z]*f|\s--force\b)',
-     "git clean -f deletes untracked files"),
-    (r'\bgit\b[^;&|]*\bcheckout\b[^;&|]*\s--\s', "git checkout -- overwrites uncommitted work"),
-    (r'\bgit\b[^;&|]*\bcheckout\b\s+\.(?:\s|$)', "git checkout . overwrites uncommitted work"),
-    (r'\bgit\b[^;&|]*\bstash\b[^;&|]*\b(?:drop|clear)\b', "git stash drop/clear destroys stashes"),
-    # WS-B (B1): known-dangerous commands. Rows run via re.search on the whole
-    # string (no quote stripping); anchored to keep quoted mentions allowed.
-    (r'\bgit\b[^;&|]*\bpush\b(?=[^;&|]*(?:\s--force(?![-\w])|\s-[a-zA-Z]*f[a-zA-Z]*(?=\s|$)|\s\+\S))'
-     r'[^;&|]*(?:^|[\s:+])(?:refs/heads/)?(?:main|master)(?=$|[\s;&|])',
-     "force push to main/master"),
-    (r'(?:>>?|\btee\b)\s*(?:-a\s+)?\S*\.(?:ssh|aws)/', "write into ~/.ssh or ~/.aws"),
-    (r'(?:>>?|\btee\b)[^;&|]*authorized_keys', "write to authorized_keys"),
-    (r'\bdocker\b[^;&|]*\brun\b[^;&|]*(?:--privileged\b|(?:\s-v|\s--volume)[=\s]*/:|docker\.sock)',
-     "docker run privileged/host mount"),
-    (r'\bkubectl\b[^;&|]*\bdelete\b[^;&|]*\s(?:ns|namespaces?)(?:\s|/|$)',
-     "kubectl delete namespace"),
-    (r'(?:^|[;&|]\s*)npm\b[^;&|]*\bpublish\b(?![^;&|]*--dry-run)', "npm publish"),
-    (r'\bpython[0-9.]*\b.*\s-c\s.*(?:rmtree|os\.remove|os\.unlink|\.unlink\()',
-     "python -c destructive body"),
-    (r'\bnode\b.*\s-e\s.*(?:rmSync|rmdirSync|unlinkSync|fs\.rm\b)', "node -e destructive body"),
-    (r'\bfind\b[^;&|]*\s-ok(?:dir)?\b', "find -ok"),
-    (r'\bgit\b[^;&|]*\bbranch\b[^;&|]*\s(?:-[a-zA-Z]*D\b|--delete\b[^;&|]*--force\b'
-     r'|--force\b[^;&|]*--delete\b)[^;&|]*(?:^|[\s:+])(?:refs/heads/)?(?:main|master)(?=$|[\s;&|])',
-     "delete main/master branch"),
+__all__ = [
+    "BLOCKLIST", "CommandValidator", "DANGEROUS_PATTERNS", "DEFAULT_ALLOWLIST",
+    "credential_url_violation", "_ENV_ASSIGN_RE", "_EXEC_STEERING_ENV_NAMES",
+    "_REDIRECTS", "_SAFE_ENV_ASSIGN_NAMES", "_SEPARATORS", "_SHELL_BUILTIN_DENY",
+    "_expansion_stripped_base", "_git_restore_args", "_git_restore_violation",
+    "_quoted_heredoc_delimiters", "_split_unquoted_newlines", "_strip_adjacent_fds",
+    "_strip_quoted_heredoc_bodies",
 ]
-
-# `git restore` needs its own check: worktree restore destroys uncommitted work,
-# but pure `--staged` usage only unstages (worktree untouched) and stays allowed.
-_GIT_RESTORE_RE = re.compile(r'\bgit\b[^;&|]*\brestore\b([^;&|]*)')
-
-
-def _git_restore_violation(command: str) -> bool:
-    match = _GIT_RESTORE_RE.search(command)
-    if not match:
-        return False
-    args = match.group(1)
-    # Safe only when --staged is present and no worktree flag pulls the
-    # restore back into the working tree.
-    return "--staged" not in args or "--worktree" in args or re.search(r'\s-[a-zA-Z]*W', args) is not None
-
-# Shell builtins that smuggle a payload past base-command inspection. Checked in
-# command position per segment, which still catches `exec rm -rf /` and
-# `git status && eval x` without matching `exec` inside an argument list.
-_SHELL_BUILTIN_DENY = {"eval", "exec"}
-
-# `VAR=value cmd` is a standard shell prefix; without this the validator read
-# `XDEBUG_MODE=coverage` as the base command and rejected it. This is an ALLOWLIST,
-# not a denylist, and the polarity is the whole point: a denylist of dangerous
-# names can never be complete, and the misses grant execution to commands this
-# module allowlists (RUBYOPT+bundle, JAVA_TOOL_OPTIONS/GRADLE_OPTS/MAVEN_OPTS+
-# gradlew/mvn, CLASSPATH+javac, GIT_CONFIG_COUNT/GIT_SSH_COMMAND+git,
-# NODE_OPTIONS+node, GEM_HOME, PYTHONHOME, npm_config_*). Anything not listed is
-# refused by name. LANG/LC_ALL/TZ grant no execution but do steer locale and
-# output; they are kept because build gates legitimately set them. Extend this set
-# only with an argument that the variable cannot influence which code runs.
-_ENV_ASSIGN_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*=')
-_SAFE_ENV_ASSIGN_NAMES = {
-    "CI", "COVERAGE", "XDEBUG_MODE", "NODE_ENV", "RAILS_ENV", "RACK_ENV",
-    "RUST_BACKTRACE", "TZ", "LANG", "LC_ALL", "NO_COLOR", "FORCE_COLOR",
-}
-
-# Token strings shlex emits for command separators (with punctuation_chars).
-# NOTE: "\n" is unreachable AFTER the per-line split in validate() - shlex only
-# ever emitted it for an escaped newline, and those lines are now split first. It
-# stays so that _split_segments() remains correct if called directly.
-# A segment that is ONLY assignments (`S=/tmp/x` on its own line or before `;`) runs no
-# command, so safe mode allows it - except for names that steer which code a LATER command
-# in the same shell resolves or loads. Measured on session 60554075: 4 of 24 hook denials
-# were `S=`, `P=`, `F=` scratch variables refused as "environment override".
-_EXEC_STEERING_ENV_NAMES = {
-    "PATH", "IFS", "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "DYLD_INSERT_LIBRARIES",
-    "DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP",
-    "NODE_OPTIONS", "NODE_PATH", "PERL5LIB", "PERL5OPT", "RUBYLIB", "RUBYOPT", "GEM_HOME",
-    "GEM_PATH", "CLASSPATH", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "BASH_ENV", "ENV",
-    "PROMPT_COMMAND", "SHELL", "GIT_SSH_COMMAND", "GIT_CONFIG_COUNT", "GIT_EXEC_PATH",
-    "GIT_DIR", "CDPATH", "HOME", "TMPDIR", "SUDO_ASKPASS", "SSH_ASKPASS", "EDITOR",
-    "VISUAL", "PAGER", "GIT_PAGER", "MANPAGER", "BROWSER", "LESSOPEN", "LESSCLOSE",
-}
-_SEPARATORS = {";", "&&", "||", "|", "&", "|&", "\n"}
-# Redirect operators: skip the operator and its target token when segmenting.
-_REDIRECTS = {">", ">>", "<", "<<", "<<<", "<>", ">&", "&>", "&>>"}
-
-# Characters that can wrap or adjoin a command name without being part of it. An EMPTY
-# expansion is removed by bash before the command is resolved, so `` `` ``, `$()`, `$''` and
-# `$""` glued to a name were invisible to the shell and to the blocklist alike: ``rm -rf /`
-# was ALLOW with safeMode off, and bash really did delete the file. A list of literal
-# empty-expansion spellings is the same losing game as an env-name denylist - review added
-# `$''` and `$""` to a set that started as backticks and `$()` - so this is a character class.
-_EXPANSION_PUNCT = "`$()"
-
-
-def _strip_adjacent_fds(command: str) -> str:
-    """Remove file-descriptor numbers that are ADJACENT to a redirect, outside quotes.
-
-    `2>/dev/null rm -rf /` segmented to base command `2`, so the blocklisted `rm` was never
-    checked: ALLOW with safeMode off, confirmed against bash. Three constraints make removing
-    the digit safe, and the first two were each a rejected design:
-
-      * Adjacency. `2 > log` with a space runs a command NAMED `2` in bash. Dropping the digit
-        there erased a real command name and let `2 > f; ls` through in the default mode.
-      * Position, not value. Tracking "which digit strings appear adjacent somewhere" and then
-        testing tokens by value let a quoted `'x 2>y'` elsewhere in the line poison the set and
-        silently erase a genuine `2 > f` segment. Working on the raw string keeps each
-        occurrence bound to its own position.
-      * Quotes. `echo "a 2>b"` is an argument, not a redirect.
-
-    Anything not matching all three is left exactly as it was, so a digit stays a base command
-    whenever bash would treat it as one.
-    """
-    out: List[str] = []
-    in_single = in_double = False
-    i, n = 0, len(command)
-    while i < n:
-        ch = command[i]
-        if ch == "\\" and not in_single and i + 1 < n:
-            out.append(ch)
-            out.append(command[i + 1])
-            i += 2
-            continue
-        if ch == "'" and not in_double:
-            in_single = not in_single
-        elif ch == '"' and not in_single:
-            in_double = not in_double
-        elif (ch.isdigit() and not in_single and not in_double
-              and (not out or out[-1].isspace())):
-            end = i
-            while end < n and command[end].isdigit():
-                end += 1
-            if end < n and command[end] in "<>":
-                i = end
-                continue
-        out.append(ch)
-        i += 1
-    return "".join(out)
-
-
-def _expansion_stripped_base(parts: List[str]) -> str:
-    """The base command with expansion punctuation removed - for DENY checks only.
-
-    Never feed this to the allowlist. Measured on the first attempt at this fix, which used it
-    everywhere: 5,118 REJECT -> ALLOW transitions over a 168,400-payload fuzz, because `$ls`
-    and `` `ls` `` normalise to the allowlisted `ls`. A command substitution in command
-    position is not `ls`; it is "run whatever this prints". Normalisation may only ever ADD
-    rejections.
-    """
-    for tok in parts:
-        stripped = "".join(ch for ch in tok if ch not in _EXPANSION_PUNCT)
-        if stripped:
-            return stripped.split("/")[-1].strip("\\")
-    return ""
-
-
-def _split_unquoted_newlines(command: str) -> List[str]:
-    """Split a command on newlines that are OUTSIDE quotes and not backslash-escaped.
-
-    Three shapes this must get right, each verified by a case in
-    tests/test_validator_segmentation.py:
-
-      * `ls\nrm -rf /`            -> two commands. A bare newline IS a separator, and
-                                      missing that allowed a blocklisted `rm`.
-      * `git commit -m "a\n\nb"`   -> ONE command. The newlines are inside an argument;
-                                      splitting here rejects every trailer-bearing commit.
-      * `ls \\\n -la`               -> ONE line, untouched. A backslash-escaped newline is a
-                                      line continuation, and shlex already segments it the
-                                      way it always has.
-
-    An unterminated quote means the newline is treated as quoted, the line stays whole, and
-    shlex then reports the quoting error - rejecting, which is the intended fail-closed
-    outcome rather than an accident.
-
-    A backslash inside a `#` comment does NOT escape the newline, and getting that wrong was
-    a live fail-open: bash gives a backslash no special meaning in a comment, so
-    `echo #<backslash><newline>rm -rf /` runs `rm` - while this splitter, applying
-    line-continuation semantics unconditionally, swallowed the newline and handed shlex one
-    line in which the comment glued itself to the next word, leaving `rm` out of command
-    position. ALLOW in BOTH modes, measured. `in_comment` suppresses the escape for the rest
-    of the line, and so do the quote characters: the comment body is INERT, exactly as bash
-    treats it.
-
-    Making only the escape inert was tried first and was itself a fail-open, caught by
-    adversarial review: with `'` still toggling, `echo # don<backslash>'t<newline>rm -rf /`
-    lost its escape pair, the apostrophe opened a quote, the newline read as quoted and the
-    blocklisted `rm` was ALLOWED in both modes - 21 exploitable regressions over a 48k-payload
-    differential fuzz. Escape state and quote state are not independent: suppressing one
-    changes the parity of the other. A balanced quote in a comment (`echo #'<newline>rm -rf
-    /<newline>#'`) hid a command the same way. Both are closed by making the whole comment
-    body inert here. shlex still SEES the comment (commenters is disabled there), so an
-    unbalanced quote in it is still reported as malformed and still fails closed.
-
-    Two known over-approximations, unchanged by this round and stated so the next reader does
-    not have to re-derive them: `#` starts a comment here at ANY unquoted position, including
-    mid-word (`a#b`) and inside a heredoc body, where bash would not. Both can only cause MORE
-    splitting or a malformed report, never less, so they err closed. And the differential fuzz
-    behind this state machine covered `#`, quotes, backslashes and newlines only - NOT `;`,
-    `|`, `&&`, `$()`, backticks, ANSI-C `$'...'` or heredocs. Zero regressions there is
-    evidence about this alphabet, not a proof about the parser.
-    """
-    lines: List[str] = []
-    buf: List[str] = []
-    in_single = in_double = in_comment = False
-    i, n = 0, len(command)
-    while i < n:
-        ch = command[i]
-        if ch == "\\" and not in_single and not in_comment and i + 1 < n:
-            buf.append(ch)
-            buf.append(command[i + 1])
-            i += 2
-            continue
-        if ch == "'" and not in_double and not in_comment:
-            in_single = not in_single
-        elif ch == '"' and not in_single and not in_comment:
-            in_double = not in_double
-        elif ch == "#" and not in_single and not in_double:
-            in_comment = True
-        elif ch == "\n" and not in_single and not in_double:
-            lines.append("".join(buf))
-            buf = []
-            in_comment = False
-            i += 1
-            continue
-        buf.append(ch)
-        i += 1
-    lines.append("".join(buf))
-    return lines
-
-
-# `<<'EOF'`, `<<"EOF"` and the tab-stripping `<<-'EOF'`. An UNQUOTED `<<EOF` is
-# deliberately NOT matched: bash still expands that body, so `$(rm -rf /)` inside it is
-# live code and has to stay visible to the validator.
-_HEREDOC_OPEN_RE = re.compile(r"""<<(-?)[ \t]*(?:'([^']*)'|"([^"]*)")""")
-
-
-def _quoted_heredoc_delimiters(line: str) -> List[Tuple[str, bool]]:
-    """Delimiters of the QUOTED heredocs opened on one line, in the order bash reads them.
-
-    Returns `(delimiter, strip_leading_tabs)` per opener. `<<<` is a here-string with no
-    body at all and is stepped over: reading it as `<<` plus a quoted word would consume
-    the following lines as a body that does not exist.
-
-    Quote state is tracked within the line, so `echo "a <<'b'"` opens nothing. It is NOT
-    carried between lines, and that is deliberate: when an earlier line leaves a quote
-    open, this scanner reads the opener as live while the cross-line splitter reads the
-    whole region as one quoted ARGUMENT - so the lines blanked here were already inert to
-    the validator. The divergence can only remove text the splitter never segmented.
-    """
-    out: List[Tuple[str, bool]] = []
-    in_single = in_double = in_comment = False
-    i, n = 0, len(line)
-    while i < n:
-        ch = line[i]
-        if ch == "\\" and not in_single and not in_comment and i + 1 < n:
-            i += 2
-            continue
-        if ch == "'" and not in_double and not in_comment:
-            in_single = not in_single
-        elif ch == '"' and not in_single and not in_comment:
-            in_double = not in_double
-        elif ch == "#" and not in_single and not in_double:
-            in_comment = True
-        elif ch == "<" and not in_single and not in_double and not in_comment \
-                and line.startswith("<<", i):
-            if line.startswith("<<<", i):
-                i += 3
-                continue
-            match = _HEREDOC_OPEN_RE.match(line, i)
-            if match:
-                delim = match.group(2) if match.group(2) is not None else match.group(3)
-                out.append((delim, match.group(1) == "-"))
-                i = match.end()
-                continue
-            i += 2
-            continue
-        i += 1
-    return out
-
-
-def _strip_quoted_heredoc_bodies(command: str) -> str:
-    """Blank the bodies of QUOTED heredocs, preserving the line count.
-
-    A quoted delimiter means bash performs no expansion whatsoever on the body: it is
-    DATA handed to the command's stdin, not shell. Parsing it as shell produced real
-    false refusals - `Malformed command (No closing quotation)` for any body containing
-    an apostrophe, and a dangerous-pattern hit on prose that merely mentioned a
-    blocklisted name.
-
-    Only the per-line segmentation in validate() sees the stripped string. The
-    whole-command DANGEROUS_PATTERNS scan still runs on the ORIGINAL, so
-    `python3 <<'PY'` followed by `import subprocess` is still refused - interpreter
-    smuggling is about what the body is FED TO, not about how the body parses.
-
-    An unterminated heredoc returns the input untouched: the command is malformed, and
-    the existing parser already fails it closed.
-    """
-    if "<<" not in command:
-        return command
-    lines = command.split("\n")
-    out = list(lines)
-    pending: List[Tuple[str, bool]] = []
-    for i, line in enumerate(lines):
-        if pending:
-            delim, strip_tabs = pending[0]
-            out[i] = ""
-            candidate = line.lstrip("\t") if strip_tabs else line
-            if candidate.rstrip("\r") == delim:
-                pending.pop(0)
-            continue
-        pending = _quoted_heredoc_delimiters(line)
-    if pending:
-        return command
-    return "\n".join(out)
 
 
 class CommandValidator:
@@ -472,6 +121,9 @@ class CommandValidator:
                 return False, ("Dangerous pattern (git restore overwrites uncommitted "
                                "work; only pure --staged unstaging is allowed — "
                                "commit/stash first, or the user runs it manually)")
+            reason = credential_url_violation(command)
+            if reason:
+                return False, f"Dangerous pattern ({reason})"
 
         # 2/3. Newlines separate commands, and shlex does not report a BARE one: with
         #      whitespace_split its default whitespace (" \t\r\n") swallows it, so
@@ -537,54 +189,12 @@ class CommandValidator:
     @staticmethod
     def _command_substitutions(command: str) -> List[str]:
         """Extract the payloads of `$(...)` and backtick substitutions."""
-        subs = re.findall(r'\$\(([^()]*)\)', command)
-        subs += re.findall(r'`([^`]*)`', command)
-        return [s for s in subs if s.strip()]
+        return command_substitutions(command)
 
     @staticmethod
     def _split_segments(command: str) -> List[List[str]]:
-        """Tokenize and split into per-command segments on shell separators.
-
-        Redirect operators and their targets are dropped so a redirect target
-        is never mistaken for a command. Raises ValueError on unmatched quotes.
-
-        `commenters` is disabled deliberately. shlex defaults to treating `#` as a
-        comment and DISCARDING the rest of the line - which made it disagree with
-        _split_unquoted_newlines() about where quotes are, and the disagreement was
-        FAIL-OPEN. In `make test # don't rebuild\nrm -rf /` the splitter sees the
-        apostrophe, treats the newline as quoted and passes the whole string through as
-        one line; shlex then throws away `# don't rebuild`, never sees that apostrophe,
-        finds no separator token, and reports a single segment with base `make` - so the
-        blocklisted `rm` was ALLOWED, in both modes. Two parsers that must agree about
-        quoting is the bug; disabling comment-stripping removes the disagreement at its
-        source, and the same input now raises ValueError -> "Malformed command", which is
-        the direction a security control must fail. A `#` inside quotes is unaffected.
-        """
-        lex = shlex.shlex(_strip_adjacent_fds(command), posix=True,
-                          punctuation_chars=True)
-        lex.whitespace_split = True
-        lex.commenters = ""
-        tokens = list(lex)
-
-        segments: List[List[str]] = []
-        current: List[str] = []
-        skip_next = False
-        for tok in tokens:
-            if skip_next:
-                skip_next = False
-                continue
-            if tok in _REDIRECTS:
-                skip_next = True
-                continue
-            if tok in _SEPARATORS or (tok and set(tok) <= {"&", "|", ";"}):
-                if current:
-                    segments.append(current)
-                    current = []
-                continue
-            current.append(tok)
-        if current:
-            segments.append(current)
-        return segments
+        """Tokenize and split into per-command segments (see shell_parse.split_segments)."""
+        return split_segments(command)
 
     def _validate_segment(self, segment: Union[str, List[str]],
                           blocklist_only: bool = False) -> Tuple[bool, str]:

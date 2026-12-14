@@ -124,8 +124,9 @@ class ModelPolicyIsTheSourceOfTruth(unittest.TestCase):
         "loop-operator": "sonnet",
         "opensource-sanitizer": "sonnet", "performance-optimizer": "sonnet",
         "refactor-cleaner": "sonnet",
-        "reviewer": "sonnet",
-        # plan critics (2026-11-05): same tier as reviewer, which they run beside in /review.
+        # reviewer: moved to most-capable 2026-12-09 (owner decision: a weaker reviewer is the risky case; see plan-reviewer-opus).
+        "reviewer": "opus",
+        # plan critics (2026-11-05): stay sonnet - advisory only, effort low; the reviewer moved up without them.
         "plan-design-critic": "sonnet", "plan-readiness-critic": "sonnet",
         # plan-implementer: scoped /implement delegate (plan-implement-subagent).
         "plan-implementer": "sonnet",
@@ -160,11 +161,9 @@ class ChangingAModelIsAOneLineEdit(unittest.TestCase):
 
         result = run(self.tree.script)
         self.assertEqual(result.returncode, 0, result.stderr)
-        # planner is the only most-capable role in the subset; it moved.
+        # planner and reviewer are the most-capable roles in the subset; both moved.
         self.assertEqual(frontmatter_model(self.tree.agent("planner")), fast)
-        # ...and the others did not.
-        self.assertEqual(frontmatter_model(self.tree.agent("reviewer")),
-                         policy["capability_tiers"]["balanced"]["model"])
+        self.assertEqual(frontmatter_model(self.tree.agent("reviewer")), fast)
 
     def test_check_detects_frontmatter_edited_behind_the_policys_back(self):
         self.tree.write_policy(subset_policy(self.AGENTS))
@@ -289,7 +288,7 @@ class MalformedPolicyFailsClosed(unittest.TestCase):
         with open(malformed, encoding="utf-8") as handle:
             text = handle.read()
         with open(malformed, "w", encoding="utf-8") as handle:
-            handle.write(text.replace("model: sonnet\n", "", 1))
+            handle.write(text.replace("model: opus\n", "", 1))
 
         result = run(self.tree.script)
         self.assertEqual(result.returncode, 1, result.stdout)

@@ -20,7 +20,7 @@ python3 scripts/gen-docs.py --check # docs-drift gate (counts)
 python3 scripts/gen-registry.py --check # registry-drift gate
 python3 scripts/gen-model-policy.py --check # model-policy gate
 python3 scripts/check-context-floor.py --check # context budget (CLAUDE.md counts x4)
-python3 scripts/gen-plan-index.py --check # post-commit
+python3 scripts/gen-plan-index.py --check # plan tree
 shellcheck install.sh .claude/hooks/*.sh # shell lint
 ck doctor --strict # installed-tree health
 ```
@@ -35,7 +35,7 @@ ck doctor --strict # installed-tree health
 - **Review:** findings need file:line + severity + suggested fix; per-asset checklists in [.ai/REVIEW_GUIDE.md](.ai/REVIEW_GUIDE.md); verify claims by executing, never by trusting prose.
 - **Refactor:** preserve behavior, prove it with the suite; risk-ordered batches; when renaming an asset, update every reference (registry, coordinator routing, QUICK_START, INVOCATION, docs).
 - **Debug:** `.claude/hooks/hooks.log` → `ck doctor --strict` → the matching test file; recipes in [.ai/DEBUGGING_GUIDE.md](.ai/DEBUGGING_GUIDE.md).
-- **Docs:** counts only via gen-docs; CHANGELOG `[Unreleased]` for user-visible changes; audience split is strict (docs/ = users, .ai/ = maintainers); update [SESSION_STATE](.ai/SESSION_STATE.md) + [CHANGELOG_AI](.ai/CHANGELOG_AI.md) before ending a work period.
+- **Docs:** counts only via gen-docs; `changelog.d/` file for user-visible changes; audience split is strict (docs/ = users, .ai/ = maintainers); update [SESSION_STATE](.ai/SESSION_STATE.md) + [CHANGELOG_AI](.ai/CHANGELOG_AI.md) before ending a work period.
 - **Commit:** conventional commits (`type(scope): subject`), one concern per commit, `Co-Authored-By:` line for AI work. Only commit when the DoD gate passes.
 - **Communicate:** concise, evidence-first; paste command output for claims; surface open decisions instead of deciding them (releases, deletions, plugin bet are owner-gated).
 
@@ -52,7 +52,7 @@ ck doctor --strict # installed-tree health
 
 ## Definition of Done
 
-Every command above passes · behavioral coverage for the change · CHANGELOG + docs updated · conventional commit · evidence recorded. Checklists: [.ai/CHECKLISTS.md](.ai/CHECKLISTS.md).
+Every command above passes · behavioral coverage for the change · changelog.d + docs updated · conventional commit · evidence recorded. Checklists: [.ai/CHECKLISTS.md](.ai/CHECKLISTS.md).
 
 ## Quality gates (the product's own)
 

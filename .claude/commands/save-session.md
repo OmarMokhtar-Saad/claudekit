@@ -69,6 +69,10 @@ Next: <the single next action>
 <anything a fresh agent needs to know that isn't in the code>
 ```
 
+### Step 2b: Write the Handoff Receipt
+
+Run `python3 -m claudekit.handoff_receipt write --goal "<task>" --status IN_PROGRESS --verify "<cmd>" --next "<action>"` (add `--plan-path`/`--plan-step` with a plan). It writes `.claude/session-receipt.json`, refuses invalid receipts, never runs verify.
+
 ### Step 3: Archive (if --archive flag)
 
 ```bash

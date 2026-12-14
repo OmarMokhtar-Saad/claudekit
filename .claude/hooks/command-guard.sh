@@ -116,8 +116,8 @@ fi
 # token sits mid-sentence. Anchoring also keeps a legacy validator that reports
 # violations with rc 1 from being walked through the same way.
 if [ "$RC" -ne 0 ] && [ "$RC" -ne 2 ] && [ "$RC" -ne 127 ] \
-        && printf '%s\n' "$ERR" | grep -qE \
-            '^(Traceback \(most recent call last\):|[A-Za-z_.]*(ModuleNotFoundError|ImportError): )'; then
+        && grep -qE \
+            '^(Traceback \(most recent call last\):|[A-Za-z_.]*(ModuleNotFoundError|ImportError): )' <<< "$ERR"; then
     hlog "WARN" "validator CRASHED (rc=$RC) — treating as unavailable, command NOT checked"
     printf 'command-guard: the validator crashed rather than returning a verdict, so this command was NOT checked.\n' >&2
     printf 'This is a BROKEN TOOL, not a policy refusal. Repair the claudekit-agents install (`ck doctor`), or set ECC_HOOK_PROFILE=strict to block instead.\n' >&2

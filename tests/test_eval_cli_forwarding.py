@@ -58,6 +58,15 @@ def test_forwards_validate_oracle(captured):
     assert "--validate-oracle" in captured[0]
 
 
+def test_forwards_prereg_flags(captured):
+    assert _run(["--prereg", "p.json", "--prereg-lock", "s.json",
+                 "--prereg-verify", "r.json"]) == 0
+    argv = captured[0]
+    for flag, value in (("--prereg", "p.json"), ("--prereg-lock", "s.json"),
+                        ("--prereg-verify", "r.json")):
+        assert argv[argv.index(flag) + 1] == value
+
+
 def test_existing_flags_unchanged(captured):
     assert _run(["--list", "--dry-run", "--only", "x"]) == 0
     argv = captured[0]
@@ -81,3 +90,14 @@ def test_dry_run_trials_json_end_to_end():
     assert proc.returncode == 0, proc.stderr
     # --dry-run prints a text summary and ignores --json (run-evals.py:712); no model call.
     assert "No agents were run" in proc.stdout
+
+
+def test_forwards_k(captured):
+    assert _run(["--k", "5"]) == 0
+    argv = captured[0]
+    assert argv[argv.index("--k") + 1] == "5"
+
+
+def test_k_omitted_not_forwarded(captured):
+    assert _run(["--dry-run"]) == 0
+    assert "--k" not in captured[0]

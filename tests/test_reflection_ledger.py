@@ -794,3 +794,23 @@ class TestReceiptToLedgerBridge:
         monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(root))
         assert ref.bridge_receipt_to_ledger({"failedAssumption": "x"}) is False
 
+
+
+class TestSuiteNeverWritesTheRealLedger:
+    """Guard: `reflection_env` must point the project root away from the real repo, or an
+    accepted receipt bridges into the tracked `.claude/knowledge/issues/` tree."""
+
+    def test_reflection_env_pins_the_project_root_to_tmp(self, ref, tmp_path):
+        root = ref.project_root()
+        real = Path(__file__).resolve().parent.parent
+        assert root != real and tmp_path in root.parents
+        assert not root.joinpath(*ref._ISSUES_REL).exists()
+
+    def test_the_tracked_issue_entries_are_unchanged_by_a_filed_receipt(self, ref):
+        real = Path(__file__).resolve().parent.parent / ".claude" / "knowledge" / "issues"
+        before = {p.name: p.read_bytes() for p in real.glob("reflection-*.md")}
+        assert ref.bridge_receipt_to_ledger(
+            {"failedAssumption": "REPLACE - the belief the run refuted, in one sentence"}
+        ) is False
+        after = {p.name: p.read_bytes() for p in real.glob("reflection-*.md")}
+        assert before == after

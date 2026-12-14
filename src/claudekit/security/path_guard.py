@@ -30,7 +30,15 @@ PROTECTED_PATTERNS = {
     ".git/config", ".git/HEAD", ".git/index",
     ".ssh/", ".gnupg/", ".aws/credentials",
     ".env", ".env.local", ".env.production",
+    ".env.*", ".envrc", ".npmrc", ".pypirc", ".netrc",
+    "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
+    ".kube/", ".aws/config",
+    ".git/hooks/", ".github/workflows/",
+    ".claude/settings.json", ".claude/settings.local.json",
 }
+
+# `.env.*` templates that carry no secrets stay writable (final component only).
+_ENV_TEMPLATE_SUFFIXES = (".example", ".sample", ".template", ".dist")
 
 
 class PathGuard:
@@ -114,24 +122,40 @@ class PathGuard:
 
     @staticmethod
     def _matches_protected(pattern: str, rel_path: str) -> bool:
-        """Component-level match of a protected pattern against a path.
+        """Component-level, case-insensitive match of a pattern against a path.
 
         Substring matching (the old `pattern in rel_path`) blocked innocent
         names like `my.envelope.txt`; this matches whole components instead.
+        Wildcards are honoured per component via fnmatch.
         """
-        parts = PurePath(rel_path).parts
+        parts = [p.lower() for p in PurePath(rel_path).parts]
+        trailing = pattern.endswith("/")
+        pat = pattern.lower().rstrip("/")
+        pat_parts = PurePath(pat).parts
+        n = len(pat_parts)
+        if n == 0 or not parts:
+            return False
 
-        if pattern.endswith("/"):
-            # Directory component appearing anywhere (e.g. ".ssh/").
-            comp = pattern.rstrip("/")
-            return comp in parts
+        def comp_match(part: str, idx: int, pp: str) -> bool:
+            if not fnmatch.fnmatchcase(part, pp):
+                return False
+            # `.env.*` exempts template names, on the final component only.
+            if pp == ".env.*" and idx == len(parts) - 1:
+                return not part.endswith(_ENV_TEMPLATE_SUFFIXES)
+            return True
 
-        if "/" in pattern:
-            # Consecutive component sequence (e.g. ".git/config").
-            pat_parts = PurePath(pattern).parts
-            n = len(pat_parts)
-            return any(parts[i:i + n] == pat_parts for i in range(len(parts) - n + 1))
+        if n == 1:
+            if trailing:
+                # Directory component anywhere except as the last part.
+                return any(comp_match(parts[i], i, pat_parts[0])
+                           for i in range(len(parts) - 1))
+            return any(comp_match(part, i, pat_parts[0]) for i, part in enumerate(parts))
 
-        # Single component: fnmatch each path component (literal unless the
-        # pattern itself contains wildcards).
-        return any(fnmatch.fnmatch(part, pattern) for part in parts)
+        # Multi-part: slide a window over the components.
+        last = len(parts) - n + 1
+        for i in range(max(last, 0)):
+            if all(comp_match(parts[i + j], i + j, pat_parts[j]) for j in range(n)):
+                if trailing and i + n >= len(parts):
+                    continue
+                return True
+        return False

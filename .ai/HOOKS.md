@@ -1,6 +1,6 @@
 # Hooks Catalog
 
-19 hook scripts in `.claude/hooks/` + `lib.sh`, wired through `.claude/settings.json` (the **only** place hooks are registered — `hooks/config.json` is legacy for hook definitions but remains the live source of `project.*` commands: `build_cmd`, `test_cmd`, `lint_cmd`, `coverage_cmd`). User-facing doc: `docs/HOOKS.md`. Template hooks (installable extras) live in `templates/hooks/`.
+19 hook scripts in `.claude/hooks/` + `lib.sh`, wired through `.claude/settings.json` (the **only** place hooks are registered — `hooks/config.json` is legacy for hook definitions but remains the live source of `project.*` commands: `build_cmd`, `test_cmd`, `lint_cmd`, `coverage_cmd`). User-facing doc: `docs/HOOKS.md`. Opt-in hooks (auto-checkpoint, check-comment-replacement, post-implement) live in `.claude/hooks/` and ship UNWIRED (see `UNWIRED` in `tests/test_structure.py`).
 
 ## Contract
 
@@ -63,6 +63,7 @@ sequenceDiagram
 | `post-edit-diagnostics.py` | PostToolUse `Edit\|Write\|MultiEdit`, advisory: runs ruff (concise) on the edited file, at most 2000 chars of `additionalContext`, fail-open. Wired in `settings.json` (matcher `"Edit|Write"`). |
 | `loop-detect.py` | PostToolUse (all tools), advisory: warns on the 3rd identical call within the last 20; state in `.claude/runtime/loop-detect-<session>.json`. Wired in `settings.json`. |
 | `brief-contract-gate.py` | PreToolUse `Agent\|Task` via the dispatch registry (`dispatch-registry.json:61`); blocks only under the `strict` profile; exempts `plan-design-critic` and `plan-readiness-critic`. |
+| `retry-receipt-gate.py` | PreToolUse `Agent\|Task`; ships UNWIRED (owner adds the dispatch-registry row); blocks under every profile a redo/retry brief with no `Live state:` receipt. Ported from ChaosEngine VERIFY-DROPPED. |
 
 **Pointer-then-read (E5).** The memory store is capped (`MAX_STORE_BYTES=262144`); older entries move to
 `entries.archive.jsonl`. Keep pointers (ids, titles) in context and read the full entry on demand instead of loading
@@ -96,7 +97,7 @@ Inline settings.json snippets also log SubagentStop and PostToolUseFailure event
 
 `hooks.log` (all hook activity — first stop when debugging), `cost-tracker.log`, `edited-files.log`, `compact-counter.txt`. Historic leak: a 159 KB hooks.log was once committed (audit item 24); keep logs out of git.
 
-## Template hooks (`templates/hooks/`, opt-in installs)
+## Opt-in hooks (shipped in `.claude/hooks/`, UNWIRED)
 
 `auto-checkpoint.sh` (periodic stash checkpoints — records stash SHAs, not `stash@{0}`), `file-guard.sh`, `prompt-injection-scanner.sh` (standalone ancestors of the wired gate hooks), `check-comment-replacement.sh` (blocks the "replaced code with a comment" anti-pattern).
 

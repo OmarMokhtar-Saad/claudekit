@@ -11,11 +11,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   security-scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -23,26 +30,30 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
-        run: pip install bandit safety
+        run: pip install bandit==1.9.4 pip-audit==2.10.1
 
       - name: Run Bandit security scan
-        run: bandit -r .claude/operations/scripts/ src/ -f json -o bandit-report.json || true
+        run: |
+          # MEDIUM+ only (-ll); the reviewed baseline holds the accepted findings.
+          BASELINE=""
+          if [ -f .bandit-baseline.json ]; then BASELINE="-b .bandit-baseline.json"; fi
+          bandit -r .claude/operations/scripts/ src/ -ll -f json -o bandit-report.json $BASELINE
 
       - name: Check for known vulnerabilities
-        run: safety check --json --output safety-report.json 2>/dev/null || true
+        # safety check is deprecated and needs an account; pip-audit scans the pinned test deps.
+        # Ignored ids (pins live in tests/requirements.txt, outside the P2 plan): bump the pins
+        # and drop these ignores by 2027-03-01: PYSEC-2026-1845 (pytest<9.0.3),
+        # PYSEC-2026-3447 and GHSA-xmj3-9gf7-h52w (setuptools<84.1.0).
+        run: >-
+          pip-audit -r tests/requirements.txt --disable-pip -f json -o safety-report.json
+          --ignore-vuln PYSEC-2026-1845 --ignore-vuln PYSEC-2026-3447
+          --ignore-vuln GHSA-xmj3-9gf7-h52w
 
       - name: Upload security reports
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: security-reports
           path: |
             bandit-report.json
             safety-report.json
-
-      - name: Validate shell scripts
-        run: |
-          sudo apt-get install -y shellcheck
-          shellcheck install.sh
-          for f in .claude/hooks/*.sh; do
-            shellcheck "$f"
-          done

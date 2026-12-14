@@ -14,14 +14,39 @@ lock tests ask for that explicitly with ``locked=True``.
 The module is Python 3.9-compatible. Test files import the `wt_env` fixture from here.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import List, Optional
 
 import pytest
+
+
+def _git_version():
+    out = subprocess.run(["git", "--version"], capture_output=True, text=True).stdout
+    m = re.search(r"(\d+)\.(\d+)", out)
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+
+def _merge_tree_supported():
+    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+    with tempfile.TemporaryDirectory() as d:
+
+        def g(*a):
+            return subprocess.run(["git", *a], cwd=d, env=env, capture_output=True, text=True)
+
+        g("init", "-q")
+        g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-q", "-m", "x")
+        return g("merge-tree", "--write-tree", "HEAD", "HEAD").returncode == 0
+
+
+requires_merge_tree = pytest.mark.skipif(
+    not _merge_tree_supported(), reason="git >= 2.38 (merge-tree --write-tree)"
+)
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / ".claude" / "operations" / "scripts" / "worktree-manager.py"

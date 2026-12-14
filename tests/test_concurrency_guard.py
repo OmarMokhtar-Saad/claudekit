@@ -11,11 +11,14 @@ the adversarial review of the first (regex-based) implementation, which this fil
 predecessor passed while the hook was broken. Do not thin the lists.
 """
 
+import contextlib
+import io
 import json
 import os
 import re
 import shlex
 import subprocess
+import sys
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
@@ -650,7 +653,43 @@ EXPECTED_CONSTANTS = {
 }
 
 
-def run_guard(command, profile="standard", extra_env=None, raw=None, unset_profile=False):
+_SCRATCH = []
+
+
+def _default_cwd():
+    """A single-worktree scratch repo, so verdicts never depend on the developer's REPO."""
+    import tempfile
+    if not _SCRATCH:
+        d = Path(tempfile.mkdtemp(prefix="cg-scratch-"))
+        subprocess.run(["git", "init", "-q", str(d)], check=True)
+        _SCRATCH.append(d)
+    return _SCRATCH[0]
+
+
+def _run_in_process(payload, env, cwd):
+    """What `python3 concurrency-guard.py` does, without starting an interpreter per case."""
+    out, err = io.StringIO(), io.StringIO()
+    saved_env, saved_cwd, saved_stdin = dict(os.environ), os.getcwd(), sys.stdin
+    try:
+        os.environ.clear()
+        os.environ.update(env)
+        os.chdir(cwd)
+        sys.stdin = io.StringIO(payload)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = guard.main()
+    finally:
+        sys.stdin = saved_stdin
+        os.chdir(saved_cwd)
+        os.environ.clear()
+        os.environ.update(saved_env)
+    return subprocess.CompletedProcess([GUARD], code, out.getvalue(), err.getvalue())
+
+
+def run_guard(command, profile="standard", extra_env=None, raw=None, unset_profile=False,
+              cwd=None):
+    """Plain commands run in-process; a case with its own payload, env or cwd, or with no
+    profile, runs the real hook process, so the entry point, exit code and streams stay
+    covered end to end."""
     payload = raw if raw is not None else json.dumps(
         {"tool_name": "Bash", "tool_input": {"command": command}}
     )
@@ -663,10 +702,12 @@ def run_guard(command, profile="standard", extra_env=None, raw=None, unset_profi
     env["LOG_FILE"] = os.environ.get("PYTEST_GUARD_LOG", "/dev/null")
     if extra_env:
         env.update(extra_env)
+    if raw is None and not extra_env and not unset_profile and cwd is None:
+        return _run_in_process(payload, env, str(_default_cwd()))
     return subprocess.run(
         ["python3", str(HOOKS / GUARD)],
         input=payload, capture_output=True, text=True,
-        cwd=str(REPO), env=env, timeout=30,
+        cwd=str(cwd or _default_cwd()), env=env, timeout=30,
     )
 
 
@@ -2853,3 +2894,17 @@ class TestHeredocBodiesAreDataNotCommands:
         # Binds the `<<<` guard: mistaking a here-string for a heredoc invents a marker
         # that never terminates, which fails CLOSED and blocks innocent commands.
         assert run_guard(command).returncode == 0, command
+
+
+class TestStateAwareDefaultCwd:
+    def test_default_cwd_is_not_the_repo(self):
+        assert REPO not in _default_cwd().parents and _default_cwd() != REPO
+
+    def test_same_command_flips_on_repository_state(self, tmp_path):
+        sys.path.insert(0, str(REPO / "tests"))
+        from _git_state_fixtures import make_repo, stash
+        r = make_repo(tmp_path)
+        stash(r["a"])
+        p = run_guard("git stash pop", cwd=r["b"])
+        assert p.returncode == 2 and "stash-foreign" in p.stderr
+        assert run_guard("git stash pop").returncode == 0

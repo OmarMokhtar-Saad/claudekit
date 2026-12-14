@@ -15,7 +15,15 @@ import os
 import shutil
 import subprocess
 
-from _worktree_fixtures import WtEnv, git, seam_script
+import pytest
+from _worktree_fixtures import (
+    WtEnv,
+    _git_version,
+    _merge_tree_supported,
+    git,
+    requires_merge_tree,
+    seam_script,
+)
 
 
 def kept_reason(proc, name):
@@ -30,6 +38,15 @@ def registry_slugs(env):
     return [e["slug"] for e in json.loads(raw)["worktrees"]] if raw else []
 
 
+@pytest.mark.skipif(
+    _git_version() < (2, 38) or bool(os.environ.get("CK_OLD_GIT_SIM")),
+    reason="needs a real git >= 2.38 (skipped on old git and under the CK_OLD_GIT_SIM shim run)",
+)
+def test_probe_true_on_modern_git():
+    """A broken probe must fail here, not silently skip every merge-tree test."""
+    assert _merge_tree_supported() is True
+
+
 class TestMergeDetection:
     def test_H02_merge_commit_is_detected(self, wt_env):
         wt_env.make_wt("a", commits=2)
@@ -38,6 +55,7 @@ class TestMergeDetection:
         assert proc.returncode == 0, proc.stderr
         assert not wt_env.wt("a").exists() and not wt_env.branch_exists("agent/a")
 
+    @requires_merge_tree
     def test_H03_squash_merge_of_several_commits_is_detected(self, wt_env):
         wt_env.make_wt("a", commits=3)
         wt_env.merge_squash("a")
@@ -126,6 +144,7 @@ class TestMergeDetection:
 
 
 class TestReapHappyPath:
+    @requires_merge_tree
     def test_H06_reaps_merged_and_keeps_unmerged(self, wt_env):
         wt_env.make_wt("a", commits=1)
         wt_env.make_wt("b", commits=1)
@@ -210,6 +229,7 @@ class TestReapHappyPath:
 
 
 class TestNegativeAndSafety:
+    @requires_merge_tree
     def test_N06_unmerged_is_kept_with_exit_zero(self, wt_env):
         path = wt_env.make_wt("c", commits=1)
         proc = wt_env.mgr("reap", "--yes")
@@ -217,6 +237,7 @@ class TestNegativeAndSafety:
         assert kept_reason(proc, "c") == "unmerged"
         assert path.exists()
 
+    @requires_merge_tree
     def test_N07_merged_into_local_main_only_is_not_on_origin(self, wt_env):
         path = wt_env.make_wt("a", commits=1)
         wt_env.git("merge", "-q", "--no-ff", "-m", "local only", "agent/a")
@@ -344,6 +365,7 @@ class TestNegativeAndSafety:
         else:
             assert not wt_env.branch_exists("agent/agent-sm")
 
+    @requires_merge_tree
     def test_N20_primary_on_a_feature_branch_does_not_change_the_proof(self, wt_env):
         wt_env.git("checkout", "-q", "-b", "side")
         wt_env.make_wt("a", commits=1)

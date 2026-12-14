@@ -125,12 +125,25 @@ def _repo_root() -> Path:
 
 
 def _load(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
+    """Load `path` as package-like module `name` so relative sibling imports resolve."""
+    _purge(name)
+    spec = importlib.util.spec_from_file_location(
+        name, path, submodule_search_locations=[str(Path(path).parent)])
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot import {path}")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        _purge(name)
+        raise
     return module
+
+
+def _purge(name: str) -> None:
+    for key in [k for k in sys.modules if k == name or k.startswith(name + ".")]:
+        del sys.modules[key]
 
 
 def _git(repo_root: Path, *args: str) -> Optional[str]:
@@ -188,6 +201,33 @@ def _baseline_source(ref: str, repo_root: Path) -> Optional[str]:
     return result.stdout
 
 
+_REL_IMPORT_RE = re.compile(r"^from \.(\w+) import", re.MULTILINE)
+
+
+def _baseline_siblings(ref: str, root: Path) -> Dict[str, str]:
+    """Sibling modules the baseline entry file imports (transitively), found by import.
+
+    An old monolith has no relative imports, so the result is empty. A relative import whose
+    file is missing at REF raises, so `run()` reports `skipped` rather than a silent pass."""
+    entry = _baseline_source(ref, root)
+    found: Dict[str, str] = {}
+    pending = _REL_IMPORT_RE.findall(entry or "")
+    seen = set(pending)
+    while pending:
+        name = pending.pop()
+        rel = str(Path(MODULE_PATH).parent / f"{name}.py")
+        result = subprocess.run(["git", "show", f"{ref}:{rel}"],
+                                capture_output=True, text=True, cwd=root)
+        if result.returncode != 0:
+            raise RuntimeError(f"baseline sibling {name} ({rel}) is missing at {ref}")
+        found[name] = result.stdout
+        for nxt in _REL_IMPORT_RE.findall(result.stdout):
+            if nxt not in seen:
+                seen.add(nxt)
+                pending.append(nxt)
+    return found
+
+
 # One trigger per DANGEROUS_PATTERNS label. Combinatorics over ALPHABET reach exactly ONE of
 # the twenty-seven, so without these a change deleting sixteen dangerous patterns passed the gate -
 # measured in review, not hypothesised. `test_every_dangerous_pattern_has_a_probe` fails when a
@@ -221,6 +261,15 @@ PATTERN_PROBES = [
     "node -e 'require(\"fs\").rmSync(\"x\")'",
     "find . -ok rm {} ;",
     "git branch -D main",
+    "echo x >| /etc/passwd",
+    "echo x >| /dev/sda",
+    "find . -fprint /tmp/x",
+    "git checkout -f main",
+    "git rebase -x id main",
+    "git submodule foreach id",
+    "git diff --ext-diff",
+    "git -c core.pager=sh log",
+    "git config core.hooksPath /tmp/h",
 ]
 
 
@@ -318,6 +367,8 @@ def run(baseline_ref: str, max_len: int, repo_root: Path) -> Dict[str, object]:
         baseline_path = Path(tmp) / "cv_baseline.py"
         baseline_path.write_text(source)
         try:
+            for sib_name, sib_text in _baseline_siblings(baseline_ref, repo_root).items():
+                (Path(tmp) / f"{sib_name}.py").write_text(sib_text)
             report = compare(baseline_path, repo_root / MODULE_PATH, max_len)
         except Exception as exc:  # noqa: BLE001 - the baseline is the untrusted side here
             # A baseline that cannot be imported or constructed (syntax error at that commit, a

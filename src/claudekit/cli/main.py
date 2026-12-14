@@ -2,6 +2,8 @@
 """ClaudeKit CLI — manage your ClaudeKit installation."""
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import re
@@ -291,7 +293,8 @@ def _check_config_schema(data, check):
         import jsonschema
     except ImportError:
         check(label, "warn",
-              "jsonschema not installed - run: pip install 'claudekit-agents[validation]'")
+              "jsonschema not installed - run: pip install 'claudekit-agents[validation]'",
+              fix_cmd="pip install 'claudekit-agents[validation]'")
         return
     try:
         schema = json.loads(schema_path.read_text())
@@ -443,9 +446,18 @@ def cmd_doctor(args) -> int:
     line and it is the LAST line of stdout.
     """
     root = os.path.abspath(getattr(args, "path", ".") or ".")
+    as_json = bool(getattr(args, "json", False))
     if not os.path.isdir(root):
-        print(f"{C.RED}[x]{C.NC} Not a directory: {root}", file=sys.stderr)
+        if as_json:
+            from claudekit.cli import doctor_report
+            print(json.dumps(doctor_report.error_report(
+                f"Not a directory: {root}", version=__version__, root=root),
+                             indent=2, sort_keys=True))
+        else:
+            print(f"{C.RED}[x]{C.NC} Not a directory: {root}", file=sys.stderr)
         return 1
+    if as_json:
+        return _doctor_json(args, root)
     tally: dict = {}
     # Every check is written against the cwd; running them from PATH keeps them all
     # honest at once instead of threading a root through each one.
@@ -456,6 +468,32 @@ def cmd_doctor(args) -> int:
     finally:
         os.chdir(prev)
     print(_doctor_verdict(rc, tally))
+    return rc
+
+
+def _doctor_json(args, root: str) -> int:
+    """`doctor --json`: run the same checks, capture every human line into `log`."""
+    from claudekit.cli import doctor_report
+    tally: dict = {}
+    buf = io.StringIO()
+    prev = os.getcwd()
+    os.chdir(root)
+    try:
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            rc = _doctor_checks(args, tally)
+    except Exception as exc:  # noqa: BLE001 - JSON mode reports, never a traceback
+        print(json.dumps(doctor_report.error_report(
+            f"doctor failed: {exc}", buf.getvalue().splitlines(),
+            version=__version__, root=root),
+            indent=2, sort_keys=True))
+        return 1
+    finally:
+        os.chdir(prev)
+    report = doctor_report.build_report(
+        tally.get("records", []), tally, root, __version__,
+        getattr(args, "strict", False), getattr(args, "min_score", None), rc,
+        _doctor_verdict(rc, tally), buf.getvalue().splitlines())
+    print(json.dumps(report, indent=2, sort_keys=True))
     return rc
 
 
@@ -495,6 +533,9 @@ def _doctor_checks(args, tally):
         fail --strict (the absence it reports is by design).
         """
         nonlocal checks_passed, checks_failed, checks_warned, checks_skipped
+        kind = condition if (condition is True or condition in ("skip", "warn")) else False
+        tally.setdefault("records", []).append(
+            {"name": name, "condition": kind, "detail": fix_hint, "fix_cmd": fix_cmd})
         if condition is True:
             ok(name)
             checks_passed += 1
@@ -928,6 +969,17 @@ def _doctor_checks(args, tally):
               f"ejected from v{_ej.get('ejected_from_version', '?')} "
               f"on {_ej.get('ejected_utc', '?')} — `ck update` re-adopts it")
 
+    # Instruction conflicts: CLAUDE.md, skills and agents that contradict a gate.
+    from claudekit import instruction_conflicts
+    _ic_hits = instruction_conflicts.scan_project(Path("."))
+    if _ic_hits:
+        _ic = _ic_hits[0]
+        check(f"Instruction conflicts: {len(_ic_hits)} line(s) contradict a gate", "warn",
+              f"{_ic.path}:{_ic.line} [{_ic.rule_id}] {_ic.rule}; {_ic.fix} "
+              "(all hits: python3 -m claudekit.instruction_conflicts)")
+    else:
+        check("Instruction conflicts: none", True)
+
     # Agent memory: an agent declaring `memory: project` reads
     # .claude/agent-memory/<agent>/MEMORY.md. A missing file is silence, not an
     # error, so without this check the feature can be dead fleet-wide unnoticed.
@@ -1084,7 +1136,8 @@ def _doctor_checks(args, tally):
     # was skipped is absent on the --full install whose 95 is the actual puzzle.
     _applicable = checks_passed + checks_warned + checks_failed
     tally.update(passed=checks_passed, warned=checks_warned,
-                 failed=checks_failed, applicable=_applicable, score=score)
+                 failed=checks_failed, applicable=_applicable, score=score,
+                 skipped=checks_skipped)
     print(f"  Readiness: {score}/100 "
           f"({_applicable} applicable, {checks_skipped} not)")
     print(f"{'='*40}\n")
@@ -2284,8 +2337,10 @@ def cmd_eval(args):
             cmd.append(f"--{flag}")
     if getattr(args, "validate_oracle", False):
         cmd.append("--validate-oracle")
-    for flag, attr in (("--inject", "inject"), ("--trials", "trials"),
-                       ("--model", "model"), ("--idle-timeout", "idle_timeout")):
+    for flag, attr in (("--inject", "inject"), ("--trials", "trials"), ("--k", "k"),
+                       ("--model", "model"), ("--idle-timeout", "idle_timeout"),
+                       ("--prereg", "prereg"), ("--prereg-lock", "prereg_lock"),
+                       ("--prereg-verify", "prereg_verify")):
         value = getattr(args, attr, None)
         if value is not None:
             cmd.extend([flag, str(value)])
@@ -2437,8 +2492,12 @@ def cmd_decide(args):
                 for r in dec.load_store(st):
                     print(f"{r['id']}\t{r['status']}\t{r['title']}")
         elif args.action == "match":
+            text = args.text or args.id or ""
+            if not (args.path or text):
+                err("decide match: give --text/<text> or --path")
+                return 1
             hits = dec.match(dec.load_store(store), dec.load_store(gstore),
-                             args.path or "", args.text or "", args.max)
+                             args.path or "", text, args.max)
             if args.json:
                 print(json.dumps([{k: h[k] for k in ("id", "title", "scope")} for h in hits]))
             else:
@@ -3008,6 +3067,9 @@ def main():
     p.add_argument("--min-score", type=int, metavar="N",
                    help="Exit 1 if the readiness score is below N "
                         "(a floor above 100 always fails, by design)")
+    p.add_argument("--json", action="store_true",
+                   help="Emit machine-readable checks as one JSON object on stdout "
+                        "(exit code unchanged)")
 
     # flow
     p = sub.add_parser("flow", help="headless planner -> review -> record, with per-phase usage")
@@ -3092,10 +3154,17 @@ def main():
                    choices=("timeout", "truncation", "malformed_tool_call", "refusal"),
                    help="Inject a fault into the run")
     p.add_argument("--trials", type=int, metavar="N", help="Trials per eval")
+    p.add_argument("--k", type=int, metavar="N", help="pass@k sample size")
     p.add_argument("--model", metavar="M", help="Model for the eval agent")
     p.add_argument("--idle-timeout", dest="idle_timeout", type=int, metavar="S",
                    default=None, help="Idle timeout in seconds (default: off)")
     p.add_argument("--json", action="store_true", help="Machine-readable output")
+    p.add_argument("--prereg", metavar="RECORD",
+                   help="Compare a live run to a pre-registration record")
+    p.add_argument("--prereg-lock", dest="prereg_lock", metavar="SPEC",
+                   help="Write a hashed pre-registration record from a spec file")
+    p.add_argument("--prereg-verify", dest="prereg_verify", metavar="REPORT",
+                   help="Flag post-run edits to a pre-registration (report JSON)")
     p.add_argument("--validate-oracle", dest="validate_oracle", action="store_true",
                    help="Check each eval's oracle solution passes its own checks")
 

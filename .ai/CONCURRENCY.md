@@ -78,6 +78,11 @@ scoped alternative:
 | `clean -f` / `--force` / `-i` / `--interactive` (any cluster; `-n` / `--dry-run` exempt) — `-i` satisfies git's requireForce exactly as `-f` does and deletes as much: `printf '1\n' \| git clean -i` removed both of another session's untracked files at rc 0 with no `-f` anywhere | delete the files you created |
 | `commit --interactive` (long spelling only) — it runs the same interactive-add loop as `git add -i` and then COMMITS; verified, both sessions' files landed in one commit. `commit -i` is `--include`, which takes paths and is scoped by them | `git add <paths>` then `git commit` |
 | `stash` bare / `stash push` (unscoped) / `save` / `clear` | commit to your own branch |
+| `stash pop\|apply\|drop\|branch` of an entry made on ANOTHER branch (rule `stash-foreign`; >1 worktree; `git_state.py` reads the stash subject) | `git stash list`, then `git stash pop stash@{N}` for your own branch's entry |
+| `rebase` while another worktree's HEAD holds an unpushed commit of the branch being rewritten (`rebase-dependent`; control forms `--abort`/`--continue`/... allowed) | land or merge the dependent branch first, or rebase a copy (repos with no remote-tracking ref skip this probe) |
+| `branch -D`/`-f`, `-M`/`-C`/`-m -f` onto an existing branch, `checkout -B`, `switch -C`, `update-ref -d refs/heads/..`, `push .`/`fetch .` with a forced (`+`, `-f`, `--force*`) or delete refspec, on a branch holding commits no other branch or remote has (`branch-unpushed-destroy`; `-n`/`--dry-run` exempt) | push it, merge it, or `git branch -m b b-keep` |
+| any of the three after `cd`/`pushd`/`popd`/`chdir` in the same command (`state-cwd-changed`; the guard cannot track the new directory) | `git -C <dir> <command>` |
+| git state unreadable or `git_state.py` missing (`state-unreadable`, fail closed) | repair the install; `CK_ALLOW_BROAD_GIT=1` as a last resort |
 | `rm` with a tree-wide pathspec | `git rm path/to/file` |
 | `worktree remove --force` | let the owning session close its own worktree |
 
@@ -566,6 +571,10 @@ row of the table fails between two and seven cases; the `add` row is canaried at
 `""` because `-A`/`-u` there must stay a cluster.
 
 ## Residuals — it is a speed bump, not a sandbox
+
+- **P4 state-rule residuals (documented, not guarded):** `update-ref <ref> <sha>` (move); `update-ref --stdin` is denied while any local branch holds unpushed-only commits (`test_git_state_residuals.py`); `pull --rebase`; `commit --amend`; `xargs git branch -D`; `$(...)` branch names; `push -o x .` option-value forms (the self-target must be the first operand, exactly `.`); a squash-merged branch whose remote branch was deleted is denied BY DESIGN (a per-commit `git cherry` cannot see a squash; confirm on the remote, then `CK_ALLOW_BROAD_GIT=1`); dependent stacks in a repo with no remote-tracking ref, a configured-but-never-fetched remote, or a fully pruned remote skip the rebase probe (`unpushed` is undefined there); inline `CK_ALLOW_BROAD_GIT=1` self-bypass (pre-existing). The state directory is the hook payload `cwd` when it is an absolute directory inside a repo, else `CLAUDE_PROJECT_DIR`, else the process cwd.
+
+- **State rules (P4)** read real git state via the sibling `git_state.py`. Over-blocks, accepted: a stash entry owned by another branch is denied even when that branch is gone or the move is deliberate, and free-form `git stash store -m` subjects are unattributable and denied (escape `CK_ALLOW_BROAD_GIT=1`, logged WARN). A detached HEAD cannot own a stash entry. `GIT_DIR`/`GIT_WORK_TREE`-directed git and script files are not seen; `rebase --onto`/`--exec` operand parsing is best effort; shell-constructed git is not seen.
 
 It reads the command the model wrote. `bash -c`, `sh -c`, `sudo`, `env` and
 `VAR=val` prefixes are unwrapped (including a wrapper's own options and their
