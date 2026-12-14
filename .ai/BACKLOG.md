@@ -35,10 +35,14 @@ enforcement-runtime lane owns. Do not start either before those land.
   stdlib Python). Block session end until verification, independent review, delivery status, and
   the learning loop are complete. Closes the gap `CLAUDE.md` currently admits ("Prompt-enforced
   until task 010 makes them mechanical"). **Depends on:** durable receipts to check against.
-- [ ] **Failure-fingerprint circuit breaker** (ChaosEngine `reflection-checkpoints.md`). Two
+  *Partial: PR #154 (unmerged, unwired) checks verification-after-edit only; the review,
+  delivery-status and learning-loop parts remain.*
+- [x] **Failure-fingerprint circuit breaker** (ChaosEngine `reflection-checkpoints.md`). Two
   failures with *different* fingerprints → task reflection; two with the *same* fingerprint → deep
   reflection. Today `loop-operator` does this by prompt judgement, which is neither deterministic
   nor testable. **Depends on:** the hook dispatcher.
+  *Done: `.claude/hooks/reflection.py:964-977` (`pending_checkpoint`: different fingerprints ->
+  task, same -> deep), enforced by `reflection-gate.py:382-399` (ChaosEngine round 2, Q3).*
 - [ ] **Record the first eval cassettes — BLOCKED ON QUOTA, not on a decision.** Attempted
   2026-08-21; the `claude` CLI here routes through `xpipe` and the available account had hit its
   weekly limit, so no recording was possible. The mechanism is complete and waiting: run

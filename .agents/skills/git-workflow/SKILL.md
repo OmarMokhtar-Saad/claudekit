@@ -175,6 +175,21 @@ gh pr create --title "feat(scope): description" --body "## Summary
 - [ ] Manual testing completed"
 ```
 
+### Watching CI After a Push
+
+```bash
+gh pr checks --watch --fail-fast      # wait; stop at the first red check
+gh run view <run-id> --log-failed     # read only the failed steps
+gh run rerun <run-id> --failed        # ONLY for a suspected flake, once
+```
+
+- A red you can explain from the diff is fixed, not rerun.
+- A red unrelated to the diff gets ONE `--failed` rerun on the same commit.
+- Red again on the same commit means a real failure: fix it or report it.
+- Record each rerun (run id and reason) in the PR or the report.
+
+This loop is toolkit policy; GitHub publishes no flake-triage rule.
+
 ---
 
 ## Commit Hygiene
