@@ -15,7 +15,7 @@ RUFF_PIN = re.compile(r"pip install ruff==[\d.]+")
 
 
 def test_versions_runs_on_linux_only():
-    assert re.search(r"^    runs-on: ubuntu-latest$", V, re.M)
+    assert re.search(r"^    runs-on: ubuntu-24.04$", V, re.M)
     assert not re.search(r"runs-on:.*macos", V)
 
 
