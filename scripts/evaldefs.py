@@ -8,7 +8,6 @@ import shutil
 import subprocess
 import tempfile
 
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFS_DIR = (os.environ.get("CK_EVAL_DEFS")
             or os.path.join(ROOT, "evals", "definitions"))

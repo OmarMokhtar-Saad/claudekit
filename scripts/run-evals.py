@@ -51,23 +51,68 @@ import evalcassette  # noqa: E402,F401  (tests patch evalcassette.CASSETTES_DIR)
 import evaldefs  # noqa: E402,F401  (tests patch evaldefs.DEFS_DIR)
 import evalprereg  # noqa: E402,F401
 from evalcassette import (  # noqa: E402,F401
-    CASSETTES_DIR, FAULTS, POLICY, PRIVATE_RESPONSE_FIELDS, _checked_paths,
-    _digest_file, _digest_tree, _explain_drift, cassette_path,
-    fingerprint, inject_fault, load_cassette, prompt_surface, resolve_model,
-    restore_workspace, snapshot_workspace, write_cassette)
+    CASSETTES_DIR,
+    FAULTS,
+    POLICY,
+    PRIVATE_RESPONSE_FIELDS,
+    _checked_paths,
+    _digest_file,
+    _digest_tree,
+    _explain_drift,
+    cassette_path,
+    fingerprint,
+    inject_fault,
+    load_cassette,
+    prompt_surface,
+    resolve_model,
+    restore_workspace,
+    snapshot_workspace,
+    write_cassette,
+)
 from evaldefs import (  # noqa: E402,F401
-    CHECK_TYPES, DEFS_DIR, FIXTURES_DIR, PREREG_DIR, REQUIRED_KEYS, ROOT,
-    build_workspace, load_definitions)
+    CHECK_TYPES,
+    DEFS_DIR,
+    FIXTURES_DIR,
+    PREREG_DIR,
+    REQUIRED_KEYS,
+    ROOT,
+    build_workspace,
+    load_definitions,
+)
 from evalgrade import (  # noqa: E402,F401
-    apply_checks, apply_solution, eval_stats, format_model_table, is_flaky,
-    models_summary, pass_at_k, pass_pow_k, run_live_trials, validate_oracle)
+    apply_checks,
+    apply_solution,
+    eval_stats,
+    format_model_table,
+    is_flaky,
+    models_summary,
+    pass_at_k,
+    pass_pow_k,
+    run_live_trials,
+    validate_oracle,
+)
 from evalprereg_cli import (  # noqa: E402,F401
-    PREREG_UNSUPPORTED, _digests, _eprint, _flag_value, _inside,
-    _prereg_lock, _prereg_preflight, _prereg_standalone, _prereg_verify,
-    _record_ref)
+    PREREG_UNSUPPORTED,
+    _digests,
+    _eprint,
+    _flag_value,
+    _inside,
+    _prereg_lock,
+    _prereg_preflight,
+    _prereg_standalone,
+    _prereg_verify,
+    _record_ref,
+)
 from evalrun import (  # noqa: E402,F401
-    KILL_GRACE_S, WALL_TIMEOUT_S, _kill_group, _spawn_and_collect, claude_bin, parse_stream_json, run_agent,
-    run_agent_status)
+    KILL_GRACE_S,
+    WALL_TIMEOUT_S,
+    _kill_group,
+    _spawn_and_collect,
+    claude_bin,
+    parse_stream_json,
+    run_agent,
+    run_agent_status,
+)
 
 
 def main(argv):

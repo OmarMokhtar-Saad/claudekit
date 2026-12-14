@@ -12,7 +12,6 @@ import time
 
 from evalcassette import resolve_model
 
-
 WALL_TIMEOUT_S = 900          # hard wall limit per trial
 KILL_GRACE_S = 5              # SIGTERM -> SIGKILL grace
 
