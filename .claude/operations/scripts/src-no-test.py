@@ -88,6 +88,8 @@ def load_review_risk():
     try:
         path = Path(__file__).with_name("review-risk.py")
         spec = importlib.util.spec_from_file_location("review_risk", path)
+        if spec is None or spec.loader is None:
+            return None
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
