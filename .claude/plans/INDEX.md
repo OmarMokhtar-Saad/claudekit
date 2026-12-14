@@ -1,6 +1,6 @@
 # Plan Index
 
-<!-- GENERATED FILE - owned by scripts/gen-plan-index.py; never hand-edit. -->
+<!-- LOCAL GENERATED FILE - gitignored, never commit it; never hand-edit. -->
 <!-- Regenerate with: python3 scripts/gen-plan-index.py -->
 
 Every state below is **derived** from evidence committed to the repo -- `Plan-Id:`
@@ -19,9 +19,9 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | State | Plans |
 |---|---:|
 | `open` | 176 |
-| `executed` | 34 |
+| `executed` | 35 |
 | `legacy` | 5 |
-| **total** | **215** |
+| **total** | **216** |
 
 ## Plans
 
@@ -124,6 +124,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-hook-stdin-and-reflection.md` | `open` |
 | `.claude/plans/plan-implement-subagent.md` | `open` |
 | `.claude/plans/plan-implementer-no-git.md` | `open` |
+| `.claude/plans/plan-index-untracked.md` | `executed` |
 | `.claude/plans/plan-install-preservation-and-xpipe-policy.md` | `open` |
 | `.claude/plans/plan-install-receipts.md` | `open` |
 | `.claude/plans/plan-installer-python-hooks.md` | `open` |
