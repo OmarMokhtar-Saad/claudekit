@@ -46,6 +46,9 @@ Repository = "https://github.com/OmarMokhtar-Saad/claudekit"
 Documentation = "https://github.com/OmarMokhtar-Saad/claudekit/tree/main/docs"
 Issues = "https://github.com/OmarMokhtar-Saad/claudekit/issues"
 
+[tool.setuptools.package-data]
+claudekit = ["instruction_conflicts.json"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
