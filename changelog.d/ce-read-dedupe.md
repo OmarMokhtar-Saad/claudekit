@@ -1,0 +1,2 @@
+### Hooks
+- Added: `read-dedupe.py`, an advisory PostToolUse hook that hints on the 3rd overlapping `Read` of a file with no edit between (overlapping ranges, write-clearing, per-session state). Ships unwired; owner wiring: add a PostToolUse command `python3 "$ROOT/.claude/hooks/read-dedupe.py"` with matcher `Read|Edit|Write|MultiEdit|NotebookEdit` (run directly, not via dispatch.sh), then remove the UNWIRED entry in `tests/test_structure.py`. Silence with `CK_NO_READ_DEDUPE=1`.
