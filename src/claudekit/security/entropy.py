@@ -4,7 +4,9 @@ Heuristic, advisory, never blocks, and never prints the matched value: a
 "denylist speed bump, not a sandbox". A value is scored only when it is
 assigned (``:`` or ``=``) to a name that contains a secret keyword; then its
 Shannon entropy must reach ``MIN_ENTROPY_BITS``. The :class:`Finding` type has
-no value field, so it cannot leak what it does not hold.
+no value field, so it cannot leak what it does not hold. A value containing a
+gitleaks stopword (identifier words such as account or service) is treated as an
+identifier, not a key.
 
 Pure stdlib and self-contained: the vendored copy of ``security/`` must load
 alone, so it cannot import ``claudekit.memory``. The ~6-line Shannon helper
@@ -22,7 +24,19 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Sequence
+from typing import FrozenSet, List, Sequence, Tuple
+
+from ._entropy_stopwords import STOPWORDS as _STOPWORDS
+
+# Hybrid stopword match (gitleaks parity, measured): words of 4 characters or fewer
+# (after stripping -_.) must equal a whole segment of the value, split on -_.;
+# longer words match as substrings. Pure substring matching silenced up to 1.3
+# percent of random keys. Applied only after the entropy gate.
+_SHORT_STOPWORDS: FrozenSet[str] = frozenset(
+    w.strip("-_.") for w in _STOPWORDS if len(w.strip("-_.")) <= 4
+)
+_LONG_STOPWORDS: Tuple[str, ...] = tuple(w for w in _STOPWORDS if len(w.strip("-_.")) > 4)
+_SEGMENT_SPLIT = re.compile(r"[-_.]")
 
 MIN_ENTROPY_BITS = 3.5
 MIN_ENTROPY_LENGTH = 20
@@ -99,6 +113,14 @@ def _is_benign(value: str) -> bool:
     return _is_base64_fixture(value)
 
 
+def _has_stopword(value: str) -> bool:
+    """True when the value reads as an identifier (see the hybrid rule above)."""
+    low = value.lower()
+    if any(seg in _SHORT_STOPWORDS for seg in _SEGMENT_SPLIT.split(low)):
+        return True
+    return any(word in low for word in _LONG_STOPWORDS)
+
+
 def _scan_line(line: str, path: str, lineno: int, min_bits: float) -> List[Finding]:
     if len(line) > MAX_LINE_LENGTH or ALLOW_MARKER in line:
         return []
@@ -108,7 +130,7 @@ def _scan_line(line: str, path: str, lineno: int, min_bits: float) -> List[Findi
         if len(value) < MIN_ENTROPY_LENGTH or _is_benign(value):
             continue
         bits = shannon_entropy(value)
-        if bits >= min_bits:
+        if bits >= min_bits and not _has_stopword(value):
             found.append(Finding(path, lineno, m.group(1), bits, len(value)))
     return found
 

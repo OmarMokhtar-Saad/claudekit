@@ -42,6 +42,7 @@ comment, and `EGM-LICENSE.txt` / `EGM-NOTICE.md` ship beside the agents.
 |---|---|
 | `.claude/skills/verification-gap-lens/SKILL.md` | SHAFT_ENGINE `chaos-engine` (MIT), itself adapted from bmad-method (MIT) |
 | `.claude/skills/token-optimization/SKILL.md` | SHAFT_ENGINE `chaos-engine` reference notes (`context-economy.md`, `script-first.md`), MIT, Copyright (c) 2026 ChaosEngine contributors |
+| `src/claudekit/security/_entropy_stopwords.py` | `gitleaks/gitleaks` `generic-api-key` stopwords (v8.30.1), MIT, Copyright (c) 2019 Zachary Rice |
 
 MIT-to-MIT, so no additional obligation beyond the attribution already in each file.
 
