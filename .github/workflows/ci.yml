@@ -5,12 +5,15 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -25,13 +28,14 @@ jobs:
         exclude:
           - os: ubuntu-latest
             python-version: '3.9'
-          # macOS runners are the CI bottleneck: PRs run one macOS leg (3.12); Linux legs
-          # still cover every Python version. A push keeps all four ('none' matches no row).
-          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
+          # macOS runners are the CI bottleneck: PRs and pushes run one macOS leg (3.12); Linux
+          # legs cover every Python version. Scheduled and manual runs keep all four macOS legs
+          # ('none' matches no row, so nothing is excluded).
+          - os: ${{ contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && 'none' || 'macos-latest' }}
             python-version: '3.9'
-          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
+          - os: ${{ contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && 'none' || 'macos-latest' }}
             python-version: '3.10'
-          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
+          - os: ${{ contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && 'none' || 'macos-latest' }}
             python-version: '3.13'
         include:
           - os: ubuntu-24.04
