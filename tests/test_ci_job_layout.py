@@ -29,7 +29,7 @@ MOVED = [
     ("Always-on context floor within budget",
      "run: python3 scripts/check-context-floor.py --check"),
     ("Every rule has exactly one owner file", "run: python3 scripts/check-rule-owners.py --check"),
-    ("Plan lifecycle index matches derived state",
+    ("Plan tree derives a lifecycle state (full history, no duplicate slugs)",
      "run: python3 scripts/gen-plan-index.py --check"),
     ("Prompt corpus lint (command budget, skill tool grants, triggers)",
      "run: PYTHONPATH=src python3 -m claudekit.cli.main lint"),
