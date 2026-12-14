@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""dod-stop-gate: block Stop once when code was edited and no passing verification followed.
+
+Reads the main-session transcript (`transcript_path`) tail. "Edited code" is an assistant
+Edit/Write/MultiEdit/NotebookEdit tool_use on a code-extension path; a "receipt" is a LATER
+Bash test/lint run or a verifier/reviewer subagent call. If the latest receipt failed, or
+there is none, Stop is blocked (exit 2) once: `stop_hook_active` allows the retry.
+
+FAIL OPEN by design (deliberate deviation from hard rule 2, owner decision 1): any internal
+error, unreadable transcript, deadline overrun, `stop_hook_active` or the `minimal` profile
+exits 0, so a broken gate can never trap a session at Stop. Ships UNWIRED; see README.md.
+"""
+import importlib.util
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+# Tail window: a window can only LOSE an old edit (missed block, fail-open direction); it
+# cannot invent one, since every receipt for an in-window edit is also in the window.
+TAIL_BYTES = 8 * 1024 * 1024                                          # M6
+DEADLINE_S = 5.0
+EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+AGENT_TOOLS = ("Agent", "Task")
+VERIFIER_AGENTS = ("verifier", "reviewer", "code-reviewer")
+CODE_EXT = (".py", ".sh", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt",
+            ".swift", ".rb", ".c", ".cc", ".cpp", ".h", ".cs", ".gd", ".ipynb")
+IGNORED_PARTS = ("/.claude/plans/", "/changelog.d/")
+# Must equal delegation-report.py's TEST_RUN.pattern (pinned by a parity test).
+TEST_RUN = re.compile(
+    r"(^|[\s;&|(])("
+    r"pytest|python3?\s+-m\s+pytest|tox|nox|jest|vitest|mocha|"
+    r"(npm|pnpm|yarn|bun)\s+(run\s+)?test|go\s+test|cargo\s+test|"
+    r"\S*gradlew\S*\s+(\S+\s+)*\S*test\S*|mvn\s+(\S+\s+)*test|"
+    r"swift\s+test|xcodebuild\s+(\S+\s+)*test"
+    r")\b")
+LINT_RUN = re.compile(r"(^|[\s;&|(])(ruff\s+check|mypy|shellcheck|tsc|eslint)\b")
+ADVISORY = ("dod-stop-gate: context at or above CK_CONTEXT_WARN; "
+            "Stop block downgraded to advisory")
+
+
+def read_tail(path, tail_bytes=TAIL_BYTES):
+    """Last `tail_bytes` of `path` as lines; the leading fragment is dropped unparsed."""
+    size = os.path.getsize(path)
+    with open(path, "rb") as handle:
+        if size > tail_bytes:
+            handle.seek(size - tail_bytes)
+        blob = handle.read(tail_bytes)
+    lines = blob.decode("utf-8", errors="replace").split("\n")
+    if size > tail_bytes and lines:
+        # A fragment must never decide a block.
+        lines = lines[1:]
+    return lines
+
+
+def _failed(block):
+    """True when a tool_result block reports a failed run."""
+    if block.get("is_error") is True:                                      # M4
+        return True
+    content = block.get("content")
+    if isinstance(content, list):
+        content = "\n".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
+    text = content if isinstance(content, str) else ""
+    if re.match(r"Exit code [1-9][0-9]*", text):                           # M5
+        return True
+    return False
+
+
+def _edit_path(name, tool_input):
+    if name not in EDIT_TOOLS or not isinstance(tool_input, dict):
+        return None
+    path = tool_input.get("file_path") or tool_input.get("notebook_path")
+    if not isinstance(path, str) or not path.endswith(CODE_EXT):
+        return None
+    if any(part in path for part in IGNORED_PARTS):
+        return None
+    return path
+
+
+def _is_receipt(name, tool_input):
+    if not isinstance(tool_input, dict):
+        return False
+    if name == "Bash":
+        command = tool_input.get("command")
+        return isinstance(command, str) and bool(
+            TEST_RUN.search(command) or LINT_RUN.search(command))
+    if name in AGENT_TOOLS:
+        return tool_input.get("subagent_type") in VERIFIER_AGENTS
+    return False
+
+
+def _blocks(record):
+    message = record.get("message") if isinstance(record, dict) else None
+    content = message.get("content") if isinstance(message, dict) else None
+    return [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+
+
+def _scan(lines, clock, start):
+    """(edits, receipts, failed ids) in record order, or None on deadline overrun."""
+    edits, receipts, failed, seen = [], [], set(), set()
+    for seq, line in enumerate(lines):
+        if clock() - start > DEADLINE_S:
+            return None
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        for block in _blocks(record):
+            kind, ident = block.get("type"), block.get("id")
+            if kind == "tool_use" and ident not in seen:
+                seen.add(ident)
+                name, tool_input = block.get("name"), block.get("input")
+                path = _edit_path(name, tool_input)
+                if path:
+                    edits.append((seq, path))
+                elif _is_receipt(name, tool_input):
+                    receipts.append((seq, ident))
+            elif kind == "tool_result" and _failed(block):
+                failed.add(block.get("tool_use_id"))
+    return edits, receipts, failed
+
+
+def decide(payload, env, read_lines, context_hot, clock):
+    """Pure verdict: (exit_code, stderr message)."""
+    if not isinstance(payload, dict):
+        return 0, ""
+    if payload.get("stop_hook_active") or payload.get("stopHookActive"):   # M1
+        return 0, ""
+    if (env.get("ECC_HOOK_PROFILE") or "").strip().lower() == "minimal":  # M2
+        return 0, ""
+    path = payload.get("transcript_path")
+    if not isinstance(path, str) or not path:
+        return 0, ""
+    try:
+        scanned = _scan(read_lines(path), clock, clock())
+    except Exception:
+        return 0, ""
+    if scanned is None or not scanned[0]:
+        return 0, ""
+    edits, receipts, failed = scanned
+    last_edit = edits[-1][0]
+    after = [r for r in receipts if r[0] > last_edit]                      # M3 (ordering)
+    latest_failed = bool(after) and after[-1][1] in failed
+    if not after or latest_failed:                                         # M8 (block verdict)
+        if context_hot(path):                                              # M7
+            return 0, ADVISORY
+        why = ("the last verification run failed" if after
+               else "no verification ran after the last edit")
+        files = len({p for _, p in edits})
+        return 2, ("dod-stop-gate: code files were edited this session (%d files, last: %s) "
+                   "and %s. Run the tests/lint, or say why not and stop again - this blocks "
+                   "once." % (files, edits[-1][1], why))
+    return 0, ""
+
+
+def _context_at_warn_line(path):
+    """True when context is at/above CK_CONTEXT_WARN (G-010). Never raises."""
+    try:
+        script = Path(__file__).resolve().parent / "context-budget-gate.py"
+        spec = importlib.util.spec_from_file_location("_ck_context_budget", script)
+        if spec is None or spec.loader is None:
+            return False
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        size = mod._context_size(path)
+        return size is not None and size >= mod._threshold("CK_CONTEXT_WARN", mod.DEFAULT_WARN)
+    except Exception:
+        return False
+
+
+def main():
+    try:
+        payload = json.loads(sys.stdin.read())
+        code, message = decide(payload, os.environ, read_tail, _context_at_warn_line,
+                               time.monotonic)
+        if message:
+            sys.stderr.write(message + "\n")
+        return code
+    except Exception:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
