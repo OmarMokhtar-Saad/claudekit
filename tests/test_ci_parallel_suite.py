@@ -6,7 +6,6 @@ a test dependency) and pin the shape of both passes in `test` and `coverage`, th
 runner, the version expression, and that the two parts together are the whole suite.
 """
 
-import json
 import re
 import subprocess
 from pathlib import Path
@@ -96,18 +95,10 @@ def test_test_job_runs_on_macos_and_never_names_ubuntu():
     assert "ubuntu" not in block
 
 
-def test_version_expression_is_four_versions_nightly_and_312_otherwise():
-    m = re.search(
-        r"^        python-version: \$\{\{ fromJSON\(contains\(fromJSON\('(\[.*?\])'\), "
-        r"github\.event_name\) && '(\[.*?\])' \|\| '(\[.*?\])'\) \}\}$",
-        _job_block("test"),
-        re.M,
-    )
-    assert m, "python-version expression changed shape"
-    events, nightly, other = (json.loads(g) for g in m.groups())
-    assert events == ["schedule", "workflow_dispatch"]
-    assert nightly == ["3.9", "3.10", "3.12", "3.13"]
-    assert other == ["3.12"]
+def test_macos_matrix_is_py312_only():
+    block = _job_block("test")
+    assert re.search(r"^        python-version: \['3\.12'\]$", block, re.M)
+    assert "fromJSON(" not in block
 
 
 def test_coverage_is_the_linux_py312_suite():

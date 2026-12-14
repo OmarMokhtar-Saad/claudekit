@@ -72,3 +72,12 @@ When reporting verification results:
 [PASS / FAIL with explanation]
 ```
 
+
+## Checklist Additions
+
+From [obra/superpowers verification-before-completion](https://raw.githubusercontent.com/obra/superpowers/main/skills/verification-before-completion/SKILL.md):
+
+- An agent's or subagent's success report is a claim: check the VCS diff and rerun the proof yourself.
+- A bug fix is verified by rerunning the original symptom, not only the new test.
+- A regression test is proven red-green: it fails with the fix reverted and passes with it.
+- Re-read the plan or request and tick each requirement against evidence before claiming done.
