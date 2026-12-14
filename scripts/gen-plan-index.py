@@ -9,16 +9,18 @@ in this precedence order:
   3. anything else                                               -> open
 
 Approval records (``review-record.py plan-check``) are local and gitignored, so they
-are deliberately NOT an input: the index is a committed, CI-gated file and must derive
-the same text in a developer's tree and a fresh clone. ``plan-check`` is the live gate.
+are deliberately NOT an input: the index is a local, gitignored file (never commit it)
+and must derive the same text in a developer's tree and a fresh clone. ``plan-check``
+is the live gate.
 
 ``legacy`` is deliberate for the pre-convention plans: inventing a state for them
 would put a generated index above the current files, which CLAUDE.md's
 evidence-precedence rule forbids.
 
 Usage:
-    python3 scripts/gen-plan-index.py            # rewrite .claude/plans/INDEX.md
-    python3 scripts/gen-plan-index.py --check     # exit 1 if INDEX.md is stale
+    python3 scripts/gen-plan-index.py            # write the local .claude/plans/INDEX.md
+    python3 scripts/gen-plan-index.py --check     # exit 1 on a shallow clone or a duplicate
+                                                  # slug; writes nothing
 """
 
 import re
@@ -40,11 +42,11 @@ _TRACKED_LOOKED_UP = False
 def tracked_paths() -> Optional[frozenset]:
     """Absolute paths git tracks, or ``None`` where there is no git to ask.
 
-    INDEX.md is a COMMITTED artifact gated in CI, so it has to derive from what
-    the repo contains -- not from what happens to be sitting in someone's
+    INDEX.md is a local, gitignored file, but it should still list only what
+    the repo contains -- not what happens to be sitting in someone's
     working tree. Globbing the filesystem counted an untracked scratch
-    untracked scratch plan another session had left behind, so the committed
-    index was shaped by a file that is not in the repo.
+    plan another session had left behind, so the index was shaped by a
+    file that is not in the repo.
 
     `--cached` is the right question, not `ls-tree HEAD`: it is the set that
     will be in the next commit, which is what CI checks out. Asking HEAD would
@@ -99,7 +101,7 @@ STATE_ORDER = ("open", "executed", "legacy")
 
 HEADER = """# Plan Index
 
-<!-- GENERATED FILE - owned by scripts/gen-plan-index.py; never hand-edit. -->
+<!-- LOCAL GENERATED FILE - gitignored, never commit it; never hand-edit. -->
 <!-- Regenerate with: python3 scripts/gen-plan-index.py -->
 
 Every state below is **derived** from evidence committed to the repo -- `Plan-Id:`
@@ -139,7 +141,7 @@ def plan_files() -> List[Path]:
     plans = sorted(PLANS_DIR.glob("plan-*.md"))
     plans += sorted(ARCHIVE_DIR.glob("plan-*.md"))
     # An untracked draft is not part of the
-    # repo, so it does not get a row in a committed, CI-gated index.
+    # repo, so a local index lists only plans the repo holds, not scratch drafts.
     if not filtering_engaged(plans):
         return plans
     return [p for p in plans if is_tracked(p)]
@@ -182,12 +184,29 @@ def build() -> Tuple[str, List[Tuple[str, str]]]:
     return render(rows), rows
 
 
-def parse_rows(text: str) -> Dict[str, str]:
-    """Plan -> state as recorded in an existing INDEX.md, for the drift report."""
-    out: Dict[str, str] = {}
-    for m in re.finditer(r"^\|\s*`([^`]+)`\s*\|\s*`([a-z_]+)`\s*\|", text, re.M):
-        out[m.group(1)] = m.group(2)
-    return out
+def is_shallow() -> bool:
+    """True in a shallow clone, where no ``Plan-Id:`` trailer below the cut is visible.
+
+    Fails open (False on any error), like ``tracked_paths``: a user project that
+    is not a repo has no history to be short of.
+    """
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "--is-shallow-repository"],
+            capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0 and out.stdout.strip() == "true"
+
+
+def duplicate_slugs(plans: List[Path]) -> List[str]:
+    """Slugs held by more than one plan file (e.g. in plans/ and plans/archive/)."""
+    seen: Dict[str, int] = {}
+    for plan in plans:
+        slug = slug_of(plan)
+        seen[slug] = seen.get(slug, 0) + 1
+    return sorted(slug for slug, n in seen.items() if n > 1)
 
 
 def main(argv=None) -> int:
@@ -195,24 +214,26 @@ def main(argv=None) -> int:
     check = "--check" in argv
 
     new_text, rows = build()
-    old_text = INDEX_PATH.read_text(encoding="utf-8") if INDEX_PATH.exists() else ""
+    shallow = is_shallow()
 
     if check:
-        if new_text == old_text:
-            print(f"OK: .claude/plans/INDEX.md is current ({len(rows)} plans).")
-            rc = 0
-        else:
-            print("ERROR: .claude/plans/INDEX.md is out of date. "
-                  "Run: python3 scripts/gen-plan-index.py", file=sys.stderr)
-            was = parse_rows(old_text)
-            now = dict(rows)
-            for rel in sorted(set(was) | set(now)):
-                before, after = was.get(rel, "-"), now.get(rel, "-")
-                if before != after:
-                    print(f"  {rel}: says {before}, should be {after}", file=sys.stderr)
-            rc = 1
-        return rc
+        problems = []
+        if shallow:
+            problems.append("shallow clone, Plan-Id: trailers are not visible; "
+                            "fetch full history")
+        problems += [f"plan slug in both plans/ and plans/archive/: {slug}"
+                     for slug in duplicate_slugs(plan_files())]
+        for problem in problems:
+            print(f"ERROR: {problem}", file=sys.stderr)
+        if problems:
+            return 1
+        print(f"OK: {len(rows)} plans derive cleanly.")
+        return 0
 
+    if shallow:
+        print("WARNING: shallow clone, Plan-Id: trailers are not visible; "
+              "executed plans will show as open.", file=sys.stderr)
+    old_text = INDEX_PATH.read_text(encoding="utf-8") if INDEX_PATH.exists() else ""
     if new_text != old_text:
         INDEX_PATH.write_text(new_text, encoding="utf-8")
         print(f"Updated .claude/plans/INDEX.md ({len(rows)} plans).")
