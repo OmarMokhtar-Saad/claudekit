@@ -48,6 +48,7 @@ MOVED = [
      "unpinned=$(grep -rnE '^[[:space:]]*(- )?uses:' .github/workflows/ \\"),
     ("MCP template carries no floating versions",
      'floating=$(grep -rn "@latest" templates/mcp/ || true)'),
+    ("Changelog files are well formed", "run: python3 scripts/build-changelog.py --check"),
 ]
 
 
@@ -147,3 +148,12 @@ def test_a_red_suite_pass_stops_the_release():
     assert "-m serial\n" in suite[1]
     for step in suite:
         assert "        if:" not in step and "continue-on-error" not in step
+
+
+def test_leftover_changelog_files_stop_the_release():
+    steps = re.split(r"(?m)^(?=      - )", _job("release", CI.parent / "release.yml"))
+    found = [i for i, s in enumerate(steps) if "build-changelog.py --released" in s]
+    assert len(found) == 1
+    publish = [i for i, s in enumerate(steps) if "Publish to PyPI (Trusted Publishing)" in s]
+    assert publish and found[0] < publish[0]
+    assert "        if:" not in steps[found[0]] and "continue-on-error" not in steps[found[0]]

@@ -36,6 +36,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Every changelog file is in CHANGELOG.md
+        run: python scripts/build-changelog.py --released
+
       - name: Install package + test deps
         run: |
           python -m pip install --upgrade pip
