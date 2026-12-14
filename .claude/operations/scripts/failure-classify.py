@@ -62,7 +62,7 @@ NON_PRODUCT: List[Tuple[str, str, "re.Pattern[str]"]] = [
         ("toolchain", "high", False, r"index\.lock"),
         ("toolchain", "high", True, r"rate limit"),
         ("flake", "low", False, r"\bRERUN\b"),
-        ("flake", "low", True, r"passed on retry|(?<![\w./-])flaky(?![\w/-])(?!\.\w)"),
+        ("flake", "low", True, r"passed on retry|(?<![\w./@-])flaky(?![\w/-])(?!\.\w)"),
     ]
 ]
 

@@ -175,6 +175,9 @@ def test_environment_wrappers_not_promoted_to_product(text):
     "FAILED testFlakyCache\nConnection refused",
     "FAILED flaky.py::test_a\nConnection refused",
     "FAILED flaky.spec.ts\nConnection refused",
+    "@flaky\nConnection refused",
+    "@flaky(max_runs=3)\nConnection refused",
+    "@pytest.mark.flaky\nConnection refused",
 ])
 def test_flaky_name_is_not_a_flake_verdict(text):
     assert _cv(text)["category"] == "network"
