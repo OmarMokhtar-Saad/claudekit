@@ -31,6 +31,8 @@ VALUE_OPTS = MappingProxyType({
     "push": (frozenset({"--push-option", "--receive-pack", "--exec", "--repo",
                         "--recurse-submodules"}), "o"),
     "update-ref": (frozenset({"--message"}), "m"),
+    "branch": (frozenset({"--contains", "--no-contains", "--merged", "--no-merged",
+                          "--points-at", "--set-upstream-to", "--sort", "--format"}), "u"),
 })
 
 
@@ -207,13 +209,25 @@ def rebase_dependent(cwd: str, target: Optional[str]) -> bool:
     """True when another worktree's unpushed commits overlap the ones a rebase would move."""
     if len(worktrees(cwd)) <= 1:
         return False
-    # No remote-tracking ref => "unpushed" is undefined (it would be the whole history).
-    # Residual: dependent stacks in a remote-less (or never-fetched) repo are not detected.
-    if not has_remote_refs(cwd):
+    ahead = _ahead_of_base(cwd)
+    if ahead is None:
         return False
-    rev = target or current_branch(cwd) or "HEAD"
-    mine = set(unpushed(cwd, rev))
-    return bool(mine) and any(mine & set(unpushed(cwd, head)) for head in other_heads(cwd))
+    mine = set(ahead(target or current_branch(cwd) or "HEAD"))
+    return bool(mine) and any(mine & set(ahead(head)) for head in other_heads(cwd))
+
+
+def _ahead_of_base(cwd: str):
+    """Function rev -> commits not yet on the shared base, or None when no base is known.
+
+    The base is every remote-tracking ref; with none (no remote, or never fetched) it is the
+    local `main`/`master`, since "unpushed" would otherwise be the whole history.
+    """
+    if has_remote_refs(cwd):
+        return lambda rev: unpushed(cwd, rev)
+    trunk = next((b for b in ("main", "master") if branch_exists(cwd, b)), None)
+    if trunk is None:
+        return None
+    return lambda rev: _rev_list(cwd, rev, "--not", "refs/heads/" + trunk)
 
 
 def _local_branches(cwd: str) -> List[str]:
@@ -270,9 +284,12 @@ def _flags(args: Sequence[str], sub: str = ""):
 
 
 def _update_ref_victims(args: Sequence[str]) -> List[str]:
-    # `--stdin` batches and plain moves (`update-ref <ref> <sha>`) stay documented residuals.
+    # Plain moves (`update-ref <ref> <sha>`) stay a documented residual.
     shorts, longs, operands = _flags(args, "update-ref")
-    if "--stdin" in longs or not ("d" in shorts or "--delete" in longs):
+    if "--stdin" in longs:
+        # The batch commands arrive on stdin, which the hook cannot see: judge every branch.
+        return ["*"]
+    if not ("d" in shorts or "--delete" in longs):
         return []
     if not operands or not (operands[0] == "HEAD" or operands[0].startswith("refs/heads/")):
         return []
@@ -305,7 +322,7 @@ def _refspec_victims(sub: str, args: Sequence[str]) -> List[str]:
 
 
 def _branch_victims(args: Sequence[str]) -> List[str]:
-    shorts, longs, operands = _flags(args)
+    shorts, longs, operands = _flags(args, "branch")
     if "-r" in args or "--remotes" in longs or "r" in shorts:
         return []
     force = "f" in shorts or "--force" in longs

@@ -39,6 +39,9 @@ def test_line_boundary_199_200_201(tmp_path, lines, expect_cut):
     Mutation: `lines > INDEX_CUT_LINES` -> `>=` turns the 200 row red.
     """
     text = ctx(start(index(tmp_path, lines), tmp_path / "st"))
+    # Pin the number itself: moving INDEX_CUT_LINES by one changes this text too.
+    assert "(cut at 200 lines" in text and ("%d lines" % lines) in text
+    assert ("Past the cut: %d lines are NOT loaded" % (lines - 200) in text) is expect_cut
     assert ("NOT loaded" in text) is expect_cut
     if expect_cut:
         assert "1 lines are NOT loaded" in text and "201 lines" in text

@@ -81,15 +81,15 @@ def test_no_remote_refs_means_no_dependency_probe(tmp_path):
     verdict("git rebase main", r["a"], 0)
 
 
-def test_no_remote_over_cap_is_not_a_state_error(tmp_path):
+def test_no_remote_over_cap_fails_closed_like_a_remote(tmp_path):
     r = make_repo_no_remote(tmp_path)
     commit(r["a"], "a1")
     _import_big(r)
-    verdict("git rebase main big", r["b"], 0)
+    verdict("git rebase main big", r["b"], 2)
 
 
 def test_never_fetched_remote_skips_the_probe(tmp_path):
-    """Residual: a configured remote with no tracking refs behaves like no remote."""
+    """A configured remote with no tracking refs behaves like no remote (local trunk base)."""
     r = make_repo_no_remote(tmp_path)
     g(r["main"], "remote", "add", "origin", str(tmp_path / "nowhere.git"))
     commit(r["a"], "a1")
