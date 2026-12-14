@@ -6,7 +6,8 @@ or mutates real git history -- each fixture is its own `git init` under `tmp_pat
 
 There are three states: `open`, `executed` (a `Plan-Id:` trailer commit) and
 `legacy` (archived, no trailer). Approval records are local and gitignored, so
-they are never an input: the index must read the same in a fresh clone.
+they are never an input: the index must read the same in a fresh clone. The index
+itself is a local, gitignored file, so `--check` validates derivation, not a copy.
 """
 import os
 import shutil
@@ -76,7 +77,7 @@ def test_plan_without_a_trailer_is_open(tree):
 
 
 def test_an_approval_record_does_not_change_the_state(tree):
-    """Approval is local; it must never reach the committed index."""
+    """Approval is local; it must never reach the index."""
     record = tree / ".claude" / "reports" / "reviews" / "fixture-plan.plan.json"
     record.write_text("{}\n")
     assert state_of(tree) == "open"
@@ -99,25 +100,42 @@ def test_a_commit_without_the_trailer_is_not_executed(tree):
 
 # --- the --check gate ---------------------------------------------------------
 
-def test_check_reds_when_index_is_stale_and_greens_after_regen(tree):
-    assert run(tree).returncode == 0
-    assert run(tree, "--check").returncode == 0
-
-    commit_with_trailer(tree)  # the tree changed; INDEX.md now describes the past
-    stale = run(tree, "--check")
-    assert stale.returncode == 1, stale.stdout + stale.stderr
-    assert "out of date" in stale.stderr
-
-    assert run(tree).returncode == 0
-    assert run(tree, "--check").returncode == 0
+def test_check_passes_without_an_index_and_does_not_create_one(tree):
+    result = run(tree, "--check")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "OK" in result.stdout
+    assert not (tree / ".claude" / "plans" / "INDEX.md").exists()
 
 
-def test_check_reds_on_a_hand_edited_index(tree):
-    """The header says never hand-edit; the gate is what makes that true."""
-    assert run(tree).returncode == 0
+def test_check_ignores_a_garbage_index(tree):
+    """The index is an output, never an input: its content cannot fail the gate."""
     index = tree / ".claude" / "plans" / "INDEX.md"
-    index.write_text(index.read_text().replace("`open`", "`executed`"))
-    assert run(tree, "--check").returncode == 1
+    index.write_text("not an index\n")
+    assert run(tree, "--check").returncode == 0
+    assert index.read_text() == "not an index\n"
+
+
+def test_check_reds_on_a_slug_in_both_plans_and_archive(tree):
+    src = tree / ".claude" / "plans" / "plan-fixture-plan.md"
+    shutil.copy(src, tree / ".claude" / "plans" / "archive" / "plan-fixture-plan.md")
+    result = run(tree, "--check")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "fixture-plan" in result.stderr
+
+
+def test_check_reds_on_a_shallow_clone(tree, tmp_path):
+    git(tree, "add", "-A")
+    git(tree, "commit", "-q", "-m", "chore: add script and plan")
+    commit_with_trailer(tree)
+    clone = tmp_path / "shallow"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{tree}", str(clone)],
+                   capture_output=True, text=True, check=True)
+    shallow = git(clone, "rev-parse", "--is-shallow-repository")
+    assert shallow.stdout.strip() == "true"
+    result = run(clone, "--check")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "shallow" in result.stderr
+    assert run(clone).returncode == 0
 
 
 # --- archive / legacy ---------------------------------------------------------
@@ -138,7 +156,7 @@ def test_archived_plan_with_a_trailer_is_executed_not_legacy(tree):
 
 
 # --- tracked vs working tree --------------------------------------------------
-# INDEX.md is committed and gated in CI, so it derives from what the REPO holds.
+# The local INDEX.md lists what the REPO holds, not scratch drafts in the tree.
 
 def test_untracked_plan_gets_no_row_once_plans_are_tracked(tree):
     git(tree, "add", "-A")
