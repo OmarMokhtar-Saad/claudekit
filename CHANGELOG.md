@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Split `claudekit.security.command_validator` into `command_rules`, `git_checks`, `shell_parse`, `heredoc` and the validator class; the import path is unchanged. The fail-open validator gates now load the module together with its sibling modules (and fetch a baseline's siblings by import).
+
 ### Fixed
 - The Bash command guard's `git restore` check was quadratic on a command with many repeated `git` words; it now scans each segment once, with the same verdicts.
 

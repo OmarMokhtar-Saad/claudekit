@@ -142,13 +142,25 @@ DID_NOT_RUN = _DidNotRun()
 
 
 def _load(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
+    """Load `path` as package-like module `name` so relative sibling imports resolve."""
+    _purge(name)
+    spec = importlib.util.spec_from_file_location(
+        name, path, submodule_search_locations=[str(Path(path).parent)])
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot import {path}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
-    spec.loader.exec_module(module)
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        _purge(name)
+        raise
     return module
+
+
+def _purge(name: str) -> None:
+    for key in [k for k in sys.modules if k == name or k.startswith(name + ".")]:
+        del sys.modules[key]
 
 
 def _probe_script() -> str:

@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from validator_tree_helpers import mutated_validator, replace_once, replace_span  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "check-validator-differential.py"
@@ -40,11 +41,7 @@ check = _load_script()
 def _holed(tmp_path: Path, old: str, new: str) -> Path:
     """A copy of the real validator with one substitution - a mutant, not a hand-written stub,
     so what the gate is measured against is the shipped parser."""
-    source = MODULE.read_text()
-    assert source.count(old) == 1, f"anchor {old!r} is not unique; update this test"
-    holed = tmp_path / "holed_validator.py"
-    holed.write_text(source.replace(old, new))
-    return holed
+    return mutated_validator(tmp_path, lambda files: replace_once(files, old, new))
 
 
 class TestTheGateBinds:
@@ -79,8 +76,7 @@ class TestTheGateBinds:
 
     def test_an_identical_module_passes(self, tmp_path):
         """No change, no regressions - the gate must not cry wolf on a no-op diff."""
-        same = tmp_path / "same.py"
-        same.write_text(MODULE.read_text())
+        same = mutated_validator(tmp_path, lambda files: None)
         report = check.compare(MODULE, same, FAST)
         assert report["status"] == "pass", report["regressions"][:3]
         assert report["regression_count"] == 0
@@ -94,10 +90,7 @@ class TestTheCorpusReachesTheProtections:
     tests are what stop the seed falling behind the module."""
 
     def _module(self):
-        spec = importlib.util.spec_from_file_location("cv_for_probe_check", MODULE)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
+        return check._load("cv_for_probe_check", MODULE)
 
     def test_every_dangerous_pattern_has_a_probe(self):
         """Adding a DANGEROUS_PATTERNS entry without a probe means the gate cannot see it
@@ -129,21 +122,15 @@ class TestTheCorpusReachesTheProtections:
 
     def test_gutting_the_blocklist_is_reported(self, tmp_path):
         module = self._module()
-        source = MODULE.read_text()
-        start = source.index("BLOCKLIST = {")
-        end = source.index("}", start) + 1
-        holed = tmp_path / "gutted.py"
-        holed.write_text(source[:start] + 'BLOCKLIST = {"rm", "sudo"}' + source[end:])
+        holed = mutated_validator(tmp_path, lambda files: replace_span(
+            files, "BLOCKLIST = {", "}", 'BLOCKLIST = {"rm", "sudo"}'))
         report = check.compare(MODULE, holed, FAST)
         assert report["status"] == "fail", report
         assert len(module.BLOCKLIST) > 20  # the mutant deletes most of it
 
     def test_emptying_the_dangerous_patterns_is_reported(self, tmp_path):
-        source = MODULE.read_text()
-        start = source.index("DANGEROUS_PATTERNS = [")
-        end = source.index("\n]", start) + 2
-        holed = tmp_path / "nopatterns.py"
-        holed.write_text(source[:start] + "DANGEROUS_PATTERNS = []" + source[end:])
+        holed = mutated_validator(tmp_path, lambda files: replace_span(
+            files, "DANGEROUS_PATTERNS = [", "\n]", "DANGEROUS_PATTERNS = []"))
         report = check.compare(MODULE, holed, FAST)
         assert report["status"] == "fail", report
 
