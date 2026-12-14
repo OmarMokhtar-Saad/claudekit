@@ -5,13 +5,17 @@ If it gained `-n`, they would flake again. These tests read ci.yml as text (PyYA
 a test dependency) and pin the shape of both passes in `test` and `coverage`.
 """
 
+import json
 import re
 from pathlib import Path
 
 import pytest
 
 CI = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ci.yml"
-PR_OS = "${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}"
+REDUCED_OS = (
+    "${{ contains(fromJSON('[\"schedule\", \"workflow_dispatch\"]'), github.event_name)"
+    " && 'none' || 'macos-latest' }}"
+)
 
 
 def _ci_text():
@@ -77,8 +81,37 @@ def _exclude_rows():
 
 
 @pytest.mark.parametrize("py", ["3.9", "3.10", "3.13"])
-def test_macos_excluded_only_on_pull_requests(py):
-    assert (PR_OS, py) in _exclude_rows()
+def test_macos_legs_dropped_except_nightly_and_manual(py):
+    assert (REDUCED_OS, py) in _exclude_rows()
+
+
+def test_exactly_three_macos_exclude_rows_with_reduced_os():
+    rows = [(os_, py) for os_, py in _exclude_rows() if os_ != "ubuntu-latest"]
+    assert len(rows) == 3, rows
+    assert all(os_ == REDUCED_OS for os_, _ in rows)
+
+
+def test_reduced_os_expression_parts_in_order():
+    events = re.search(r"fromJSON\('(\[.*?\])'\)", REDUCED_OS).group(1)
+    assert json.loads(events) == ["schedule", "workflow_dispatch"]
+    tail = REDUCED_OS.split("github.event_name)", 1)[1]
+    assert tail.index("'none'") < tail.index("'macos-latest'")
+
+
+def _on_block():
+    m = re.search(r"^on:\n((?:[ \t]+.*\n|[ \t]*\n)+)", _ci_text(), re.M)
+    assert m, "no on: block"
+    return "\n".join(ln for ln in m.group(1).splitlines() if not ln.lstrip().startswith("#"))
+
+
+def test_on_block_has_one_nightly_cron_and_manual_dispatch():
+    on = _on_block()
+    sched = re.search(r"^  schedule:\n((?:    .*\n?)+)", on + "\n", re.M)
+    assert sched, "no schedule: key directly under on:"
+    crons = [ln for ln in sched.group(1).splitlines() if ln.strip().startswith("- cron:")]
+    assert len(crons) == 1, crons
+    assert crons[0].strip() == "- cron: '17 1 * * *'"
+    assert re.search(r"^  workflow_dispatch:", on, re.M)
 
 
 def test_macos_py312_is_never_excluded():

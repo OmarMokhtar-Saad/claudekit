@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Command validator speed
+- Fixed: 15 dangerous-command patterns took quadratic or cubic time on repeated keywords (a 20 KB `python -c` command could hold the guard for two minutes). They are now linear, with unchanged verdicts; a new test times every pattern and compares the rewritten ones with the old ones.
+
 ### Fixed
 - Session start prints the repo-hygiene line whether or not a project graph exists (it ran only when none did); `ck decide match "<text>"` takes the positional text and exits 1 with a message when given no text or path; tests import the checkout's own `src/` (conftest puts it first on `sys.path` and `PYTHONPATH`) instead of the main checkout's editable install.
 - Test-outcome parsers: ANSI colour codes are stripped, pytest 9 `N subtests passed|failed` lines parse, TAP is no longer read as Go, unittest `unexpected successes` count as failures, and Maven `Tests run:` is no longer read as jest. OSC sequences (terminal hyperlinks) are stripped too; a pytest summary line needs a real outcome word, so a later `12 packages cached in 0.4s` line no longer hides it.
@@ -36,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bandit B613 in `project_map_extract.py` cleared by spelling the character class with `\N{...}` names (no baseline raise).
 ### Memory budget hook
 
+Fixed: an unwritable state dir no longer swallows the SessionStart warning, and Stop nudges once per growth instead of every Stop. No shrink-only ratchet shipped and `scripts/check-context-floor.py` is untouched (P6b deferred).
+
 Added: advisory hook `memory-budget.py` (SessionStart/Stop) warns before Claude Code's 200-line / ~25 KB MEMORY.md cut, which silently drops the rest of an oversized index; `--probe` confirms which memory dir it resolved; retirement guidance in `docs/LEARNING_LOOP.md`. Wiring in `settings.json` is an owner step.
 
 Changed: hook count 52 -> 53.
@@ -52,7 +57,10 @@ Changed: hook count 52 -> 53.
 ### Added
 - Test result integrity (CE-P7a): `tri_state_outcome.py` classifies a test run as pass / fail / unmeasured (skips, no-run, timeouts and a non-zero exit with no failed test never count as pass); `flake_triage.py` reruns one test in isolation to separate flakes from defects and keeps an owner/ticket/date quarantine register. Skill prose in verification-before-completion, defect-pinning, ci-cd-pipeline.
 ### Git state guards
+
+Fixed: the state rules read the hook payload `cwd` (not only `CLAUDE_PROJECT_DIR`); `stash branch`, `branch -M/-C/-m -f` overwrites, `update-ref -d`, `push .` and `fetch .` forced or delete refspecs are guarded (`--dry-run` exempt); remote-less repos no longer deny every linked-worktree rebase; the branch-destroy deny text names the squash-merge case. Review follow-up: `update-ref -d HEAD` and bundled `-dm <msg>` are caught; options with a separate value (`fetch --depth 1 .`, `-j 4`, `push -o x .`) no longer hide the repository operand; a forced `fetch <any-remote> +a:b` into a local branch is checked, glob destinations are matched against local branches; `rebase --empty drop <base>` parses its target.
 - `concurrency-guard.py` gains three state-aware denials: `stash pop|apply|drop` of another branch's stash entry across worktrees, `rebase` of commits another worktree depends on, and destroying a branch that holds unpushed commits (`branch -D/-f`, `checkout -B`, `switch -C`). A `cd` before such a command is denied (use `git -C`). State is read by the new helper `.claude/hooks/git_state.py`; escape `CK_ALLOW_BROAD_GIT=1`.
+- Git-guard review residuals: `branch` value options (`--contains`, `--merged`, `--points-at`, `--sort`, `-u`, ...) are no longer read as branch names; a rebase in a repo with no remote-tracking refs is judged against the local `main`/`master`; `update-ref --stdin` (commands unseen by the hook) is denied while any local branch holds unpushed-only commits. `push origin +main:feat` / `push origin :feat` stay allowed by design (they write the remote).
 ### doctor --json + install lock
 - `ck doctor --json` prints one JSON object (schema_version 1: `checks[]` with `status` and a `fix_next` command on every warn/fail, `summary`, `score`, `verdict`, `next`, `log`); exit codes unchanged.
 - `install.sh` refuses a second concurrent install on the same project (`.claude.install.lock`, mkdir-based, serialized stale-PID takeover; a lock-less older install.sh running at the same time is not protected), removes its staging dir on every exit path via an EXIT trap, and sweeps `.claude.staging.*` left by a killed install.
@@ -105,7 +113,7 @@ Changed: hook count 52 -> 53.
 - **Plan-adherence advisory.** On Stop, `reflection-gate` warns once per session when the newest valid approved plan record (APPROVED, score >= 90, sha matches, <= 7 days) lists files never touched, or its plan file has unchecked `- [ ]` items. The Stop block downgrades to an advisory when the context is at or above `CK_CONTEXT_WARN`.
 - **Review-record advisory in `pre-commit.sh`:** staging a non-doc file with no APPROVED >= 90 plan review record logs a WARN. The exit code never changes.
 - Fail-open hooks are documented in `.claude/hooks/README.md` (Failure policy), pinned by a shrink-only baseline in `tests/test_failure_policy.py`.
-- **Faster CI.** Pull requests run one macOS leg (Python 3.12); pushes to `main` keep all four. The suite runs as a parallel `pytest-xdist` pass plus a `serial` pass for timing-bound tests (`test_install_signals.py`, `test_no_super_linear_backtracking`); `tests/test_ci_parallel_suite.py` pins both passes.
+- **Faster CI.** Pull requests and pushes to `main` run one macOS leg (Python 3.12); all four run in a nightly scheduled run, and the workflow can be started by hand (`workflow_dispatch`), which is worth doing before a release. The suite runs as a parallel `pytest-xdist` pass plus a `serial` pass for timing-bound tests (`test_install_signals.py`, `test_no_super_linear_backtracking`); `tests/test_ci_parallel_suite.py` pins both passes.
 
 ### Fixed
 - `session-start.sh`: `CK_SMOKE_CMD` is now limited to 10 s on systems without `timeout(1)` (stock macOS); it ran unbounded there.

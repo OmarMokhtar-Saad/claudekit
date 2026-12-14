@@ -135,10 +135,10 @@ NEAR_MATCH = [
 @pytest.mark.serial
 @pytest.mark.parametrize("text", ADVERSARIAL + NEAR_MATCH)
 def test_no_super_linear_backtracking(text):
-    start = time.monotonic()
-    for pattern, _ in DANGEROUS_PATTERNS[-12:]:
+    start = time.process_time()
+    for pattern, _ in DANGEROUS_PATTERNS:
         re.search(pattern, text)
-    assert time.monotonic() - start < 2.0 * 12
+    assert time.process_time() - start < 12
 
 
 def _hook(command, tmp_path):

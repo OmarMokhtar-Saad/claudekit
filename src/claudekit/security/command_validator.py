@@ -58,6 +58,26 @@ _GIT_RISKY_KEY = (
     r'merge\.[\w.-]+\.driver|sequence\.editor|pager\.[\w-]+)'
 )
 
+
+# Linear rows. "keyword, gap, next keyword" restarts its scan at every copy of the keyword,
+# which is quadratic (cubic with two gaps): `python -c ` repeated 2000 times held the guard
+# for two minutes. The rows built from these helpers start only at the start of a segment (or
+# of a line) and stop at the FIRST copy of each keyword. The verdict is the same, because
+# what follows the first copy includes everything that follows a later one. That holds only
+# when the next token may come after ANY gap; a row whose next token must be adjacent
+# (`checkout .`) cannot use _first for that keyword.
+def _first(token: str, gap: str = r'[^;&|]') -> str:
+    """Everything up to and including the first `token`."""
+    return rf'(?:(?!{token}){gap})*{token}'
+
+
+_SEG = r'(?<![^;&|])'  # start of a segment
+_LINE = r'(?<!.)'  # start of a line
+_GIT = _SEG + _first(r'\bgit\b')
+_MAIN = r'(?:^|[\s:+])(?:refs/heads/)?(?:main|master)(?=$|[\s;&|])'
+_WRITE = r'(?:>|\btee\b)'
+
+
 # Whole-command dangerous patterns. Anchored/scoped so they don't fire on prose
 # or legitimate arguments. Command *chaining* is handled structurally by
 # segmentation below, not here.
@@ -74,7 +94,7 @@ DANGEROUS_PATTERNS = [
     # Cost of that precision, measured and accepted: `eval`/`exec` inside an
     # ARGUMENT no longer trip anything, so `python3 -c "...eval(payload)"` and
     # `git commit -m "then exec the thing"` now pass. Disclosed in CHANGELOG.
-    (r'\bfind\b[^;&|]*\s-delete\b', "find -delete"),
+    (_SEG + _first(r'\bfind\b') + r'[^;&|]*\s-delete\b', "find -delete"),
     (r'\bfind\b[^;&|]{0,500}\s-exec(?:dir)?\b', "find -exec/-execdir"),
     (r'\bfind\b[^;&|]{0,500}\s-f(?:print0?|printf|ls)\b', "find -fprint writes a file"),
     (r'\bos\.system\s*\(', "python os.system()"),
@@ -85,34 +105,51 @@ DANGEROUS_PATTERNS = [
     # later round of the same task) may have unstaged accumulated changes; these
     # commands wipe them with no undo. Benign forms (branch checkout, -b,
     # restore --staged) deliberately do not match.
-    (r'\bgit\b[^;&|]*\breset\b[^;&|]*--hard\b', "git reset --hard discards uncommitted work"),
-    (r'\bgit\b[^;&|]*\bclean\b[^;&|]*(?:\s-[a-zA-Z]*f|\s--force\b)',
+    (_GIT + _first(r'\breset\b') + r'[^;&|]*--hard\b',
+     "git reset --hard discards uncommitted work"),
+    (_GIT + _first(r'\bclean\b') + r'[^;&|]*(?:\s-[a-zA-Z]*f|\s--force\b)',
      "git clean -f deletes untracked files"),
-    (r'\bgit\b[^;&|]*\bcheckout\b[^;&|]*\s--\s', "git checkout -- overwrites uncommitted work"),
-    (r'\bgit\b[^;&|]*\bcheckout\b\s+\.(?:\s|$)', "git checkout . overwrites uncommitted work"),
-    (r'\bgit\b[^;&|]*\bstash\b[^;&|]*\b(?:drop|clear)\b', "git stash drop/clear destroys stashes"),
+    (_GIT + _first(r'\bcheckout\b') + r'[^;&|]*\s--\s',
+     "git checkout -- overwrites uncommitted work"),
+    (_GIT + r'[^;&|]*\bcheckout\b\s+\.(?:\s|$)', "git checkout . overwrites uncommitted work"),
+    (_GIT + _first(r'\bstash\b') + r'[^;&|]*\b(?:drop|clear)\b',
+     "git stash drop/clear destroys stashes"),
     # WS-B (B1): known-dangerous commands. Rows run via re.search on the whole
     # string (no quote stripping); anchored to keep quoted mentions allowed.
-    (r'\bgit\b[^;&|]*\bpush\b(?=[^;&|]*(?:\s--force(?![-\w])|\s-[a-zA-Z]*f[a-zA-Z]*(?=\s|$)|\s\+\S))'
-     r'[^;&|]*(?:^|[\s:+])(?:refs/heads/)?(?:main|master)(?=$|[\s;&|])',
+    (_GIT + _first(r'\bpush\b')
+     + r'(?=[^;&|]*(?:\s--force(?![-\w])|\s-[a-zA-Z]*f[a-zA-Z]*(?=\s|$)|\s\+\S))[^;&|]*' + _MAIN,
      "force push to main/master"),
-    (r'(?:>>?|\btee\b)\s*(?:-a\s+)?\S*\.(?:ssh|aws)/', "write into ~/.ssh or ~/.aws"),
-    (r'(?:>>?|\btee\b)[^;&|]*authorized_keys', "write to authorized_keys"),
+    # The second branch finds `>a>  ~/.ssh/x`, where a space follows the LAST `>`.
+    (r'(?:(?<!\S)' + _first(_WRITE, r'\S')
+     + '|' + _WRITE + r'(?:\s+(?:-a\s+)?|-a\s+))\S*\.(?:ssh|aws)/',
+     "write into ~/.ssh or ~/.aws"),
+    (_SEG + _first(_WRITE) + r'[^;&|]*authorized_keys', "write to authorized_keys"),
     (r'\bdocker\b[^;&|]{0,500}\brun\b(?:(?!\brun\b)[^;&|]){0,500}(?:--privileged\b'
      r'|(?:\s-v|\s--volume)[=\s]*/:|docker\.sock'
      r'|(?:\s-v|\s--volume)[=\s]*/(?:etc|usr|bin|sbin|lib|lib64|boot|sys|proc|root)(?=[/:\s]|$)'
      r'|--mount[^;&|]{0,500}(?:source|src)=/(?:etc|usr|bin|sbin|lib|lib64|boot|sys|proc|root)(?=[/,\s]|$)'
      r'|--pid[=\s]host\b)',
      "docker run privileged/host mount"),
-    (r'\bkubectl\b[^;&|]*\bdelete\b[^;&|]*\s(?:ns|namespaces?)(?:\s|/|$)',
+    (_SEG + _first(r'\bkubectl\b') + _first(r'\bdelete\b')
+     + r'[^;&|]*\s(?:ns|namespaces?)(?:\s|/|$)',
      "kubectl delete namespace"),
-    (r'(?:^|[;&|]\s*)npm\b[^;&|]*\bpublish\b(?![^;&|]*--dry-run)', "npm publish"),
-    (r'\bpython[0-9.]*\b.*\s-c\s.*(?:rmtree|os\.remove|os\.unlink|\.unlink\()',
+    # \1 runs to the LAST `publish`; the lookahead leaves no way back to an earlier one.
+    (r'(?:^|[;&|]\s*)npm\b(?=([^;&|]*\bpublish\b))\1(?![^;&|]*--dry-run)', "npm publish"),
+    # `\s` can be the newline although `.` cannot, hence the second branch (node too).
+    (_LINE + _first(r'\bpython(?=[0-9.]*\b)', '.')
+     + '(?:' + _first(r'\s-c[^\S\n]', '.') + r'|.*(?:\s-c\n|\n-c\s))'
+     + r'.*(?:rmtree|os\.remove|os\.unlink|\.unlink\()',
      "python -c destructive body"),
-    (r'\bnode\b.*\s-e\s.*(?:rmSync|rmdirSync|unlinkSync|fs\.rm\b)', "node -e destructive body"),
-    (r'\bfind\b[^;&|]*\s-ok(?:dir)?\b', "find -ok"),
-    (r'\bgit\b[^;&|]*\bbranch\b[^;&|]*\s(?:-[a-zA-Z]*D\b|--delete\b[^;&|]*--force\b'
-     r'|--force\b[^;&|]*--delete\b)[^;&|]*(?:^|[\s:+])(?:refs/heads/)?(?:main|master)(?=$|[\s;&|])',
+    (_LINE + _first(r'\bnode\b', '.')
+     + '(?:' + _first(r'\s-e[^\S\n]', '.') + r'|.*(?:\s-e\n|\n-e\s))'
+     + r'.*(?:rmSync|rmdirSync|unlinkSync|fs\.rm\b)',
+     "node -e destructive body"),
+    (_SEG + _first(r'\bfind\b') + r'[^;&|]*\s-ok(?:dir)?\b', "find -ok"),
+    (_GIT + _first(r'\bbranch\b')
+     + '(?:' + _first(r'\s-[a-zA-Z]*D\b')
+     + '|' + _first(r'\s--delete\b') + _first(r'--force\b')
+     + '|' + _first(r'\s--force\b') + _first(r'--delete\b')
+     + ')[^;&|]*' + _MAIN,
      "delete main/master branch"),
     # Hardening round 2 (plan-security-guard-hardening). Every gap is bounded
     # ({0,500}) so no row is super-linear on keyword-repeating input.
