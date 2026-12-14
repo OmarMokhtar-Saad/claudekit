@@ -1,6 +1,8 @@
 """flake_triage CLI `quarantine add/list` with fake runs, fixed date and tmp store."""
 
+import hashlib
 import json
+import sys
 from datetime import date
 
 import pytest
@@ -51,10 +53,84 @@ def test_unmeasured_not_quarantined(tmp_path):
 
 def test_re_add_renews(tmp_path, capsys):
     store = tmp_path / "q.jsonl"
-    ft.main(_args(store), run=FakeRun([PASS]), today=D1)
-    ft.main(_args(store), run=FakeRun([PASS]), today=D2)
+    ft.main(_args(store), run=FakeRun([FAIL, PASS, PASS]), today=D1)
+    ft.main(_args(store), run=FakeRun([FAIL, PASS, PASS]), today=D2)
     assert len(store.read_text().splitlines()) == 2
     capsys.readouterr()
     assert ft.main(["quarantine", "list", "--store", str(store), "--today", "2026-12-05"]) == 0
     out = capsys.readouterr().out
     assert len(out.splitlines()) == 1 and "2026-12-04" in out
+
+
+def _log(tmp_path, text):
+    p = tmp_path / "fail.log"
+    p.write_bytes(text.encode())
+    return p
+
+
+def test_today_flag_rejected_on_add(tmp_path):
+    store = tmp_path / "q.jsonl"
+    with pytest.raises(SystemExit) as e:
+        ft.main(_args(store, today="2099-01-01"), run=FakeRun([FAIL, PASS, PASS]))
+    assert e.value.code == 2 and not store.exists()
+
+
+def test_all_pass_without_failure_log_not_quarantined(tmp_path, capsys):
+    store = tmp_path / "q.jsonl"
+    assert ft.main(_args(store), run=FakeRun([PASS]), today=D1) == 2
+    assert not store.exists() and "--failure-log" in capsys.readouterr().out
+
+
+def test_all_pass_with_failing_log_is_recorded(tmp_path):
+    store = tmp_path / "q.jsonl"
+    text = "FAILED t::a - assert 1 == 2\n1 failed, 2 passed in 0.1s"
+    log = _log(tmp_path, text)
+    argv = _args(store, **{"failure-log": str(log)})
+    assert ft.main(argv, run=FakeRun([PASS]), today=D1) == 0
+    row = json.loads(store.read_text().splitlines()[0])
+    assert row["failure_log_sha256"] == hashlib.sha256(text.encode()).hexdigest()
+
+
+def test_all_pass_with_passing_log_rejected(tmp_path):
+    store = tmp_path / "q.jsonl"
+    log = _log(tmp_path, "3 passed in 0.1s")
+    argv = _args(store, **{"failure-log": str(log)})
+    assert ft.main(argv, run=FakeRun([PASS]), today=D1) == 2
+    assert not store.exists()
+
+
+def test_failing_log_for_another_test_rejected(tmp_path):
+    store = tmp_path / "q.jsonl"
+    log = _log(tmp_path, "FAILED t::other - x\n1 failed, 2 passed in 0.1s")
+    argv = _args(store, **{"failure-log": str(log)})
+    assert ft.main(argv, run=FakeRun([PASS]), today=D1) == 2
+    assert not store.exists()
+
+
+def test_bare_name_log_accepted_but_word_bounded(tmp_path):
+    store = tmp_path / "q.jsonl"
+    ok = _log(tmp_path, "FAILED tests/x.py::a - x\n1 failed in 0.1s")
+    argv = _args(store, **{"test": "a", "failure-log": str(ok)})
+    assert ft.main(argv, run=FakeRun([PASS]), today=D1) == 0
+    store.unlink()
+    bad = _log(tmp_path, "FAILED tests/x.py::a_other - x\n1 failed in 0.1s")
+    argv = _args(store, **{"test": "a", "failure-log": str(bad)})
+    assert ft.main(argv, run=FakeRun([PASS]), today=D1) == 2
+    assert not store.exists()
+
+
+def test_scripted_pass_command_not_quarantined(tmp_path):
+    store = tmp_path / "q.jsonl"
+    cmd = '%s -c "print(\'3 passed in 0.1s\')"' % sys.executable
+    argv = _args(store)
+    argv[argv.index("pytest -q")] = cmd
+    assert ft.main(argv, today=D1) == 2
+    assert not store.exists()
+
+
+def test_slash_in_param_id_does_not_confuse_bare_name(tmp_path):
+    store = tmp_path / "q.jsonl"
+    log = _log(tmp_path, "FAILED tests/t.py::test_other[b] - x\n1 failed in 0.1s")
+    argv = _args(store, **{"test": "tests/t.py::test_a[a/b]", "failure-log": str(log)})
+    assert ft.main(argv, run=FakeRun([PASS]), today=D1) == 2
+    assert not store.exists()
