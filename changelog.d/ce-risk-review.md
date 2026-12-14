@@ -1,0 +1,2 @@
+### Code-review risk budget
+- Added `review-risk.py` (`classify`, `lens`, `prompt`): `/code-review` prints an advisory `RISK:` and `BUDGET:` (low 1-2, medium 1-3, high 2-3 rounds) from deterministic diff signals, and later rounds rotate a different review lens (correctness, regression, security, operator) in a fresh-context `code-reviewer`. Advisory: the only hard stop stays the existing round-cap hook; only the owner may lower the risk. Ported from ChaosEngine.
