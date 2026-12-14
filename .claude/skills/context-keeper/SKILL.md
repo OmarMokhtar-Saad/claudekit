@@ -75,6 +75,13 @@ The `session-start.sh` hook reads `.claude/session-context.md` automatically if 
 - ALWAYS verify file integrity before resuming work
 - If the state file is corrupted or invalid, report the issue and start fresh
 
+## Task ledger vs session context
+
+`session-context.md` holds conversation orientation only. A long, interruptible task also
+keeps a step ledger via `python3 .claude/operations/scripts/task-checkpoint.py` (`step` at each
+phase boundary, `resume <slug>` after a crash, `verify <slug>` against HEAD). Details:
+[save-resume.md](references/save-resume.md).
+
 ## Refresh Triggers
 
 Re-prime when:

@@ -35,6 +35,16 @@ if echo "$ARGUMENTS" | grep -q '\-\-list'; then
 fi
 ```
 
+### Step 1b: Check for an Unfinished Task
+
+Long tasks keep a durable step ledger (not the conversation notes below). Run
+`python3 .claude/operations/scripts/task-checkpoint.py list --max 1`. If it prints a line, take
+the first whitespace-separated token of that line as the slug and run
+`python3 .claude/operations/scripts/task-checkpoint.py resume <slug>`. Report its output as
+given: the `Resume at:` line, the cause line, and any `UNKNOWN OUTCOME <id>` entries (those
+steps may have taken effect; verify by hand and never retry them blindly). Exit 4 means a
+prerequisite failed: fix that first. If the list is empty or the script is absent, continue.
+
 ### Step 2: Load Context File
 
 ```bash

@@ -385,6 +385,23 @@ if [ -n "$_mem_text" ]; then
 fi
 unset _mem_text
 
+# ---------------------------------------------------------------------------
+# Unfinished long tasks (task-checkpoint.py ledger): at most 3 lines, fail-open.
+# Task notes are written by earlier agent runs, so the lines are scanned before they
+# print, like the slices above. A missing script, a corrupt task file or a scanner that
+# is absent or objects prints nothing and never changes the exit code.
+# ---------------------------------------------------------------------------
+_tc_text=""
+[ -f "$SCRIPT_DIR/../operations/scripts/task-checkpoint.py" ] &&
+    _tc_text=$(CLAUDE_PROJECT_DIR="$CK_ROOT" python3 "$SCRIPT_DIR/../operations/scripts/task-checkpoint.py" list --max 3 2>/dev/null | head -n 3)
+if [ -n "$_tc_text" ] && [ -f "$SCRIPT_DIR/prompt-injection-scanner.sh" ] &&
+    printf '%s\n' "$_tc_text" | bash "$SCRIPT_DIR/prompt-injection-scanner.sh" >/dev/null 2>&1; then
+    echo ""
+    echo "  Unfinished tasks (/resume-session resumes the newest):"
+    printf '%s\n' "$_tc_text" | sed 's/^/    /'
+fi
+unset _tc_text
+
 echo ""
 log "INFO" "Session start complete | PM=$PM"
 exit 0

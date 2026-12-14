@@ -126,6 +126,9 @@ release prep, or the coordinator asks for an audit-grade pass).
 2. Verify test tools are available and configured
 3. Identify which files were modified (from Implementer handoff)
 4. Record baseline state (pre-existing failures, current coverage)
+5. If the change has a task ledger (`.claude/state/tasks/<slug>.json`), run
+   `python3 .claude/operations/scripts/task-checkpoint.py verify <slug>`; exit 7 (no checkpoint
+   at HEAD) is reported as a failed check line, exit 2 as an error line (advisory, no hook blocks)
 ```
 
 ### Phase 2: Static Analysis
