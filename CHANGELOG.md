@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Test-outcome parsers: ANSI colour codes are stripped, pytest 9 `N subtests passed|failed` lines parse, TAP is no longer read as Go, unittest `unexpected successes` count as failures, and Maven `Tests run:` is no longer read as jest. OSC sequences (terminal hyperlinks) are stripped too; a pytest summary line needs a real outcome word, so a later `12 packages cached in 0.4s` line no longer hides it.
+- `flake_triage quarantine add`: an all-pass isolated run needs `--failure-log` (a failing run naming the test; sha256 stored, evidence not proof); `--today` is rejected on `add`.
+- `failure-classify.py`: ValueError/KeyError/IndexError, Java, Go and Rust logic failures now count as product; `flaky` only matches as a bare marker, not inside test names or paths; ANSI is stripped; a `@flaky` / `@flaky(max_runs=3)` decorator in the log is not a flake verdict.
+- Eval pre-registration: ids reject a trailing newline, `MODEL_MISSING` flags registered models that did not run, a tampered report yields `RECORD_TAMPERED` instead of a crash, and `record_path` is stored relative to the prereg directory. A spec with `models` but no `eval_ids` means all evals (no false `MODEL_MISSING`).
+- `project-map.py` reports files it cannot read as text (UTF-16, NUL heads) in its summary.
+
 ### CI gates
 - The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
 - CI concurrency group cancels superseded pull-request runs only; pushes to main are never cancelled.

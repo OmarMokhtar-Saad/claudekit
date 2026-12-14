@@ -24,7 +24,7 @@ def test_confirmed_without_flags(tmp_path):
     assert proc.returncode == 0, proc.stderr
     block = report_of(proc)["prereg"]
     assert block["flags"] == []
-    assert block["record_path"] == str(rec)
+    assert block["record_path"] == rec.relative_to(lab.prereg).as_posix()
     verdicts = [m["pass_pow_k"]["verdict"] for m in block["models"].values()]
     assert verdicts == ["CONFIRMED"]
     assert_no_real_claude(lab, ran=True)

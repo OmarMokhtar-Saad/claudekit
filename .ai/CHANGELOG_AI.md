@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-14 -- test integrity fixes (branch `ce/fix-test-integrity`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-fix-test-integrity.md`. Fixed P7 parsers/quarantine, P8 failure-classify, P9 prereg, P10 project-map review findings with red-first tests. Dropped: #7 randomly probe, #8/#16/#18 info-only, #14 unkeyed hash. Follow-ups: mocha/rspec/TAP parsers, git-anchored prereg hash, UTF-16 mapping, `--max-bytes` validation, run-evals.py/evalprereg.py split under G-040.
 ## 2026-12-13 -- P2 CI gates (branch `ce/p2-ci`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-p2-ci.md`. Blocking security scan, PR-only concurrency cancel, ceiling-raise gate (`Ceiling-Raise: <file> <reason>` trailer) with behavioral tests. Deviation: safety replaced by pip-audit (decision 2); three ignore ids pending pin bumps outside Files:.
 ## 2026-12-13 -- atomic writes (branch ce/p1-atomic)

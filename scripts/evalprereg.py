@@ -10,7 +10,7 @@ import re
 import time
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*\Z")
 REQUIRED = ("id", "hypothesis", "primary_metric", "direction", "threshold",
             "sample_size", "stop_rule")
 OPTIONAL = ("secondary_metrics", "eval_ids", "models", "max_total_cost_usd")
@@ -146,6 +146,11 @@ def check_record(record, now):
     return flags
 
 
+def _eval_filter(spec):
+    """Registered eval ids as a set, or None (all evals) when the spec names none."""
+    return set(spec["eval_ids"]) if "eval_ids" in spec else None
+
+
 def _stats_by_model(stats, eval_ids):
     grouped = {}
     for st in stats:
@@ -185,6 +190,7 @@ def _deviation_flags(spec, run, grouped):
     if "models" in spec:
         flags += [f"MODEL_NOT_REGISTERED {m}" for m in sorted(grouped)
                   if m not in spec["models"]]
+        flags += [f"MODEL_MISSING {m}" for m in spec["models"] if m not in grouped]
     seen = {st["eval"] for st in run["stats"]}
     flags += [f"EVAL_MISSING {e}" for e in spec.get("eval_ids", []) if e not in seen]
     cap = spec.get("max_total_cost_usd")
@@ -197,7 +203,7 @@ def evaluate_run(record, run):
     """Report block comparing a run (`digests_now, stats, total_cost, trials,
     started_at`) with the record."""
     spec = record["spec"]
-    grouped = _stats_by_model(run["stats"], set(spec.get("eval_ids", [])))
+    grouped = _stats_by_model(run["stats"], _eval_filter(spec))
     registered = {spec["primary_metric"], *spec.get("secondary_metrics", [])}
     return {
         "id": spec["id"], "spec_hash": record["spec_hash"],
@@ -227,7 +233,7 @@ def diff_spec(embedded, current):
 
 def _verdict_mismatches(report, block):
     spec = block["spec"]
-    grouped = _stats_by_model(report.get("evals", []), set(spec.get("eval_ids", [])))
+    grouped = _stats_by_model(report.get("evals", []), _eval_filter(spec))
     flags = []
     for model, metrics in sorted(block.get("models", {}).items()):
         entry = metrics.get(spec["primary_metric"])
@@ -245,6 +251,8 @@ def _verdict_mismatches(report, block):
 def verify_report(report, record, now):
     """Integrity flags only (never DEFINITIONS_CHANGED), deduplicated, in order."""
     flags = check_record(record, now)
+    if not isinstance(report, dict):
+        return flags + ["RECORD_TAMPERED report is not a JSON object"]
     block = report.get("prereg")
     if not isinstance(block, dict) or not isinstance(block.get("spec"), dict):
         return flags + ["RECORD_TAMPERED report embeds no pre-registration"]
@@ -257,7 +265,10 @@ def verify_report(report, record, now):
     started = block.get("run_started_at")
     if isinstance(started, str) and started < str(record.get("locked_at")):
         flags.append("LOCKED_AFTER_RUN record locked after the run started")
-    flags += _verdict_mismatches(report, block)
+    try:
+        flags += _verdict_mismatches(report, block)
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        flags.append(f"RECORD_TAMPERED report block malformed ({type(exc).__name__})")
     return list(dict.fromkeys(flags))
 
 
