@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### CI gates
 - CI starts 10 jobs per pull request instead of 18: eight short check jobs are one `checks` job (every check still runs, also after a red one), and the Linux 3.12 suite runs once, in `coverage`.
+- New `ci-ok` job: one check that is red unless every other `ci.yml` job succeeded, for a branch rule to require. Every workflow job has a time limit, no checkout keeps its token, superseded security scans of a pull request are cancelled, and a release runs the suite in the same two passes as CI.
 - The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
 - CI concurrency group cancels superseded pull-request runs only; pushes to main are never cancelled.
 - `tests/test_concurrency_guard.py` runs plain commands in-process instead of starting one Python per case; cases with their own payload, environment, profile or cwd still run the real hook process.
