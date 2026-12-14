@@ -59,7 +59,14 @@ def scoped_env(**overrides):
 @pytest.fixture()
 def reflection_env(tmp_path):
     """Per-test ledger and inbox directories, restored on teardown."""
+    # A receipt is bridged into `<project>/.claude/knowledge/issues/` when that directory
+    # exists. Left unset, the project root resolves to the real repo and an accepted
+    # example receipt rewrites the tracked reflection-c8d887f42d4b.md. Pin it to an empty
+    # per-test dir so the bridge is a no-op.
+    project = tmp_path / "reflection-project"
+    project.mkdir(exist_ok=True)
     overrides = {
+        "CLAUDE_PROJECT_DIR": str(project),
         "CLAUDEKIT_REFLECTION_DIR": str(tmp_path / "ledger"),
         "CLAUDEKIT_REFLECTION_INBOX": str(tmp_path / "inbox"),
         "ECC_HOOK_PROFILE": "minimal",

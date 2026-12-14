@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Session start prints the repo-hygiene line whether or not a project graph exists (it ran only when none did); `ck decide match "<text>"` takes the positional text and exits 1 with a message when given no text or path; tests import the checkout's own `src/` (conftest puts it first on `sys.path` and `PYTHONPATH`) instead of the main checkout's editable install.
+- Test-outcome parsers: ANSI colour codes are stripped, pytest 9 `N subtests passed|failed` lines parse, TAP is no longer read as Go, unittest `unexpected successes` count as failures, and Maven `Tests run:` is no longer read as jest. OSC sequences (terminal hyperlinks) are stripped too; a pytest summary line needs a real outcome word, so a later `12 packages cached in 0.4s` line no longer hides it.
+- `flake_triage quarantine add`: an all-pass isolated run needs `--failure-log` (a failing run naming the test; sha256 stored, evidence not proof); `--today` is rejected on `add`.
+- `failure-classify.py`: ValueError/KeyError/IndexError, Java, Go and Rust logic failures now count as product; `flaky` only matches as a bare marker, not inside test names or paths; ANSI is stripped; a `@flaky` / `@flaky(max_runs=3)` decorator in the log is not a flake verdict.
+- Eval pre-registration: ids reject a trailing newline, `MODEL_MISSING` flags registered models that did not run, a tampered report yields `RECORD_TAMPERED` instead of a crash, and `record_path` is stored relative to the prereg directory. A spec with `models` but no `eval_ids` means all evals (no false `MODEL_MISSING`).
+- `project-map.py` reports files it cannot read as text (UTF-16, NUL heads) in its summary.
 
 ### CI gates
 - The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
@@ -24,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed: stale loop-detect/wiring notes in SESSION_STATE; `docs/HOOKS.md` exit-2 claim.
 ### Atomic fleet writes
 - `fleet-sync.py` writes settings.json, `code-reviewer.md`, `skills-registry.json` and its report atomically (same-dir temp, fsync, `os.replace`, directory fsync); the settings.json and registry read-modify-write holds a `flock`, so concurrent fleet-sync runs no longer lose keys and an interrupted run no longer truncates a project's live config. `adapt.write_atomic` now fsyncs the file and its directory. New stdlib-only `operations/scripts/atomic_io.py`.
+- Atomic writes (`atomic_io.py`, `adapt.write_atomic`): a new file follows the umask instead of 0600; `adapt.write_atomic` resolves symlinks; `locked_update` and fleet-sync keep CRLF files CRLF; the lock file name carries the uid; "lock busy" is reported only for real contention (other OS errors say what failed), and a settings.json that vanishes mid-run is skipped, not an assertion. The temp file is created with the target's own mode, so a 0600 file's new content is never briefly readable at the umask mode; fleet-sync's code-reviewer.md routing edit keeps a CRLF file CRLF.
+- Atomic writes, review follow-ups: a new file is capped at 0644 (0600 with `secret=True`) even at umask 0; a symlink is written through to its target (created when dangling) and a link into a missing directory raises a clear `OSError`; the lock file is named `ck-lock-<digest>` again (no uid) so old and new code exclude each other; `ck doctor --json` ids fall back to a hash for names with no ASCII letters and shared ids get a hash suffix; the `install.sh` takeover mutex verifies it still owns its pid file (before and after the write) and refuses with the lock message instead of dying under `set -e`.
+- `install.sh`: refuses an unwritable target with a clear message; takes over an old pid-less lock and a dead taker's `.takeover` mutex (swept on the next run), re-checking the lock's age and pid under the mutex.
+- `ck doctor`: the missing-jsonschema warning's `fix_next` is the pip extra; `--json` checks carry a stable `id`, and the error report has the same top-level keys as a normal one.
+- Bandit B613 in `project_map_extract.py` cleared by spelling the character class with `\N{...}` names (no baseline raise).
 ### Memory budget hook
 
 Added: advisory hook `memory-budget.py` (SessionStart/Stop) warns before Claude Code's 200-line / ~25 KB MEMORY.md cut, which silently drops the rest of an oversized index; `--probe` confirms which memory dir it resolved; retirement guidance in `docs/LEARNING_LOOP.md`. Wiring in `settings.json` is an owner step.

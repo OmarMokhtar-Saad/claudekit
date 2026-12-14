@@ -18,14 +18,23 @@ class Counts(NamedTuple):
 
 Parser = Callable[[Sequence[str]], Optional[Counts]]
 
-_PYTEST_LINE = re.compile(r"^\W*(?:\d+ [a-z]+(?:, )?)+(?: \([^)]*\))? in [\d.]+s")
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?")
+_PYTEST_WORD = (r"(?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?"
+                r"|reruns?|subtests? (?:passed|failed))")
+_PYTEST_LINE = re.compile(
+    r"^\W*(?:\d+ " + _PYTEST_WORD + r"(?:, )?)+(?: \([^)]*\))? in [\d.]+s")
+_SUBTEST_FAILED = re.compile(r"(\d+) subtests? failed\b")
 _PYTEST_TOKEN = re.compile(r"(\d+) (passed|failed|errors?|skipped)\b")
-_JEST_LINE = re.compile(r"^\s*Tests:?\s+")
+_JEST_LINE = re.compile(r"^\s*Tests:?(?!\s*run\b)\s+")
 _JEST_TOKEN = re.compile(r"(\d+) (failed|passed|skipped)\b")
 _UNITTEST_RAN = re.compile(r"^Ran (\d+) tests? in ")
-_UNITTEST_KV = re.compile(r"(failures|errors|skipped|expected failures)=(\d+)")
+_UNITTEST_KV = re.compile(r"(failures|errors|skipped|expected failures|unexpected successes)=(\d+)")
 _CARGO = re.compile(r"^test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored")
-_GO_PKG = re.compile(r"^(ok|FAIL)\s+\S+")
+_GO_PKG = re.compile(r"^(ok|FAIL)(?:\t|\s{2,})\S+")
+
+
+def strip_ansi(text: str) -> str:
+    return _ANSI.sub("", text)
 
 
 def parse_pytest(lines: Sequence[str]) -> Optional[Counts]:
@@ -36,6 +45,7 @@ def parse_pytest(lines: Sequence[str]) -> Optional[Counts]:
             c = {"passed": 0, "failed": 0, "errors": 0, "skipped": 0}
             for n, word in _PYTEST_TOKEN.findall(line):
                 c["errors" if word.startswith("error") else word] += int(n)
+            c["failed"] += sum(int(n) for n in _SUBTEST_FAILED.findall(line))
             return Counts(c["passed"], c["failed"], c["errors"], c["skipped"])
     return None
 
@@ -52,7 +62,8 @@ def parse_unittest(lines: Sequence[str]) -> Optional[Counts]:
         if res.startswith("OK"):
             return Counts(max(0, total - skipped - kv.get("expected failures", 0)), 0, 0, skipped)
         if res.startswith("FAILED"):
-            f, e = kv.get("failures", 0), kv.get("errors", 0)
+            f = kv.get("failures", 0) + kv.get("unexpected successes", 0)
+            e = kv.get("errors", 0)
             return Counts(max(0, total - f - e - skipped), f, e, skipped)
         return None
     if any(x.startswith("NO TESTS RAN") for x in lines):
