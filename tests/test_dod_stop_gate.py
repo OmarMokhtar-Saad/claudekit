@@ -42,6 +42,49 @@ def test_c3_passing_verifications_allow(tmp_path):
     assert [_verdict(tmp_path, lines)[0] for lines in passing] == [0, 0, 0]
 
 
+def test_c17_failed_test_not_cleared_by_later_lint(tmp_path):
+    lines = [edit(), bash("pytest", "b1"), result("b1", "boom", True),
+             bash("ruff check .", "b2"), result("b2")]
+    code, err = _verdict(tmp_path, lines)
+    assert code == 2 and "latest test run failed" in err
+
+
+def test_c18_failed_test_not_cleared_by_later_reviewer(tmp_path):
+    lines = [edit(), bash("pytest", "b1"), result("b1", "boom", True),
+             use("a1", "Agent", subagent_type="reviewer"), result("a1")]
+    assert _verdict(tmp_path, lines)[0] == 2
+
+
+def test_c19_later_passing_test_clears_failed_test(tmp_path):
+    lines = [edit(), bash("pytest", "b1"), result("b1", "boom", True),
+             bash("pytest", "b2"), result("b2")]
+    assert _verdict(tmp_path, lines)[0] == 0
+
+
+def test_c20_failing_lint_after_passing_test_blocks(tmp_path):
+    lines = [edit(), bash("pytest", "b1"), result("b1"),
+             bash("ruff check .", "b2"), result("b2", "boom", True)]
+    assert _verdict(tmp_path, lines)[0] == 2
+
+
+def test_c21_failed_test_before_last_edit_is_stale(tmp_path):
+    # Lint-only fallback is pinned by C3 (rule 4); not duplicated here.
+    lines = [bash("pytest", "b1"), result("b1", "boom", True), edit(),
+             bash("ruff check .", "b2"), result("b2")]
+    assert _verdict(tmp_path, lines)[0] == 0
+
+
+def test_c22_pending_test_fails_open(tmp_path):
+    lines = [edit(), bash("pytest", "b1"), bash("ruff check .", "b2"), result("b2")]
+    assert _verdict(tmp_path, lines)[0] == 0
+
+
+def test_c23_composite_command_is_classified_as_test(tmp_path):
+    lines = [edit(), bash("pytest && ruff check .", "b1"), result("b1", "Exit code 1\nFAILED"),
+             bash("ruff check .", "b2"), result("b2")]
+    assert _verdict(tmp_path, lines)[0] == 2
+
+
 def test_c4_receipt_before_last_edit_blocks(tmp_path):
     code, _ = _verdict(tmp_path, [bash("pytest"), result("b1"), edit()])
     assert code == 2

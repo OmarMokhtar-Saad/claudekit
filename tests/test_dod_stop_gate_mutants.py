@@ -28,6 +28,10 @@ SCENARIOS = {
     "exit_code": ([edit(), bash("pytest"), result("b1", "Exit code 1")], {}, {}),
     "hot": ([edit(), usage_record(130000)], {}, {"warn": 120000}),
     "passing": ([edit(), bash("pytest"), result("b1")], {}, {}),
+    "test_then_lint": ([edit(), bash("pytest", "b1"), result("b1", "boom", True),
+                        bash("ruff check .", "b2"), result("b2")], {}, {}),
+    "test_fail_then_pass": ([edit(), bash("pytest", "b1"), result("b1", "boom", True),
+                             bash("pytest", "b2"), result("b2")], {}, {}),
 }
 
 # id -> (anchor, replacement, scenario, baseline exit, mutant exit)
@@ -41,7 +45,13 @@ MUTANTS = {
     "M4": ('if block.get("is_error") is True:', "if False:", "is_error", 2, 0),
     "M5": ('if re.match(r"Exit code [1-9][0-9]*", text):', "if False:", "exit_code", 2, 0),
     "M7": ("if context_hot(path):", "if False:", "hot", 0, 2),
-    "M8": ("if not after or latest_failed:", "if True:", "passing", 0, 2),
+    "M8": ("if not after or latest_failed or test_failed:", "if True:", "passing", 0, 2),
+    "M9": ("test_failed = bool(tests) and tests[-1][1] in failed",
+           "test_failed = False", "test_then_lint", 2, 0),
+    "M10": ("test_failed = bool(tests) and tests[-1][1] in failed",
+            "test_failed = bool(tests) and tests[0][1] in failed",
+            "test_fail_then_pass", 0, 2),
+    "M11": ('return "test"', 'return "lint"', "test_then_lint", 2, 0),
 }
 
 

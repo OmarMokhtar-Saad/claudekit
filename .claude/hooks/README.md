@@ -165,8 +165,10 @@ file-guard-gate is a separate decision and is not part of this hook set.
 
 `dod-stop-gate.py` is a Stop hook that blocks session end ONCE (exit 2) when code files were
 edited and no passing verification followed. It reads the main-session transcript tail: an
-Edit/Write/MultiEdit/NotebookEdit on a code-extension path, then no later Bash test/lint run
-or verifier/reviewer subagent call, or a latest run that failed. Off under the `minimal`
+Edit/Write/MultiEdit/NotebookEdit on a code-extension path. After the last edit the latest
+test run must have passed: a later passing lint or reviewer call does not clear a failed
+test. With no test run after the edit, a passing lint or verifier call still satisfies the
+gate; no receipt at all, or a failed latest receipt, blocks. Off under the `minimal`
 profile; `stop_hook_active` allows the retry; at or above `CK_CONTEXT_WARN` it downgrades to
 an advisory (G-010).
 
