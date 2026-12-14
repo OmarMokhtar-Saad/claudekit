@@ -15,7 +15,7 @@ import re
 import shutil
 import sys
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from atomic_io import locked_update  # noqa: E402
@@ -23,7 +23,7 @@ from task_sysinfo import _git, git_head  # noqa: E402
 from task_sysinfo import boot_epoch as _boot_epoch
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
-BAD_ROOTS = ("/tmp", "/private/tmp", "/dev/shm", "/private/var/tmp")
+BAD_ROOTS = ("/tmp", "/private/tmp", "/dev/shm", "/private/var/tmp")  # nosec B108 - refusal list, never written to
 Task = Dict[str, Any]
 
 
@@ -262,7 +262,7 @@ HANDLERS: Dict[str, Callable[[argparse.Namespace, str], int]] = {
 }
 
 
-PARSER_SPEC = {
+PARSER_SPEC: Dict[str, List[Tuple[Any, ...]]] = {
     "start": [("slug",), ("--workdir", {"required": True}),
               ("--prereq", {"action": "append", "default": []}), ("--plan",)],
     "step": [("slug",), ("step",), ("--note",), ("--next",),
