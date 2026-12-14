@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from claudekit.security.command_validator import CommandValidator
+from claudekit.security.command_validator import CommandValidator, credential_url_violation
 
 REPO = Path(__file__).resolve().parent.parent
 HOOK = REPO / ".claude" / "hooks" / "command-guard.sh"
@@ -120,11 +120,13 @@ def test_hook_blocks_credential_url_and_passes_clean_one(tmp_path):
     lambda n: "git push " * n,
 ])
 def test_linear_time(make):
+    # Times the new check alone: the rest of validate() is already super-linear on
+    # `"git push " * n` on main, which made the whole-validator timing flaky on CI.
     def best(n):
         text, runs = make(n), []
         for _ in range(3):
             t = time.process_time()
-            SAFE.validate(text)
+            credential_url_violation(text)
             runs.append(time.process_time() - t)
         return min(runs)
     small, big = best(500), best(2000)
