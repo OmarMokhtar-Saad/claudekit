@@ -28,10 +28,10 @@ def test_ci_concurrency_cancels_only_pull_requests():
     assert CI.index("concurrency:") < CI.index("\njobs:")
 
 
-def test_macos_test_job_is_skipped_on_push_only():
+def test_macos_test_job_runs_on_schedule_and_dispatch_only():
     block = _job(CI, "test")
     ifs = re.findall(r"^    if: (.*)$", block, re.M)
-    assert ifs == ["${{ github.event_name != 'push' }}"]
+    assert ifs == ["${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}"]
     assert re.search(r"^    name: tests \(macos-latest.*\n    if: ", block, re.M)
 
 

@@ -144,10 +144,11 @@ def test_ci_ok_is_green_only_when_every_job_succeeded(result, code):
 
 @pytest.mark.parametrize("event,job,result,code", [
     ("push", "test", "skipped", 0), ("push", "test", "success", 0),
-    ("pull_request", "test", "skipped", 1), ("schedule", "test", "skipped", 1),
+    ("pull_request", "test", "skipped", 0), ("schedule", "test", "skipped", 1),
     ("workflow_dispatch", "test", "skipped", 1), ("push", "coverage", "skipped", 1),
     ("push", "checks", "skipped", 1), ("push", "test", "cancelled", 1),
-    ("push", "test", "failure", 1), ("push", "versions", "skipped", 0),
+    ("push", "test", "failure", 1),
+    ("pull_request", "test", "failure", 1), ("pull_request", "test", "cancelled", 1), ("push", "versions", "skipped", 0),
     ("pull_request", "versions", "skipped", 0), ("schedule", "versions", "skipped", 1),
     ("workflow_dispatch", "versions", "skipped", 1),
     ("pull_request", "versions", "failure", 1), ("schedule", "versions", "cancelled", 1)])

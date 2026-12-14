@@ -20,14 +20,13 @@ concurrency:
 jobs:
   test:
     name: tests (macos-latest, py${{ matrix.python-version }}, part ${{ matrix.part }} of 2)
-    if: ${{ github.event_name != 'push' }}
-    # The Linux 3.12 suite is the `coverage` job (it also stands in for Windows through WSL); the other
-    # versions run on Linux in the `versions` job.
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    # Nightly and manual runs only: macOS caught no macOS-only defect on PRs in 100 runs and its queue held PRs up
+    # to 50 min. The Linux 3.12 suite is the `coverage` job; the other versions run in the `versions` job.
     strategy:
       fail-fast: false
       matrix:
         # macOS always tests Python 3.12; the other versions run on Linux in the versions job.
-        # Pushes to main skip this job (see its if:): the PR already ran it, and the nightly run covers main.
         python-version: ['3.12']
         # macOS is the slowest runner, so two of them share the test files.
         part: [1, 2]
@@ -391,7 +390,7 @@ jobs:
           claudekit doctor
 
   # The one check a branch rule needs to require from this file. A skipped or cancelled job
-  # counts as red, except the skips in SKIP_OK (`test` on push, `versions` outside nightly/manual).
+  # counts as red, except the skips in SKIP_OK (`test` and `versions` outside nightly/manual).
   # `security-scan` lives in security.yml and must be required separately.
   ci-ok:
     if: ${{ always() }}
@@ -409,7 +408,7 @@ jobs:
           results = {job: need["result"] for job, need in json.loads(os.environ["NEEDS"]).items()}
           print(results)
           event = os.environ.get("EVENT", "")
-          SKIP_OK = {"test": {"push"}, "versions": {"push", "pull_request"}}
+          SKIP_OK = {"test": {"push", "pull_request"}, "versions": {"push", "pull_request"}}
           def ok(job, r):
               return r == "success" or (r == "skipped" and event in SKIP_OK.get(job, ()))
           sys.exit(not results or not all(ok(j, r) for j, r in results.items()))
