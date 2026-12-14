@@ -18,32 +18,16 @@ concurrency:
 
 jobs:
   test:
-    name: tests (${{ matrix.os }}, py${{ matrix.python-version }})
+    name: tests (macos-latest, py${{ matrix.python-version }}, part ${{ matrix.part }} of 2)
+    # The Linux suite is the `coverage` job, which also stands in for Windows through WSL.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        python-version: ['3.9', '3.10', '3.12', '3.13']
-        # ubuntu-latest is 26.04, which has no Python 3.9 build; 24.04 still does.
-        exclude:
-          - os: ubuntu-latest
-            python-version: '3.9'
-          # The `coverage` job is the Linux 3.12 leg: same suite, with the security floor.
-          - os: ubuntu-latest
-            python-version: '3.12'
-          # macOS runners are the CI bottleneck: PRs and pushes run one macOS leg (3.12); Linux
-          # legs cover every Python version. Scheduled and manual runs keep all four macOS legs
-          # ('none' matches no row, so nothing is excluded).
-          - os: ${{ contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && 'none' || 'macos-latest' }}
-            python-version: '3.9'
-          - os: ${{ contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && 'none' || 'macos-latest' }}
-            python-version: '3.10'
-          - os: ${{ contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && 'none' || 'macos-latest' }}
-            python-version: '3.13'
-        include:
-          - os: ubuntu-24.04
-            python-version: '3.9'
-    runs-on: ${{ matrix.os }}
+        # Pull requests and pushes test Python 3.12; nightly and manual runs test every version.
+        python-version: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["3.9", "3.10", "3.12", "3.13"]' || '["3.12"]') }}
+        # macOS is the slowest runner, so two of them share the test files.
+        part: [1, 2]
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,21 +44,23 @@ jobs:
           pip install --require-hashes -r tests/requirements.txt
       # Several tests shell out to these. Without them the tests do not skip --
       # they FAIL, and they had been failing on every matrix job since the tools
-      # were only ever installed in the separate lint/shellcheck jobs (now `checks`):
-      # test_command_bash_parse (5 tests) needs shellcheck,
+      # were only ever installed in the separate lint/shellcheck jobs (now `checks`).
+      # test_command_bash_parse (5 tests) needs shellcheck, and
       # test_fleet_skill_phase_a::test_the_ops_engine_is_actually_clean needs ruff.
-      - name: Install shellcheck (Linux)
-        if: runner.os == 'Linux'
-        run: command -v shellcheck || (sudo apt-get update && sudo apt-get install -y shellcheck)
       - name: Install shellcheck (macOS)
-        if: runner.os == 'macOS'
         run: brew install shellcheck
       - name: Install ruff
         run: pip install ruff==0.16.5
       - name: Run the test suite (parallel)
-        run: python -m pytest tests/ -v -m "not serial" -n auto --dist loadfile
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          FILES=$(ls tests/test_*.py | awk -v part="$PART" 'NR % 2 == part % 2')
+          test -n "$FILES"  # with no file named, pytest would run the whole folder
+          python -m pytest $FILES -v -m "not serial" -n auto --dist loadfile
       - name: Run the timing-bound tests (serial)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 1 }}
         run: python -m pytest tests/ -v -m serial
 
   coverage:
