@@ -118,7 +118,8 @@ def test_foreign_symlink_lock_is_skipped_not_raised(tmp_path, monkeypatch):
         status, msg = fs.carry_autocompact_window(proj, WINDOW, False)
     finally:
         lock.unlink()
-    assert status == "skipped" and "lock busy" in msg
+    assert status == "skipped"
+    assert "lock busy" not in msg and "left alone" in msg
     assert victim.read_text(encoding="utf-8") == "keep"
     assert settings.read_text(encoding="utf-8") == BEFORE
 
@@ -131,7 +132,8 @@ def test_failed_replace_leaves_settings_untouched(tmp_path, monkeypatch):
 
     monkeypatch.setattr(fs.atomic_io.os, "replace", boom)
     status, msg = fs.carry_autocompact_window(proj, WINDOW, False)
-    assert status == "skipped" and "lock busy" in msg
+    assert status == "skipped"
+    assert "lock busy" not in msg and "left alone" in msg
     assert settings.read_text(encoding="utf-8") == BEFORE
     assert [p for p in settings.parent.iterdir() if p.name.endswith(".tmp")] == []
 

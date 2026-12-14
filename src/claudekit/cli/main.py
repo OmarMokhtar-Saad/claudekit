@@ -293,7 +293,8 @@ def _check_config_schema(data, check):
         import jsonschema
     except ImportError:
         check(label, "warn",
-              "jsonschema not installed - run: pip install 'claudekit-agents[validation]'")
+              "jsonschema not installed - run: pip install 'claudekit-agents[validation]'",
+              fix_cmd="pip install 'claudekit-agents[validation]'")
         return
     try:
         schema = json.loads(schema_path.read_text())
@@ -449,7 +450,8 @@ def cmd_doctor(args) -> int:
     if not os.path.isdir(root):
         if as_json:
             from claudekit.cli import doctor_report
-            print(json.dumps(doctor_report.error_report(f"Not a directory: {root}"),
+            print(json.dumps(doctor_report.error_report(
+                f"Not a directory: {root}", version=__version__, root=root),
                              indent=2, sort_keys=True))
         else:
             print(f"{C.RED}[x]{C.NC} Not a directory: {root}", file=sys.stderr)
@@ -481,7 +483,8 @@ def _doctor_json(args, root: str) -> int:
             rc = _doctor_checks(args, tally)
     except Exception as exc:  # noqa: BLE001 - JSON mode reports, never a traceback
         print(json.dumps(doctor_report.error_report(
-            f"doctor failed: {exc}", buf.getvalue().splitlines()),
+            f"doctor failed: {exc}", buf.getvalue().splitlines(),
+            version=__version__, root=root),
             indent=2, sort_keys=True))
         return 1
     finally:
