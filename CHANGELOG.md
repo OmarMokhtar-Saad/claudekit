@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Handoff receipt
+- Added `claudekit.handoff_receipt`: `/save-session` now also writes `.claude/session-receipt.json` (goal, plan path and step, branches, PRs, pending changes, verify commands) and `/resume-session` validates and shows it. `python3 -m claudekit.handoff_receipt {write|validate|show}`; an invalid or newer-schema receipt is refused, and verify commands are stored, never run. Auto-load at session start is a follow-up.
+
 ### Command validator speed
 - Fixed: 15 dangerous-command patterns took quadratic or cubic time on repeated keywords (a 20 KB `python -c` command could hold the guard for two minutes). They are now linear, with unchanged verdicts; a new test times every pattern and compares the rewritten ones with the old ones.
 

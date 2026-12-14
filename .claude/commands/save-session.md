@@ -69,6 +69,19 @@ Next: <the single next action>
 <anything a fresh agent needs to know that isn't in the code>
 ```
 
+### Step 2b: Write the Handoff Receipt
+
+Also write the machine-readable receipt beside the prose (branch, head and pending changes
+come from git; pass the plan path and step if a plan is active, repeat `--verify` per command):
+
+```bash
+python3 -m claudekit.handoff_receipt write --goal "<task>" --status IN_PROGRESS \
+  --plan-path "<.claude/plans/plan-x.md or omit>" --plan-step "<step or omit>" \
+  --verify "<command that proves the work>" --next "<single next action>"
+```
+
+Writes `.claude/session-receipt.json`; it refuses an invalid receipt and never runs the verify commands.
+
 ### Step 3: Archive (if --archive flag)
 
 ```bash
