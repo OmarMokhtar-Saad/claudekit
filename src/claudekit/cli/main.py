@@ -969,6 +969,17 @@ def _doctor_checks(args, tally):
               f"ejected from v{_ej.get('ejected_from_version', '?')} "
               f"on {_ej.get('ejected_utc', '?')} — `ck update` re-adopts it")
 
+    # Instruction conflicts: CLAUDE.md, skills and agents that contradict a gate.
+    from claudekit import instruction_conflicts
+    _ic_hits = instruction_conflicts.scan_project(Path("."))
+    if _ic_hits:
+        _ic = _ic_hits[0]
+        check(f"Instruction conflicts: {len(_ic_hits)} line(s) contradict a gate", "warn",
+              f"{_ic.path}:{_ic.line} [{_ic.rule_id}] {_ic.rule}; {_ic.fix} "
+              "(all hits: python3 -m claudekit.instruction_conflicts)")
+    else:
+        check("Instruction conflicts: none", True)
+
     # Agent memory: an agent declaring `memory: project` reads
     # .claude/agent-memory/<agent>/MEMORY.md. A missing file is silence, not an
     # error, so without this check the feature can be dead fleet-wide unnoticed.
