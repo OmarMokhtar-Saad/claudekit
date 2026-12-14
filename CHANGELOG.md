@@ -120,6 +120,7 @@ Fixed: the state rules read the hook payload `cwd` (not only `CLAUDE_PROJECT_DIR
 - **Docs:** `docs/HOOKS.md` states "speed bump, not a sandbox": hooks run with the full session environment, there is no enforced secret sentinel, and `permissions.deny` `Read(...)` entries do not cover Bash reads.
 
 ### Changed
+- The plan index (`.claude/plans/INDEX.md`) is no longer committed; `python3 scripts/gen-plan-index.py` writes it locally, and `--check` now fails on a shallow clone or a plan slug in both `plans/` and `plans/archive/`.
 - **Stop and SubagentStop re-wiring (owner decision 2026-11-28).** `reflection-gate` is registered again on Stop and SubagentStop (exit 2 is honoured on both); it stays off PreCompact and PostToolUse (`docs_only` rows in the dispatch registry). The `settings.json` entries are staged in `tests/fixtures/owner_settings_pending.json` and take effect once the owner applies them; `tests/test_settings_registry_parity.py` fails on any registry row that is neither wired nor `docs_only`.
 - **Plan-adherence advisory.** On Stop, `reflection-gate` warns once per session when the newest valid approved plan record (APPROVED, score >= 90, sha matches, <= 7 days) lists files never touched, or its plan file has unchecked `- [ ]` items. The Stop block downgrades to an advisory when the context is at or above `CK_CONTEXT_WARN`.
 - **Review-record advisory in `pre-commit.sh`:** staging a non-doc file with no APPROVED >= 90 plan review record logs a WARN. The exit code never changes.

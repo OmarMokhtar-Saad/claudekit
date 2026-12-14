@@ -7,7 +7,7 @@
 - [ ] `python3 scripts/gen-agents-mirror.py --check` clean (Codex mirror membership parity; CI-gated. NOT in CLAUDE.md's command list — that file sits at its x4-weighted context budget and a line there costs 4x its length)
 - [ ] `python3 scripts/gen-docs.py --check` clean
 - [ ] `shellcheck install.sh .claude/hooks/*.sh` clean (if shell touched)
-- [ ] `python3 scripts/gen-plan-index.py --check` clean (plan-lifecycle index drift)
+- [ ] `python3 scripts/gen-plan-index.py --check` clean (plan tree derives; index is local, gitignored)
 - [ ] `changelog.d/` file (user-visible changes)
 - [ ] Affected docs updated (README/docs/ for users; `.ai/` for maintainers)
 - [ ] Conventional commit + Co-Authored-By (AI work)

@@ -20,7 +20,7 @@ python3 scripts/gen-docs.py --check # docs-drift gate (counts)
 python3 scripts/gen-registry.py --check # registry-drift gate
 python3 scripts/gen-model-policy.py --check # model-policy gate
 python3 scripts/check-context-floor.py --check # context budget (CLAUDE.md counts x4)
-python3 scripts/gen-plan-index.py --check # post-commit
+python3 scripts/gen-plan-index.py --check # plan tree
 shellcheck install.sh .claude/hooks/*.sh # shell lint
 ck doctor --strict # installed-tree health
 ```
