@@ -756,11 +756,17 @@ def _inside(path, directory):
     return os.path.commonpath([real, base]) == base
 
 
+def _record_ref(path):
+    rel = os.path.relpath(path, PREREG_DIR)
+    return path if rel.startswith("..") else rel.replace(os.sep, "/")
+
+
 def _prereg_verify(argv):
     try:
         with open(_flag_value(argv, "--prereg-verify", str, None), encoding="utf-8") as fh:
             report = json.load(fh)
-        rec_path = _flag_value(argv, "--prereg", str, None) or report["prereg"]["record_path"]
+        rec_path = _flag_value(argv, "--prereg", str, None) or os.path.join(
+            PREREG_DIR, report["prereg"]["record_path"])
         if not _inside(rec_path, PREREG_DIR):
             _eprint("record_path outside PREREG_DIR")
             return 2
@@ -969,7 +975,7 @@ def main(argv):
             "digests_now": _digests(defs), "stats": stats, "total_cost": total_cost,
             "trials": trials, "started_at": started_at})
         print("\n" + evalprereg.format_block(block), file=out)
-        payload_out["prereg"] = dict(block, record_path=prereg_path)
+        payload_out["prereg"] = dict(block, record_path=_record_ref(prereg_path))
     if json_mode:
         print(json.dumps(payload_out, indent=2))
     return 1 if failed else (3 if block and block["flags"] else 0)

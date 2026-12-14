@@ -154,7 +154,7 @@ Lock the hypothesis before the run so thresholds, metrics and checks cannot be m
   - `ck eval --prereg REC --trials N --model M --json > report.json` checks the record before spending, then appends a verdict section.
   - `ck eval --prereg-verify report.json` re-reads the record and flags edits made after the run.
 - Exit codes: 0 ok (`NOT_CONFIRMED` and warnings stay 0), 1 an eval failed, 2 refusal or usage error, 3 integrity flag.
-- Flags (exit 3): `RECORD_TAMPERED`, `LOCKED_AFTER_RUN`, `SAMPLE_SIZE_DEVIATION`, `MODEL_NOT_REGISTERED`, `EVAL_MISSING`, `STOP_RULE_VIOLATED`, `METRIC_ADDED`, `METRIC_REMOVED`, `SPEC_CHANGED`, `VERDICT_MISMATCH`. `DEFINITIONS_CHANGED <eval id>` is a warning only: read it.
+- Flags (exit 3): `RECORD_TAMPERED`, `LOCKED_AFTER_RUN`, `SAMPLE_SIZE_DEVIATION`, `MODEL_NOT_REGISTERED`, `MODEL_MISSING`, `EVAL_MISSING`, `STOP_RULE_VIOLATED`, `METRIC_ADDED`, `METRIC_REMOVED`, `SPEC_CHANGED`, `VERDICT_MISMATCH`. `DEFINITIONS_CHANGED <eval id>` is a warning only: read it.
 - Limit: the hash and timestamp are tamper-evident, not tamper-proof. Commit the record before the run; git history is the real clock.
 
 ## Four-Phase EDD Workflow
