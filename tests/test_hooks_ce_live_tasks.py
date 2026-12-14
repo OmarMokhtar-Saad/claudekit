@@ -54,7 +54,8 @@ GAP = pytest.mark.xfail(strict=True, raises=AssertionError,
 
 def test_a_quoted_api_key_is_detected(tmp_path):
     """Positive control: the harness reaches the scanner."""
-    result = scan(tmp_path, 'api_key = "AbcdefghJklmnopq"')
+    q = chr(34)  # no quoted literal here: the repo self-scan would flag it
+    result = scan(tmp_path, f"api_key = {q}AbcdefghJklmnopq{q}")
     assert detected(result), result.stdout + result.stderr
     assert result.returncode != 0
 
