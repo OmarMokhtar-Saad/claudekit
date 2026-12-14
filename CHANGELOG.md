@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Git guards
 - The Bash command guard refuses git remote, push, pull, fetch, clone, ls-remote, config and submodule commands whose URL embeds credentials (`https://user:token@host`, or a `ghp_`/`github_pat_`/`glpat-` token as the user); the refusal never repeats the secret. Speed bump, not a sandbox: a secret in a variable is not seen.
 
+### Instruction-conflict scan
+- Added: `ck doctor` warns when CLAUDE.md, AGENTS.md, a skill or an agent contains a line that contradicts a gate (`--no-verify`, force push, commit to main, skip review/plan/tests, "just commit"). Lines that forbid the action and fenced code are ignored. Rules live in `src/claudekit/instruction_conflicts.json`; list every hit with `python3 -m claudekit.instruction_conflicts`. Ported from ChaosEngine.
+
 ### Tests
 - Added: gate-proven-red check (`tests/test_gate_proven_red.py`, helper `tests/gate_red_proof.py`). Every registered blocking hook must exit 2 with a reason on a known-bad fixture; hooks that cannot be proven yet sit in a shrink-only allow-list with the reason, and the meta-test names any blocking hook with neither.
 
