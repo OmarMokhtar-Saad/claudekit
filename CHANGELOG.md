@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Retry receipt gate
 - Added: `retry-receipt-gate.py` (PreToolUse Agent/Task, blocking, fail closed) refuses a subagent brief that says redo/retry/restart/recreate/reopen without a live-state receipt (a `Live state:` line, `gh pr`/`git ls-remote`/`git status` named, or "already exists"). Ported from ChaosEngine's VERIFY-DROPPED. It ships unwired: the owner adds the dispatch-registry row.
 
+### Git guards
+- The Bash command guard refuses git remote, push, pull, fetch, clone, ls-remote, config and submodule commands whose URL embeds credentials (`https://user:token@host`, or a `ghp_`/`github_pat_`/`glpat-` token as the user); the refusal never repeats the secret. Speed bump, not a sandbox: a secret in a variable is not seen.
+
 ### Handoff receipt
 - Added `claudekit.handoff_receipt`: `/save-session` now also writes `.claude/session-receipt.json` (goal, plan path and step, branches, PRs, pending changes, verify commands) and `/resume-session` validates and shows it. `python3 -m claudekit.handoff_receipt {write|validate|show}`; an invalid or newer-schema receipt is refused, and verify commands are stored, never run. Auto-load at session start is a follow-up.
 
