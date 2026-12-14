@@ -19,9 +19,9 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | State | Plans |
 |---|---:|
 | `open` | 170 |
-| `executed` | 31 |
+| `executed` | 32 |
 | `legacy` | 5 |
-| **total** | **206** |
+| **total** | **207** |
 
 ## Plans
 
@@ -199,6 +199,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-security-guard-hardening.md` | `open` |
 | `.claude/plans/plan-session-close-fix.md` | `executed` |
 | `.claude/plans/plan-session-close.md` | `executed` |
+| `.claude/plans/plan-session-model-wide-ps.md` | `executed` |
 | `.claude/plans/plan-shellcheck-version-drift.md` | `open` |
 | `.claude/plans/plan-silent-failure-lint.md` | `open` |
 | `.claude/plans/plan-skill-fit-2.md` | `open` |
