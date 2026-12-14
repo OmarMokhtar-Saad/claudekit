@@ -125,6 +125,7 @@ def test_ci_ok_waits_for_every_other_job():
     block = _job("ci-ok")
     needs = re.search(r"^    needs: \[(.+)\]$", block, re.M).group(1).split(", ")
     assert sorted(needs) == sorted(n for n in _job_names(CI) if n != "ci-ok")
+    assert "versions" in needs
     assert "    if: ${{ always() }}\n" in block
     assert "\n          NEEDS: ${{ toJSON(needs) }}\n" in block
     assert "\n          EVENT: ${{ github.event_name }}\n" in block
@@ -143,11 +144,15 @@ def test_ci_ok_is_green_only_when_every_job_succeeded(result, code):
 
 @pytest.mark.parametrize("event,job,result,code", [
     ("push", "test", "skipped", 0), ("push", "test", "success", 0),
-    ("pull_request", "test", "skipped", 1), ("schedule", "test", "skipped", 1),
+    ("pull_request", "test", "skipped", 0), ("schedule", "test", "skipped", 1),
     ("workflow_dispatch", "test", "skipped", 1), ("push", "coverage", "skipped", 1),
     ("push", "checks", "skipped", 1), ("push", "test", "cancelled", 1),
-    ("push", "test", "failure", 1)])
-def test_ci_ok_accepts_only_a_skipped_test_job_on_push(event, job, result, code):
+    ("push", "test", "failure", 1),
+    ("pull_request", "test", "failure", 1), ("pull_request", "test", "cancelled", 1), ("push", "versions", "skipped", 0),
+    ("pull_request", "versions", "skipped", 0), ("schedule", "versions", "skipped", 1),
+    ("workflow_dispatch", "versions", "skipped", 1),
+    ("pull_request", "versions", "failure", 1), ("schedule", "versions", "cancelled", 1)])
+def test_ci_ok_accepts_only_the_listed_skips(event, job, result, code):
     block = _job("ci-ok")
     names = re.search(r"^    needs: \[(.+)\]$", block, re.M).group(1).split(", ")
     needs = {n: {"result": result if n == job else "success"} for n in names}
