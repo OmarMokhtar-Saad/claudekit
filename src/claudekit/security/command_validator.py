@@ -185,6 +185,40 @@ def _git_restore_violation(command: str) -> bool:
     # restore back into the working tree.
     return "--staged" not in args or "--worktree" in args or re.search(r'\s-[a-zA-Z]*W', args) is not None
 
+# Git remote URLs with embedded credentials (`https://user:token@host`) land in .git/config,
+# shell history and the process list. Text based and deliberately loose: a piece of the command
+# (split on ; & | newline) is refused when it holds the word `git`, a remote-capable subcommand
+# word and a credential URL. Quotes are not parsed. Each regex runs once per piece and the URL
+# regexes start with the literal `://`, so the cost is linear. A secret in a variable or a bare
+# user name with no known token prefix is not seen (speed bump, not a sandbox). The reason is
+# a fixed string: nothing from the command is ever echoed. Kept in this file, not a sibling
+# module, because the differential gate and the vendored copy load this file on its own.
+_CRED_SEPARATORS = re.compile(r"[;&|\n]")
+_CRED_GIT_WORD = re.compile(r"(?:^|[\s/('\"])git(?=\s)")
+_CRED_SUBCOMMAND = re.compile(
+    r"\s(?:remote|push|pull|fetch|clone|ls-remote|config|submodule)(?=\s|$)")
+_CRED_USER_PASS = re.compile(r"://[^/\s:@'\"]+:[^/\s@'\"]+@")
+_CRED_TOKEN_USER = re.compile(
+    r"://(?:gh[oprsu]_|github_pat_|glpat-|xox[abprs]-|sk-|AKIA)[^/\s@'\"]*@")
+_CRED_REASON = "git remote URL embeds credentials (use SSH or a credential helper)"
+
+
+def _cred_piece_violates(piece: str) -> bool:
+    if "://" not in piece:
+        return False
+    if not (_CRED_USER_PASS.search(piece) or _CRED_TOKEN_USER.search(piece)):
+        return False
+    return bool(_CRED_GIT_WORD.search(piece) and _CRED_SUBCOMMAND.search(piece))
+
+
+def credential_url_violation(command: str) -> Optional[str]:
+    """Return the fixed refusal reason when `command` embeds credentials in a git URL."""
+    for piece in _CRED_SEPARATORS.split(command):
+        if _cred_piece_violates(piece):
+            return _CRED_REASON
+    return None
+
+
 # Shell builtins that smuggle a payload past base-command inspection. Checked in
 # command position per segment, which still catches `exec rm -rf /` and
 # `git status && eval x` without matching `exec` inside an argument list.
@@ -541,6 +575,9 @@ class CommandValidator:
                 return False, ("Dangerous pattern (git restore overwrites uncommitted "
                                "work; only pure --staged unstaging is allowed — "
                                "commit/stash first, or the user runs it manually)")
+            reason = credential_url_violation(command)
+            if reason:
+                return False, f"Dangerous pattern ({reason})"
 
         # 2/3. Newlines separate commands, and shlex does not report a BARE one: with
         #      whitespace_split its default whitespace (" \t\r\n") swallows it, so
