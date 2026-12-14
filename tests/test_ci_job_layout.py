@@ -127,6 +127,7 @@ def test_ci_ok_waits_for_every_other_job():
     assert sorted(needs) == sorted(n for n in _job_names(CI) if n != "ci-ok")
     assert "    if: ${{ always() }}\n" in block
     assert "\n          NEEDS: ${{ toJSON(needs) }}\n" in block
+    assert "\n          EVENT: ${{ github.event_name }}\n" in block
 
 
 @pytest.mark.parametrize("result,code", [
@@ -138,6 +139,23 @@ def test_ci_ok_is_green_only_when_every_job_succeeded(result, code):
                        env={**os.environ, "NEEDS": json.dumps(needs)}, timeout=60)
     assert r.returncode == code, r.stdout + r.stderr
     assert result in r.stdout
+
+
+@pytest.mark.parametrize("event,job,result,code", [
+    ("push", "test", "skipped", 0), ("push", "test", "success", 0),
+    ("pull_request", "test", "skipped", 1), ("schedule", "test", "skipped", 1),
+    ("workflow_dispatch", "test", "skipped", 1), ("push", "coverage", "skipped", 1),
+    ("push", "checks", "skipped", 1), ("push", "test", "cancelled", 1),
+    ("push", "test", "failure", 1)])
+def test_ci_ok_accepts_only_a_skipped_test_job_on_push(event, job, result, code):
+    block = _job("ci-ok")
+    names = re.search(r"^    needs: \[(.+)\]$", block, re.M).group(1).split(", ")
+    needs = {n: {"result": result if n == job else "success"} for n in names}
+    script = textwrap.dedent(block.split("        run: |\n", 1)[1])
+    r = subprocess.run(["bash", "-e", "-c", script], capture_output=True, text=True,
+                       env={**os.environ, "NEEDS": json.dumps(needs), "EVENT": event},
+                       timeout=60)
+    assert r.returncode == code, r.stdout + r.stderr
 
 
 def test_a_red_suite_pass_stops_the_release():
