@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Retry receipt gate
+- Added: `retry-receipt-gate.py` (PreToolUse Agent/Task, blocking, fail closed) refuses a subagent brief that says redo/retry/restart/recreate/reopen without a live-state receipt (a `Live state:` line, `gh pr`/`git ls-remote`/`git status` named, or "already exists"). Ported from ChaosEngine's VERIFY-DROPPED. It ships unwired: the owner adds the dispatch-registry row.
+
 ### Command validator speed
 - Fixed: 15 dangerous-command patterns took quadratic or cubic time on repeated keywords (a 20 KB `python -c` command could hold the guard for two minutes). They are now linear, with unchanged verdicts; a new test times every pattern and compares the rewritten ones with the old ones.
 

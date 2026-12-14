@@ -1,6 +1,6 @@
 # Hooks
 
-ClaudeKit ships 53 hook scripts (plus `lib.sh`, a shared helper library).
+ClaudeKit ships 54 hook scripts (plus `lib.sh`, a shared helper library).
 50 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
 registry, an agent's frontmatter `hooks:` block (`panel-format-check.py` and
 `critic-read-scope.py` on the /review critics), or resolved by a gate wrapper. They enforce guardrails, capture telemetry, and automate housekeeping
@@ -144,6 +144,7 @@ Unset defaults to `standard`.
 | `post-edit-diagnostics.py` | PostToolUse (Edit/Write/MultiEdit) | Advisory ruff diagnostics on the edited file. Wired in `settings.json` (matcher `Edit\|Write`) |
 | `loop-detect.py` | PostToolUse (all) | Advisory warning on the 3rd identical call in the last 20. Wired in `settings.json` |
 | `brief-contract-gate.py` | PreToolUse (Agent/Task, via dispatch) | Blocks only under `strict`; checks the subagent brief contract |
+| `retry-receipt-gate.py` | PreToolUse (Agent/Task, via dispatch once the owner registers it) | Blocks (exit 2) a redo/retry brief that carries no live-state receipt; ships unwired |
 
 E2 is on hold until a real Grep payload is captured: it would change the `output_filter.py`
 matcher `"Bash"` to `"Bash|Grep"`. Revert by restoring `"Bash"`.
