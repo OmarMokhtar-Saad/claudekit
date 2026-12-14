@@ -367,7 +367,7 @@ class TestNoConsumerPointsAtADeletedSkill:
         "context-priming": "context-keeper",
     }
 
-    # A RENAME MAP has to name both sides. `fleet-sync.py` carries the old -> new
+    # A RENAME MAP has to name both sides. `fleet_sync_config.py` (split from fleet-sync.py) carries the old -> new
     # table that drives the downstream dedupe, so every removed id appears in it by
     # design -- and it appeared there only after this gate last ran green, because
     # the file was added to the tree after that suite run (521f4b9).
@@ -376,7 +376,7 @@ class TestNoConsumerPointsAtADeletedSkill:
     # CONSUMER pointing at a deleted skill, and a blanket exemption for
     # `.claude/operations/` would stop catching exactly that. If a second tool ever
     # needs the same allowance, add it here by name and say why.
-    RENAME_MAP_FILES = (".claude/operations/scripts/fleet-sync.py",
+    RENAME_MAP_FILES = (".claude/operations/scripts/fleet_sync_config.py",
                         ".claude/operations/scripts/fleet-repoint.py")
 
     def _live_files(self):
