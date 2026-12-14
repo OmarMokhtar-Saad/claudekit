@@ -18,10 +18,10 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 
 | State | Plans |
 |---|---:|
-| `open` | 176 |
-| `executed` | 36 |
+| `open` | 177 |
+| `executed` | 37 |
 | `legacy` | 5 |
-| **total** | **217** |
+| **total** | **219** |
 
 ## Plans
 
@@ -52,6 +52,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-capability-tiers-followup.md` | `open` |
 | `.claude/plans/plan-capability-tiers.md` | `open` |
 | `.claude/plans/plan-ce-conflict-scan.md` | `open` |
+| `.claude/plans/plan-ce-eval-k.md` | `open` |
 | `.claude/plans/plan-ce-followups.md` | `open` |
 | `.claude/plans/plan-ce-gate-red.md` | `open` |
 | `.claude/plans/plan-ce-handoff-receipt.md` | `open` |
@@ -71,6 +72,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-ce-risk-review.md` | `open` |
 | `.claude/plans/plan-ci-faster-tests.md` | `executed` |
 | `.claude/plans/plan-ci-fewer-jobs.md` | `executed` |
+| `.claude/plans/plan-ci-mac-first.md` | `executed` |
 | `.claude/plans/plan-ci-nightly-macos.md` | `executed` |
 | `.claude/plans/plan-ck-adapt.md` | `open` |
 | `.claude/plans/plan-ck-fleet.md` | `open` |
