@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Handoff receipt
 - Added `claudekit.handoff_receipt`: `/save-session` now also writes `.claude/session-receipt.json` (goal, plan path and step, branches, PRs, pending changes, verify commands) and `/resume-session` validates and shows it. `python3 -m claudekit.handoff_receipt {write|validate|show}`; an invalid or newer-schema receipt is refused, and verify commands are stored, never run. Auto-load at session start is a follow-up.
 
+### Instruction-conflict scan
+- Added: `ck doctor` warns when CLAUDE.md, AGENTS.md, a skill or an agent contains a line that contradicts a gate (`--no-verify`, force push, commit to main, skip review/plan/tests, "just commit"). Lines that forbid the action and fenced code are ignored. Rules live in `src/claudekit/instruction_conflicts.json`; list every hit with `python3 -m claudekit.instruction_conflicts`. Ported from ChaosEngine.
+
 ### Tests
 - Added: gate-proven-red check (`tests/test_gate_proven_red.py`, helper `tests/gate_red_proof.py`). Every registered blocking hook must exit 2 with a reason on a known-bad fixture; hooks that cannot be proven yet sit in a shrink-only allow-list with the reason, and the meta-test names any blocking hook with neither.
 
