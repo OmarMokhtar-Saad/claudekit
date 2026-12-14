@@ -8,7 +8,7 @@
 - [ ] `python3 scripts/gen-docs.py --check` clean
 - [ ] `shellcheck install.sh .claude/hooks/*.sh` clean (if shell touched)
 - [ ] `python3 scripts/gen-plan-index.py --check` clean (plan tree derives; index is local, gitignored)
-- [ ] CHANGELOG `[Unreleased]` entry (user-visible changes)
+- [ ] `changelog.d/` file (user-visible changes)
 - [ ] Affected docs updated (README/docs/ for users; `.ai/` for maintainers)
 - [ ] Conventional commit + Co-Authored-By (AI work)
 - [ ] `Plan-Id: <slug>` trailer when the commit executes `.claude/plans/plan-<slug>.md`.
@@ -26,7 +26,7 @@
 
 ## Release ([PLAYBOOK.md](PLAYBOOK.md) has the full recipe)
 
-- [ ] Owner approval · [ ] DoD gate on main · [ ] CHANGELOG dated · [ ] 3 version locations agree
+- [ ] Owner approval · [ ] DoD gate on main · [ ] `build-changelog.py --release` run, CHANGELOG dated · [ ] 3 version locations agree
 - [ ] After the version bump commit: `python3 scripts/gen-kit-history.py`, commit `.claude/.claudekit-history.json` (CI checks it)
 - [ ] Local wheel dry-run (build → clean venv install → `ck init` + `doctor`)
 - [ ] Tag pushed → release.yml green → PyPI install verified from a clean venv
@@ -52,7 +52,7 @@
 ## Security-sensitive change
 
 - [ ] Bypass-corpus test added first · [ ] coverage ≥85% holds · [ ] no interpreters/launchers allowlisted
-- [ ] fail-closed preserved · [ ] SECURITY.md framing still honest · [ ] CHANGELOG Security section
+- [ ] fail-closed preserved · [ ] SECURITY.md framing still honest · [ ] `changelog.d/` file titled `### Security`
 
 ## Session handover
 
