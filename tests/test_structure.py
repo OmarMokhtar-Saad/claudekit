@@ -235,8 +235,6 @@ class TestHookWiringIsHonest:
         # existed -- which is how that file came to contradict its own opening sentence.
         "post-implement.sh": (
             "ships unwired; invoked by workflow code-review.md:70"),
-        "retry-receipt-gate.py": (
-            "ships unwired until the owner adds its dispatch-registry row (PR body)"),
     }
 
     @staticmethod
