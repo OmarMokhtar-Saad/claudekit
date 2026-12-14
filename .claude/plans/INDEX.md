@@ -18,10 +18,10 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 
 | State | Plans |
 |---|---:|
-| `open` | 171 |
+| `open` | 172 |
 | `executed` | 33 |
 | `legacy` | 5 |
-| **total** | **209** |
+| **total** | **210** |
 
 ## Plans
 
