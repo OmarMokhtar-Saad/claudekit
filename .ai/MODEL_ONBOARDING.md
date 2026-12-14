@@ -64,7 +64,7 @@ Start with [DEBUGGING_GUIDE.md](DEBUGGING_GUIDE.md). Key entry points: `.claude/
 
 ## 8. How to update documentation
 
-- User-visible behavior → `README.md` + relevant `docs/*.md` + `CHANGELOG.md` under `[Unreleased]`.
+- User-visible behavior → `README.md` + relevant `docs/*.md` + a `changelog.d/` file.
 - Counts → never manual; verify with `gen-docs.py --check`.
 - Maintainer knowledge → the relevant `.ai/` file, and append a session entry to [CHANGELOG_AI.md](CHANGELOG_AI.md).
 

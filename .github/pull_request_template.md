@@ -22,4 +22,4 @@
 - [ ] No project-specific references (AppiumLens, IntelliJ, etc.)
 - [ ] Skills registry updated (if adding/removing skills)
 - [ ] Documentation updated (if user-facing change)
-- [ ] CHANGELOG.md updated
+- [ ] `changelog.d/` file added (user-visible change)
