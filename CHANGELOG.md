@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Tests
+- Added: gate-proven-red check (`tests/test_gate_proven_red.py`, helper `tests/gate_red_proof.py`). Every registered blocking hook must exit 2 with a reason on a known-bad fixture; hooks that cannot be proven yet sit in a shrink-only allow-list with the reason, and the meta-test names any blocking hook with neither.
+
 ### Command validator speed
 - Fixed: 15 dangerous-command patterns took quadratic or cubic time on repeated keywords (a 20 KB `python -c` command could hold the guard for two minutes). They are now linear, with unchanged verdicts; a new test times every pattern and compares the rewritten ones with the old ones.
 
