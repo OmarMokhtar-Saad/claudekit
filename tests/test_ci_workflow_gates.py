@@ -24,7 +24,24 @@ def test_ci_concurrency_cancels_only_pull_requests():
     group = re.search(r"group:\s*(.+)", block).group(1)
     assert "github.event_name" in group
     assert "github.ref" in block and "pull_request.number" in block
+    assert "(github.event_name == 'push' && github.sha)" in group
     assert CI.index("concurrency:") < CI.index("\njobs:")
+
+
+def test_macos_test_job_is_skipped_on_push_only():
+    block = _job(CI, "test")
+    ifs = re.findall(r"^    if: (.*)$", block, re.M)
+    assert ifs == ["${{ github.event_name != 'push' }}"]
+    assert re.search(r"^    name: tests \(macos-latest.*\n    if: ", block, re.M)
+
+
+def test_only_ci_ok_needs_the_test_job():
+    jobs = CI.split("\njobs:\n", 1)[1]
+    for name in re.findall(r"^  ([\w-]+):$", jobs, re.M):
+        if name == "ci-ok":
+            continue
+        needs = re.search(r"^    needs:(.*)$", _job(CI, name), re.M)
+        assert not needs or not re.search(r"\btest\b", needs.group(1)), name
 
 
 def test_ceiling_step_is_pr_only_and_requires_baseline_in_coverage_job():

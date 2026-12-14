@@ -13,17 +13,20 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  # Pushes get one concurrency slot per commit, so no push run replaces another.
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.sha) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     name: tests (macos-latest, py${{ matrix.python-version }}, part ${{ matrix.part }} of 2)
+    if: ${{ github.event_name != 'push' }}
     # The Linux suite is the `coverage` job, which also stands in for Windows through WSL.
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests and pushes test Python 3.12; nightly and manual runs test every version.
+        # Pull requests test Python 3.12; nightly and manual runs test every version.
+        # Pushes to main skip this job (see its if:): the PR already ran it, and the nightly run covers main.
         python-version: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["3.9", "3.10", "3.12", "3.13"]' || '["3.12"]') }}
         # macOS is the slowest runner, so two of them share the test files.
         part: [1, 2]
@@ -353,7 +356,7 @@ jobs:
           claudekit doctor
 
   # The one check a branch rule needs to require from this file. A skipped or cancelled job
-  # counts as red. `security-scan` lives in security.yml and must be required separately.
+  # counts as red, except `test` on a push to main, which skips on purpose. `security-scan` lives in security.yml and must be required separately.
   ci-ok:
     if: ${{ always() }}
     needs: [test, coverage, checks, evals, package-smoke, install-integration]
@@ -363,10 +366,14 @@ jobs:
       - name: Every other job succeeded
         env:
           NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
         run: |
           python3 - <<'PY'
           import json, os, sys
           results = {job: need["result"] for job, need in json.loads(os.environ["NEEDS"]).items()}
           print(results)
-          sys.exit(not results or any(r != "success" for r in results.values()))
+          event = os.environ.get("EVENT", "")
+          def ok(job, r):
+              return r == "success" or (job == "test" and r == "skipped" and event == "push")
+          sys.exit(not results or not all(ok(j, r) for j, r in results.items()))
           PY
