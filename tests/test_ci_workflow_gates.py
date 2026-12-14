@@ -21,6 +21,8 @@ def test_ci_concurrency_cancels_only_pull_requests():
     block = m.group(1)
     cancel = re.search(r"cancel-in-progress:\s*(.+)", block).group(1).strip()
     assert cancel != "true" and "pull_request" in cancel
+    group = re.search(r"group:\s*(.+)", block).group(1)
+    assert "github.event_name" in group
     assert "github.ref" in block and "pull_request.number" in block
     assert CI.index("concurrency:") < CI.index("\njobs:")
 
