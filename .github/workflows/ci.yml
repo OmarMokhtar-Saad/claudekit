@@ -21,13 +21,14 @@ jobs:
   test:
     name: tests (macos-latest, py${{ matrix.python-version }}, part ${{ matrix.part }} of 2)
     if: ${{ github.event_name != 'push' }}
-    # The Linux suite is the `coverage` job, which also stands in for Windows through WSL.
+    # The Linux 3.12 suite is the `coverage` job (it also stands in for Windows through WSL); the other
+    # versions run on Linux in the `versions` job.
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests test Python 3.12; nightly and manual runs test every version.
+        # macOS always tests Python 3.12; the other versions run on Linux in the versions job.
         # Pushes to main skip this job (see its if:): the PR already ran it, and the nightly run covers main.
-        python-version: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["3.9", "3.10", "3.12", "3.13"]' || '["3.12"]') }}
+        python-version: ['3.12']
         # macOS is the slowest runner, so two of them share the test files.
         part: [1, 2]
     runs-on: macos-latest
@@ -65,6 +66,39 @@ jobs:
       - name: Run the timing-bound tests (serial)
         if: ${{ !cancelled() && matrix.part == 1 }}
         run: python -m pytest tests/ -v -m serial
+
+  versions:
+    name: tests (ubuntu-latest, py${{ matrix.python-version }})
+    # Nightly and manual runs only: Python 3.9/3.10/3.13 on Linux, so the macOS queue carries only 3.12.
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.9', '3.10', '3.13']
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package + test deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install --require-hashes -r tests/requirements.txt
+      - name: Install shellcheck
+        run: command -v shellcheck || (sudo apt-get update && sudo apt-get install -y shellcheck)
+      - name: Install ruff
+        run: pip install ruff==0.16.5
+      - name: Run the test suite (parallel)
+        run: python -m pytest tests/ -q -m "not serial" -n auto --dist loadfile
+      - name: Run the timing-bound tests (serial)
+        if: ${{ !cancelled() }}
+        run: python -m pytest tests/ -q -m serial
 
   coverage:
     name: tests + coverage (ubuntu-latest, py3.12)
@@ -356,10 +390,11 @@ jobs:
           claudekit doctor
 
   # The one check a branch rule needs to require from this file. A skipped or cancelled job
-  # counts as red, except `test` on a push to main, which skips on purpose. `security-scan` lives in security.yml and must be required separately.
+  # counts as red, except the skips in SKIP_OK (`test` on push, `versions` outside nightly/manual).
+  # `security-scan` lives in security.yml and must be required separately.
   ci-ok:
     if: ${{ always() }}
-    needs: [test, coverage, checks, evals, package-smoke, install-integration]
+    needs: [test, versions, coverage, checks, evals, package-smoke, install-integration]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -373,7 +408,8 @@ jobs:
           results = {job: need["result"] for job, need in json.loads(os.environ["NEEDS"]).items()}
           print(results)
           event = os.environ.get("EVENT", "")
+          SKIP_OK = {"test": {"push"}, "versions": {"push", "pull_request"}}
           def ok(job, r):
-              return r == "success" or (job == "test" and r == "skipped" and event == "push")
+              return r == "success" or (r == "skipped" and event in SKIP_OK.get(job, ()))
           sys.exit(not results or not all(ok(j, r) for j, r in results.items()))
           PY

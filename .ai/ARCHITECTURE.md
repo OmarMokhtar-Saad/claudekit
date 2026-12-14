@@ -29,7 +29,7 @@ graph TD
         CLI["src/claudekit/cli/main.py<br/>ck init/doctor/diff/update/uninstall/..."]
         INST["install.sh<br/>staging+backup+atomic swap"]
         TPL["templates/ (11 languages, modes, mcp)"]
-        CI[".github/workflows (7 CI jobs, release)"]
+        CI[".github/workflows (8 CI jobs, release)"]
         GEN["scripts/gen-docs.py (docs-drift gate)"]
     end
     CLI --> User
@@ -133,7 +133,7 @@ Threat-model honesty: this is defense-in-depth against *accidents and casual mis
 - `pyproject.toml`: setuptools backend, src-layout, entry points `claudekit`/`ck` → `claudekit.cli.main:main`. Optional extras: `validation` (jsonschema), `dev`.
 - `setup.py` bundles the asset tree into the wheel at `<prefix>/share/claudekit` so pure-pip installs are self-contained; `MANIFEST.in` covers the sdist.
 - Release: push tag → `release.yml` → build → PyPI **Trusted Publishing** (no token secrets). Not yet exercised.
-- CI (`ci.yml`, 7 jobs): test matrix (macOS in two parts, py3.12 on pull requests, skipped on pushes to main, py3.9/3.10/3.12/3.13 nightly and manual; the Linux 3.12 suite is the coverage job), coverage (full suite, security module ≥85%), checks (ruff, mypy, drift gates, shellcheck, permission gate, SHA pins), evals, package-smoke (wheel → clean venv → standalone `ck init`+`doctor`), install-integration (`install.sh` → `doctor`), ci-ok (red unless every other job succeeded; the macOS test job counts as ok when skipped on a push to main).
+- CI (`ci.yml`, 8 jobs): test matrix (macOS py3.12 in two parts on pull requests, nightly and manual runs, skipped on pushes to main; the Linux 3.12 suite is the coverage job), versions (Linux py3.9/3.10/3.13, nightly and manual only), coverage (full suite, security module ≥85%), checks (ruff, mypy, drift gates, shellcheck, permission gate, SHA pins), evals, package-smoke (wheel → clean venv → standalone `ck init`+`doctor`), install-integration (`install.sh` → `doctor`), ci-ok (red unless every other job succeeded; the macOS test job may be skipped on a push to main and the versions job on pushes and pull requests).
 
 ## 9. Performance considerations
 
