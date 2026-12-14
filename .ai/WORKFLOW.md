@@ -27,7 +27,7 @@ Every sanctioned way work moves through ClaudeKit. Commands in [COMMANDS.md](COM
 `/save-session` writes `.claude/session-context.md`; `session-start.sh` auto-surfaces it; `/resume-session` restores with freshness rules (<4h trust · 4–24h verify · >72h stale-warn). Long multi-PR efforts: `/blueprint` produces a sequenced construction plan; `.claude/plans/phase-1-HANDOFF.md` is the exemplar of a phase handoff document.
 
 ## 9. Maintainer workflow (developing ClaudeKit itself)
-Pick task from [BACKLOG.md](BACKLOG.md) → read the `review/tasks/0XX` spec → branch → behavioral test first → implement → run the full DoD gate ([MODEL_ONBOARDING.md](MODEL_ONBOARDING.md) §5) → update CHANGELOG `[Unreleased]` + affected docs → conventional commit with co-author line → PR. Release recipe: [PLAYBOOK.md](PLAYBOOK.md).
+Pick task from [BACKLOG.md](BACKLOG.md) → read the `review/tasks/0XX` spec → branch → behavioral test first → implement → run the full DoD gate ([MODEL_ONBOARDING.md](MODEL_ONBOARDING.md) §5) → add a `changelog.d/` file + update affected docs → conventional commit with co-author line → PR. Release recipe: [PLAYBOOK.md](PLAYBOOK.md).
 
 ## Choosing a workflow
 
