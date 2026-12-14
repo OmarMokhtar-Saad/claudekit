@@ -60,7 +60,7 @@ been spent — which is exactly how the Phase 1a sidecar and the Phase 2 ownersh
 
 **Any PR:**
 - [ ] Full DoD gate green (pytest 516, ruff, mypy, gen-docs --check, shellcheck).
-- [ ] CHANGELOG `[Unreleased]` entry for user-visible changes.
+- [ ] `changelog.d/` file for user-visible changes.
 - [ ] No hardcoded counts introduced; no new near-duplicate assets.
 - [ ] Conventional commit format; co-author line for AI commits.
 
