@@ -95,7 +95,8 @@ def test_python_hooks_installed_and_executable():
     with tempfile.TemporaryDirectory() as tmp:
         _install(tmp)
         for name in ("reflection-gate.py", "reflection.py", "concurrency-guard.py",
-                     "git_state.py"):
+                     "git_state.py", "git_state_args.py", "git_state_refs.py",
+                     "git_state_victims.py"):
             assert (_hooks_dir(tmp) / name).is_file(), f"{name} was not installed"
         assert os.access(_hooks_dir(tmp) / "reflection-gate.py", os.X_OK), (
             "wired Python hook is not executable"
