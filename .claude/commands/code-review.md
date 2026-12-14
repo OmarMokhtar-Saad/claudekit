@@ -74,6 +74,7 @@ else echo "GATE RED"; tail -60 "$GATE_OUT"; exit 1; fi
 On GATE RED print `CODE REVIEW STOPPED - GATE RED` with that tail, then STOP: do not run Steps 3-5c, do not spawn `code-reviewer`, do not touch `last-code-review.txt`. Fix the build and rerun.
 Spawn the reviewer only if the output has the literal token `GATE PASS` or `GATE SKIPPED`; otherwise STOP.
 Set `Gate: skipped` for GATE SKIPPED, `Gate: unconfigured` if the output has `Skipping` lines, else `Gate: pass`.
+**Step 2c (advisory risk budget):** `RANGE="${RANGE:-HEAD~1..HEAD}"; python3 .claude/operations/scripts/review-risk.py classify --range "$RANGE"` (on failure: one generalist round); print its `RISK:`/`BUDGET:`/`NOTE:` lines in the report; per round use `review-risk.py lens --range "$RANGE" --round N` and `prompt --lens <name> --range "$RANGE"`. Rules: `reviewer-reference.md` `## Review lenses`.
 
 ### Step 3: Route to code-reviewer Agent
 
