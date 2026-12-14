@@ -18,10 +18,10 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 
 | State | Plans |
 |---|---:|
-| `open` | 176 |
+| `open` | 177 |
 | `executed` | 38 |
 | `legacy` | 5 |
-| **total** | **219** |
+| **total** | **220** |
 
 ## Plans
 
@@ -235,6 +235,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-validator-comment-inert.md` | `open` |
 | `.claude/plans/plan-validator-differential-gate.md` | `open` |
 | `.claude/plans/plan-validator-linear-patterns.md` | `executed` |
+| `.claude/plans/plan-validator-restore-linear.md` | `open` |
 | `.claude/plans/plan-validator-segmentation.md` | `open` |
 | `.claude/plans/plan-version-source-precedence.md` | `open` |
 | `.claude/plans/plan-work-loss-protection.md` | `open` |
