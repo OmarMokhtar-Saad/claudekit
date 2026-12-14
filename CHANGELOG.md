@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Code-review risk budget
+- Added `review-risk.py` (`classify`, `lens`, `prompt`): `/code-review` prints an advisory `RISK:` and `BUDGET:` (low 1-2, medium 1-3, high 2-3 rounds) from deterministic diff signals, and later rounds rotate a different review lens (correctness, regression, security, operator) in a fresh-context `code-reviewer`. Advisory: the only hard stop stays the existing round-cap hook; only the owner may lower the risk. Ported from ChaosEngine.
+
 ### Git guards
 - The Bash command guard refuses git remote, push, pull, fetch, clone, ls-remote, config and submodule commands whose URL embeds credentials (`https://user:token@host`, or a `ghp_`/`github_pat_`/`glpat-` token as the user); the refusal never repeats the secret. Speed bump, not a sandbox: a secret in a variable is not seen.
 

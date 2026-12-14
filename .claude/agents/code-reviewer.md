@@ -57,6 +57,10 @@ If a mandatory skill fails to load, report the failure and continue with the res
 
 ---
 
+## Lens input (optional)
+
+If the prompt names `lens: <correctness|regression|security|operator>`, narrow the pass to that mandate as defined under `## Review lenses` in `.claude/agents/_shared/reviewer-reference.md`, and load the matching skill (`regression` -> `verification-gap-lens`, `security` -> `differential-security-review`). Report only findings inside the lens; do not ask for or use earlier rounds' findings. Without a `lens:` input, review all dimensions as usual.
+
 ## Review Dimensions
 
 Evaluate every code change against these dimensions, in priority order:

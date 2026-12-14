@@ -210,6 +210,22 @@ Recommendation: <suggested path forward>
 
 ---
 
+## Review lenses
+
+Used by `code-reviewer` (input `lens:`) and `/code-review`. One line per lens; `review-risk.py` parses them.
+
+- lens:correctness — logic errors, edge cases, off-by-one, wrong conditions, unhandled inputs.
+- lens:regression — what existing behaviour this change breaks; load `verification-gap-lens` and ask which test would fail if it regressed.
+- lens:security — removed or weakened controls, injection, secrets, privilege; load `differential-security-review`.
+- lens:operator — can a stranger run, observe and undo this change: docs, errors, rollback, defaults.
+
+Independence rules (prompt-enforced, not machine-checked): each lens review is a fresh-context `code-reviewer` spawn, sequential (never two in one message), and never by the author of the change; round 2 starts only after round 1's report is saved. A lens prompt carries no earlier findings.
+
+Risk budget (advisory; `review-risk.py classify` prints `RISK:` and `BUDGET:`): the max is a ceiling, not a quota. The only hard stop is the `review-round-cap.py` hook (3 `code-reviewer` spawns per session; only the owner raises `CK_REVIEW_ROUND_CAP`). On `high`, do not report "clean" before round 2 has run; if the owner stops early, say "stopped early by owner". `lens --round N` prints the lens; `NO-LENS` (exit 3) means stop; `prompt --lens <name> --range R` prints the spawn prompt.
+Override rule (prompt text; a flag cannot tell who set it): an agent may pass `--risk` only to raise the level; only the owner may lower it. Every downgrade prints `NOTE: risk downgraded from <computed> by --risk`; keep that line in the report.
+
+---
+
 ## Review Principles
 
 1. **Be specific** - Never say "this could be better." Say exactly what's wrong and how to fix it.
