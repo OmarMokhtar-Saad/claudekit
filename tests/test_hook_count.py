@@ -34,6 +34,9 @@ class TestHookCountIsTrue:
             "reflection.py is imported by reflection-gate.py, not wired as a hook"
         assert g._is_helper_module(by_name["git_state.py"], files), \
             "git_state.py is imported by concurrency-guard.py, not wired as a hook"
+        for name in ("git_state_args.py", "git_state_refs.py", "git_state_victims.py"):
+            assert g._is_helper_module(by_name[name], files), \
+                f"{name} is imported by git_state.py, not wired as a hook"
 
     def test_every_wired_hook_is_counted(self):
         g = _gen_docs()
