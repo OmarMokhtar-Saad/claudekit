@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Handoff receipt
 - Added `claudekit.handoff_receipt`: `/save-session` now also writes `.claude/session-receipt.json` (goal, plan path and step, branches, PRs, pending changes, verify commands) and `/resume-session` validates and shows it. `python3 -m claudekit.handoff_receipt {write|validate|show}`; an invalid or newer-schema receipt is refused, and verify commands are stored, never run. Auto-load at session start is a follow-up.
 
+### Tests
+- Added: gate-proven-red check (`tests/test_gate_proven_red.py`, helper `tests/gate_red_proof.py`). Every registered blocking hook must exit 2 with a reason on a known-bad fixture; hooks that cannot be proven yet sit in a shrink-only allow-list with the reason, and the meta-test names any blocking hook with neither.
+
 ### Command validator speed
 - Fixed: 15 dangerous-command patterns took quadratic or cubic time on repeated keywords (a 20 KB `python -c` command could hold the guard for two minutes). They are now linear, with unchanged verdicts; a new test times every pattern and compares the rewritten ones with the old ones.
 
@@ -28,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `project-map.py` reports files it cannot read as text (UTF-16, NUL heads) in its summary.
 
 ### CI gates
+- The protected-file differential test mutates a copy of `shared.py`, not the live file; the live rewrite made `test_eval_replay.py` fail at random when both ran in parallel.
 - CI starts 10 jobs per pull request instead of 18: eight short check jobs are one `checks` job (every check still runs, also after a red one), and the Linux 3.12 suite runs once, in `coverage`.
 - New `ci-ok` job: one check that is red unless every other `ci.yml` job succeeded, for a branch rule to require. Every workflow job has a time limit, no checkout keeps its token, superseded security scans of a pull request are cancelled, and a release runs the suite in the same two passes as CI.
 - The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
