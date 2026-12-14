@@ -116,8 +116,15 @@ def test_stopword_data_integrity():
     assert {"account", "service", "md5", "act-"} <= set(S)
 
 
+def _perf_budget_s():
+    # 2 s plain; line tracing (pytest-cov, debuggers) slows scan_text ~4x on CI.
+    traced = sys.gettrace() is not None or "coverage" in sys.modules
+    return 10.0 if traced else 2.0
+
+
 def test_stopword_perf_budget():
+    # Linear scan of 3000 lines takes <1 s plain; a quadratic blow-up blows any budget here.
     text = "\n".join(_line("api_key", k[:25]) for k in _keys()[:3000])
     t = time.perf_counter()
     scan_text(text, "x")
-    assert time.perf_counter() - t < 2.0
+    assert time.perf_counter() - t < _perf_budget_s()
