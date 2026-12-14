@@ -23,14 +23,29 @@ import subprocess
 import sys
 
 
+def _args_from_proc(pid):
+    """argv from /proc/<pid>/cmdline (Linux): exact, NUL-separated, no ps needed."""
+    try:
+        with open("/proc/%s/cmdline" % pid, "rb") as fh:
+            raw = fh.read()
+    except Exception:
+        return []
+    return [a for a in raw.decode("utf-8", "replace").split("\0") if a]
+
+
+def _args_from_ps(pid):
+    """argv from `ps -ww` (macOS and anywhere /proc is absent); -ww stops width truncation."""
+    try:
+        return subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True,
+                              text=True, timeout=5).stdout.split()
+    except Exception:
+        return []
+
+
 def _from_argv(pid):
     if not str(pid or "").isdigit():
         return None
-    try:
-        args = subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True,
-                              text=True, timeout=5).stdout.split()
-    except Exception:
-        return None
+    args = _args_from_proc(pid) or _args_from_ps(pid)
     for i, arg in enumerate(args):
         if arg == "--model" and i + 1 < len(args):
             return args[i + 1]
