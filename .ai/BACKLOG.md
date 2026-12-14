@@ -35,10 +35,14 @@ enforcement-runtime lane owns. Do not start either before those land.
   stdlib Python). Block session end until verification, independent review, delivery status, and
   the learning loop are complete. Closes the gap `CLAUDE.md` currently admits ("Prompt-enforced
   until task 010 makes them mechanical"). **Depends on:** durable receipts to check against.
-- [ ] **Failure-fingerprint circuit breaker** (ChaosEngine `reflection-checkpoints.md`). Two
+  *Partial: PR #154 (unmerged, unwired) checks verification-after-edit only; the review,
+  delivery-status and learning-loop parts remain.*
+- [x] **Failure-fingerprint circuit breaker** (ChaosEngine `reflection-checkpoints.md`). Two
   failures with *different* fingerprints → task reflection; two with the *same* fingerprint → deep
   reflection. Today `loop-operator` does this by prompt judgement, which is neither deterministic
   nor testable. **Depends on:** the hook dispatcher.
+  *Done: `.claude/hooks/reflection.py:964-977` (`pending_checkpoint`: different fingerprints ->
+  task, same -> deep), enforced by `reflection-gate.py:382-399` (ChaosEngine round 2, Q3).*
 - [ ] **Record the first eval cassettes — BLOCKED ON QUOTA, not on a decision.** Attempted
   2026-08-21; the `claude` CLI here routes through `xpipe` and the available account had hit its
   weekly limit, so no recording was possible. The mechanism is complete and waiting: run
@@ -697,6 +701,7 @@ asset changes, so they are recorded as options with trade-offs.
 - [ ] Hook-enforced autonomous-loop block-list (audit item 19) + sandbox profile presets.
 
 ## P3 — polish & smaller fixes (from AGENTS_KNOWN_ISSUES.md + audit)
+- [ ] **[LOW] Heredoc "ask, don't parse" validator tier (owner-accepted 2026-12-14, low priority).** ChaosEngine #855 fixtures pinned in PR #155 (`tests/test_validator_ce_heredoc.py`, strict xfails) show claudekit allowing what CE refuses: P1 unsafe-mode `bash/sh <<'EOF'`, P2 `python3 - <<'PY'` with a destructive body, P3 quoted heredoc piped into an interpreter, P4 `source`/`.` reading stdin. Fix: when a heredoc body feeds an interpreter, return ASK instead of parsing the body. Separate Tier 3 plan; done when the pinned xfails flip to pass.
 - [ ] **Multi-interpreter validator resolution** — the hooks' `python3 -m claudekit.security`
   fallback only works for whichever python3 wins PATH in that session; on a multi-Python
   machine (3.9 system + 3.12 python.org + 3.14 Homebrew, seen 2026-08-03) sessions hit the

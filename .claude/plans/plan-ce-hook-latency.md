@@ -1,6 +1,6 @@
 # Plan: hook-path latency gate in CI (audit row B3, package Q2)
 
-Status: ready for review (revision 2: review round 1 majors addressed)
+Status: MERGED (PR #152, fbc17643)
 Tier: 2 (tests plus a changelog fragment; no `src/claudekit/security/`, no hook, no registry, no settings, no workflow edit)
 Files: tests/hook_latency_probe.py, tests/test_hook_latency.py, changelog.d/ce-hook-latency.md
 

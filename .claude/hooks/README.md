@@ -108,9 +108,10 @@ Full validation before pushing to remote. Blocking -- a failure prevents the pus
 **Steps:**
 1. Warns if pushing to `main` or `master` (non-blocking warning)
 2. Warns about uncommitted changes (non-blocking warning)
-3. Runs `test_cmd` (blocking)
-4. Runs `lint_cmd` (blocking)
-5. Runs `build_cmd` (blocking)
+3. Prints a one-line advisory when the pushed commits change source code but no test file (non-blocking, fails open; `operations/scripts/src-no-test.py`)
+4. Runs `test_cmd` (blocking)
+5. Runs `lint_cmd` (blocking)
+6. Runs `build_cmd` (blocking)
 
 ### Post-Tool-Use (`post-tool-use.sh`)
 
