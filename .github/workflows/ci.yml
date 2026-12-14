@@ -44,9 +44,11 @@ jobs:
           - os: ubuntu-24.04
             python-version: '3.9'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0  # test_kit_update_e2e reads older shipped blobs via git cat-file
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -78,11 +80,13 @@ jobs:
   coverage:
     name: tests + coverage (ubuntu-latest, py3.12)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       # Full history: the differential gate below resolves its baseline from the merge base
       # with main, and a shallow clone would leave it comparing HEAD against itself.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -153,12 +157,14 @@ jobs:
   # failure does not hide the others.
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # Full history is load-bearing: gen-plan-index.py derives `executed` from `Plan-Id:`
       # commit trailers, so a shallow clone would quietly derive `approved` instead, and
       # gen-kit-history.py walks the release history.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -283,10 +289,13 @@ jobs:
 
   evals:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -305,8 +314,11 @@ jobs:
 
   package-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -333,8 +345,11 @@ jobs:
 
   install-integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -348,3 +363,22 @@ jobs:
           bash install.sh "$target" --full --yes
           cd "$target"
           claudekit doctor
+
+  # The one check a branch rule needs to require from this file. A skipped or cancelled job
+  # counts as red. `security-scan` lives in security.yml and must be required separately.
+  ci-ok:
+    if: ${{ always() }}
+    needs: [test, coverage, checks, evals, package-smoke, install-integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Every other job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          results = {job: need["result"] for job, need in json.loads(os.environ["NEEDS"]).items()}
+          print(results)
+          sys.exit(not results or any(r != "success" for r in results.values()))
+          PY
