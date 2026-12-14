@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Session start prints the repo-hygiene line whether or not a project graph exists (it ran only when none did); `ck decide match "<text>"` takes the positional text and exits 1 with a message when given no text or path; tests import the checkout's own `src/` (conftest puts it first on `sys.path` and `PYTHONPATH`) instead of the main checkout's editable install.
+- `install.sh`: two installs racing to take over a dead lock could both exit with nothing installed, because the winner stopped when it could not delete the loser's leftover lock directory. That cleanup is now best effort.
 - Test-outcome parsers: ANSI colour codes are stripped, pytest 9 `N subtests passed|failed` lines parse, TAP is no longer read as Go, unittest `unexpected successes` count as failures, and Maven `Tests run:` is no longer read as jest. OSC sequences (terminal hyperlinks) are stripped too; a pytest summary line needs a real outcome word, so a later `12 packages cached in 0.4s` line no longer hides it.
 - `flake_triage quarantine add`: an all-pass isolated run needs `--failure-log` (a failing run naming the test; sha256 stored, evidence not proof); `--today` is rejected on `add`.
 - `failure-classify.py`: ValueError/KeyError/IndexError, Java, Go and Rust logic failures now count as product; `flaky` only matches as a bare marker, not inside test names or paths; ANSI is stripped; a `@flaky` / `@flaky(max_runs=3)` decorator in the log is not a flake verdict.
@@ -24,8 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `project-map.py` reports files it cannot read as text (UTF-16, NUL heads) in its summary.
 
 ### CI gates
+- CI starts 10 jobs per pull request instead of 18: eight short check jobs are one `checks` job (every check still runs, also after a red one), and the Linux 3.12 suite runs once, in `coverage`.
 - The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
 - CI concurrency group cancels superseded pull-request runs only; pushes to main are never cancelled.
+- `tests/test_concurrency_guard.py` runs plain commands in-process instead of starting one Python per case; cases with their own payload, environment, profile or cwd still run the real hook process.
 - `scripts/check-ceiling-raise.py` fails a PR that raises a lint-baseline, context-floor or `NEW_COMMAND_BUDGET` ceiling, grows the bandit baseline, or lowers the `--cov-fail-under` floor, unless a commit carries a `Ceiling-Raise: <file> <reason>` trailer. Sibling packages that land after this (e.g. p11-test-depth) and raise a registered budget need that trailer; merge order matters.
 ### Hook wiring inventory (P5)
 - Added: hook inventory gate (agent-frontmatter and pending-fixture hook paths must exist; every file in `.claude/hooks/` classified; inert hooks carry reasons) and a declared fail-closed event set proven against the real dispatch registry.

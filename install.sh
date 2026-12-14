@@ -254,11 +254,12 @@ _acquire_lock() {
     fi
 }
 _acquire_lock
-# Exclusive now: sweep leftovers of killed installs.
+# Exclusive now: sweep leftovers of killed installs. Best effort: a losing taker can write
+# its pid into the mutex while rm empties it, and that must not end the winner (set -e).
 for _d in "$TARGET_DIR"/.claude.staging.* "$TARGET_DIR"/.claude.install.lock.stale.* \
     "$TARGET_DIR"/.claude.install.lock.takeover*; do
     if [[ -d "$_d" ]]; then
-        rm -rf "$_d"
+        rm -rf "$_d" 2>/dev/null || true
     fi
 done
 rm -rf "$STAGING" 2>/dev/null || true

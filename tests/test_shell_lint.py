@@ -12,7 +12,7 @@ SHELLCHECK = shutil.which("shellcheck")
 
 pytestmark = pytest.mark.skipif(
     SHELLCHECK is None,
-    reason="shellcheck not installed — CI (.github/workflows/ci.yml, security.yml) still "
+    reason="shellcheck not installed — CI (.github/workflows/ci.yml) still "
            "gates this; install locally with `brew install shellcheck` / "
            "`apt-get install shellcheck` to run it here too",
 )

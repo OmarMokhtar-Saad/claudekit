@@ -28,6 +28,9 @@ jobs:
         exclude:
           - os: ubuntu-latest
             python-version: '3.9'
+          # The `coverage` job is the Linux 3.12 leg: same suite, with the security floor.
+          - os: ubuntu-latest
+            python-version: '3.12'
           # macOS runners are the CI bottleneck: PRs and pushes run one macOS leg (3.12); Linux
           # legs cover every Python version. Scheduled and manual runs keep all four macOS legs
           # ('none' matches no row, so nothing is excluded).
@@ -55,12 +58,12 @@ jobs:
           pip install --require-hashes -r tests/requirements.txt
       # Several tests shell out to these. Without them the tests do not skip --
       # they FAIL, and they had been failing on every matrix job since the tools
-      # were only ever installed in the separate lint/shellcheck jobs:
+      # were only ever installed in the separate lint/shellcheck jobs (now `checks`):
       # test_command_bash_parse (5 tests) needs shellcheck,
       # test_fleet_skill_phase_a::test_the_ops_engine_is_actually_clean needs ruff.
       - name: Install shellcheck (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
+        run: command -v shellcheck || (sudo apt-get update && sudo apt-get install -y shellcheck)
       - name: Install shellcheck (macOS)
         if: runner.os == 'macOS'
         run: brew install shellcheck
@@ -73,6 +76,7 @@ jobs:
         run: python -m pytest tests/ -v -m serial
 
   coverage:
+    name: tests + coverage (ubuntu-latest, py3.12)
     runs-on: ubuntu-latest
     steps:
       # Full history: the differential gate below resolves its baseline from the merge base
@@ -92,7 +96,7 @@ jobs:
       # them to `test` alone left this job failing on `FileNotFoundError: 'ruff'` --
       # the identical defect, one job over, found only by reading CI again.
       - name: Install shellcheck
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
+        run: command -v shellcheck || (sudo apt-get update && sudo apt-get install -y shellcheck)
       - name: Install ruff
         run: pip install ruff==0.16.5
       # PR-only, by construction. These three gates ask "does THIS change turn a
@@ -128,70 +132,74 @@ jobs:
       # runner. Shorter corpus than the differential gate: this one spawns a shell per payload.
       - name: bash must not reach a blocked command the validator allowed
         run: python3 scripts/check-validator-vs-bash.py --max-len 2 --allow-execution
-      - name: Enforce security-module coverage
+      # The only Linux 3.12 test run, so a red gate above must not hide its results.
+      - name: Run the test suite with coverage (parallel)
+        if: ${{ !cancelled() }}
         run: |
           python -m pytest tests/ -q -m "not serial" -n auto --dist loadfile \
             --cov=src/claudekit/security \
             --cov-report=
+      - name: Enforce security-module coverage (serial)
+        if: ${{ !cancelled() }}
+        run: |
           python -m pytest tests/ -q -m serial \
             --cov=src/claudekit/security \
             --cov-append \
             --cov-report=term-missing \
             --cov-fail-under=85
 
-  lint:
+  # One job for every check that needs no test run: each used to be its own job, and a job
+  # costs a runner slot plus its setup. Every check step runs even after a red one, so one
+  # failure does not hide the others.
+  checks:
     runs-on: ubuntu-latest
     steps:
+      # Full history is load-bearing: gen-plan-index.py derives `executed` from `Plan-Id:`
+      # commit trailers, so a shallow clone would quietly derive `approved` instead, and
+      # gen-kit-history.py walks the release history.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Install linters
         run: pip install ruff==0.16.5 mypy
+      - name: Install shellcheck
+        run: command -v shellcheck || (sudo apt-get update && sudo apt-get install -y shellcheck)
       - name: ruff
+        if: ${{ !cancelled() }}
         run: ruff check src/ tests/ scripts/ .claude/operations/scripts/
       - name: codex-mirror-drift
+        if: ${{ !cancelled() }}
         run: python3 scripts/gen-agents-mirror.py --check
       - name: mypy
+        if: ${{ !cancelled() }}
         # Bare `mypy` so CI reads mypy.ini/pyproject like a developer does. The
         # narrower `mypy src/claudekit` skipped .claude/operations/scripts entirely,
         # so three annotation errors in fleet-sync.py were invisible to CI as well
         # as to the DoD sweep that only covered src/.
         run: mypy
-
-  docs-drift:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # gen-plan-index.py derives `executed` from `Plan-Id:` commit trailers, so a
-          # shallow clone would see no trailers and quietly derive `approved` instead —
-          # disagreeing with a developer's tree. Full history is load-bearing here.
-          fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
       - name: Component counts match the filesystem
+        if: ${{ !cancelled() }}
         run: python3 scripts/gen-docs.py --check
       - name: Model policy matches agent frontmatter
+        if: ${{ !cancelled() }}
         run: python3 scripts/gen-model-policy.py --check
       - name: Always-on context floor within budget
+        if: ${{ !cancelled() }}
         run: python3 scripts/check-context-floor.py --check
       - name: Every rule has exactly one owner file
+        if: ${{ !cancelled() }}
         run: python3 scripts/check-rule-owners.py --check
       - name: Plan lifecycle index matches derived state
+        if: ${{ !cancelled() }}
         run: python3 scripts/gen-plan-index.py --check
       - name: Prompt corpus lint (command budget, skill tool grants, triggers)
+        if: ${{ !cancelled() }}
         run: PYTHONPATH=src python3 -m claudekit.cli.main lint
-
-  dangling-hooks:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
       - name: Every hook referenced in settings.json exists
+        if: ${{ !cancelled() }}
         run: |
           python3 - <<'PY'
           import json, re, sys
@@ -205,27 +213,18 @@ jobs:
               sys.exit(1)
           print(f"OK: all {len(refs)} referenced hooks exist.")
           PY
-
-  shellcheck:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install shellcheck
-        run: sudo apt-get install -y shellcheck
       - name: Check install script
+        if: ${{ !cancelled() }}
         run: shellcheck install.sh
       - name: Check hook scripts
+        if: ${{ !cancelled() }}
         run: |
           for f in .claude/hooks/*.sh; do
             echo "Checking $f..."
             shellcheck "$f"
           done
-
-  permission-gate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: No --dangerously-skip-permissions in shipped assets
+        if: ${{ !cancelled() }}
         run: |
           # Match actual `claude ... --dangerously-skip-permissions` invocations (not prose
           # that documents the ban). Search shipped assets only, not plan scratch.
@@ -239,32 +238,48 @@ jobs:
             exit 1
           fi
           echo "OK: no unsanctioned permission bypass."
-
-  structure:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verify operations scripts
+        if: ${{ !cancelled() }}
         run: |
           test -f .claude/operations/scripts/review-record.py
           test -f .claude/operations/scripts/shared.py
           echo "All operations scripts present"
       - name: Test install script help
+        if: ${{ !cancelled() }}
         run: bash install.sh --help
-
-  validate-registry:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0  # gen-kit-history walks the release history
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
       - name: Registry matches the filesystem (skills + agents)
+        if: ${{ !cancelled() }}
         run: python3 scripts/gen-registry.py --check
       - name: Kit history covers the latest release
+        if: ${{ !cancelled() }}
         run: python3 scripts/gen-kit-history.py --check
+      - name: Every workflow action is SHA-pinned
+        if: ${{ !cancelled() }}
+        run: |
+          # A mutable tag ref (@v4, @main) lets a compromised action release run
+          # in CI with the repo token. Require a full 40-hex commit SHA everywhere;
+          # the trailing "# vX.Y.Z" comment is for humans and Dependabot.
+          unpinned=$(grep -rnE '^[[:space:]]*(- )?uses:' .github/workflows/ \
+            | grep -vE 'uses:[[:space:]]*\./' \
+            | grep -vE 'uses:[[:space:]]*[^[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' || true)
+          if [ -n "$unpinned" ]; then
+            echo "Unpinned action refs (pin to a full commit SHA + '# vX.Y.Z' comment):"
+            echo "$unpinned"
+            exit 1
+          fi
+          echo "OK: every uses: ref is SHA-pinned."
+      - name: MCP template carries no floating versions
+        if: ${{ !cancelled() }}
+        run: |
+          # npx @pkg@latest fetches and executes whatever was published last.
+          # Pins are the only integrity control we have over that stream.
+          floating=$(grep -rn "@latest" templates/mcp/ || true)
+          if [ -n "$floating" ]; then
+            echo "Floating @latest ref under templates/mcp/ (pin an exact version):"
+            echo "$floating"
+            exit 1
+          fi
+          echo "OK: templates/mcp/ carries no @latest refs."
 
   evals:
     runs-on: ubuntu-latest
@@ -333,33 +348,3 @@ jobs:
           bash install.sh "$target" --full --yes
           cd "$target"
           claudekit doctor
-
-  supply-chain-pins:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Every workflow action is SHA-pinned
-        run: |
-          # A mutable tag ref (@v4, @main) lets a compromised action release run
-          # in CI with the repo token. Require a full 40-hex commit SHA everywhere;
-          # the trailing "# vX.Y.Z" comment is for humans and Dependabot.
-          unpinned=$(grep -rnE '^[[:space:]]*(- )?uses:' .github/workflows/ \
-            | grep -vE 'uses:[[:space:]]*\./' \
-            | grep -vE 'uses:[[:space:]]*[^[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' || true)
-          if [ -n "$unpinned" ]; then
-            echo "Unpinned action refs (pin to a full commit SHA + '# vX.Y.Z' comment):"
-            echo "$unpinned"
-            exit 1
-          fi
-          echo "OK: every uses: ref is SHA-pinned."
-      - name: MCP template carries no floating versions
-        run: |
-          # npx @pkg@latest fetches and executes whatever was published last.
-          # Pins are the only integrity control we have over that stream.
-          floating=$(grep -rn "@latest" templates/mcp/ || true)
-          if [ -n "$floating" ]; then
-            echo "Floating @latest ref under templates/mcp/ (pin an exact version):"
-            echo "$floating"
-            exit 1
-          fi
-          echo "OK: templates/mcp/ carries no @latest refs."

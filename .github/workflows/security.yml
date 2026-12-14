@@ -50,11 +50,3 @@ jobs:
           path: |
             bandit-report.json
             safety-report.json
-
-      - name: Validate shell scripts
-        run: |
-          sudo apt-get install -y shellcheck
-          shellcheck install.sh
-          for f in .claude/hooks/*.sh; do
-            shellcheck "$f"
-          done
