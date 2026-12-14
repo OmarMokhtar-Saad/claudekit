@@ -208,6 +208,48 @@ def read_autocompact_window(settings_path: str) -> Optional[int]:
     return value
 
 
+def _routing_addition(body: str, stacks) -> str:
+    addition = "" if "verification-gap-lens" in body else GAP_LENS_LINES
+    for s in stacks:
+        if f"{s}-review-checklist" not in body:
+            addition += CHECKLIST_LINE[s]
+    return addition
+
+
+def carry_routing_lines(path: str, stacks, dry: bool) -> Tuple[str, str]:
+    """B2: insert missing routing lines after the anchor in code-reviewer.md.
+
+    Returns (log_key, line). Reads with newline="" so a CRLF file stays CRLF: the
+    inserted lines take the file's own line ending.
+    """
+    if not os.path.isfile(path):
+        return "skipped", "code-reviewer.md: absent -- no routing edit"
+    try:
+        with _maybe_lock(path, dry):
+            with open(path, encoding="utf-8", newline="") as fh:
+                body = fh.read()
+            count = body.count(ROUTING_ANCHOR)
+            if count == 0:
+                return "skipped", ("code-reviewer.md: routing anchor not found -- diverged "
+                                   "beyond recognition, NOT forced")
+            if count != 1:
+                return "skipped", f"code-reviewer.md: anchor appears {count}x -- ambiguous, NOT forced"
+            addition = _routing_addition(body, stacks)
+            if not addition:
+                return "skipped", "code-reviewer.md: routing already current"
+            lines = addition.count("\n- ")
+            if "\r\n" in body:
+                addition = addition.replace("\n", "\r\n")
+            if not dry:
+                atomic_io.atomic_write_text(
+                    path, body.replace(ROUTING_ANCHOR, ROUTING_ANCHOR + addition, 1))
+            return "edited", f"code-reviewer.md: +{lines} routing line(s)"
+    except TimeoutError:
+        return "skipped", "code-reviewer.md: lock busy -- left alone"
+    except OSError as e:
+        return "skipped", f"code-reviewer.md: not updated ({e.strerror or e}) -- left alone"
+
+
 def carry_autocompact_window(project_dir: str, kit_value: int, dry: bool) -> Tuple[str, str]:
     """Insert `autoCompactWindow` into <project>/.claude/settings.json when the key is ABSENT.
 
@@ -219,9 +261,12 @@ def carry_autocompact_window(project_dir: str, kit_value: int, dry: bool) -> Tup
     if not os.path.isfile(path):
         return "skipped", f"settings.json: absent -- no {AUTOCOMPACT_KEY} edit"
     outcome: List[Tuple[str, str]] = []
+    absent = ("skipped", f"settings.json: absent -- no {AUTOCOMPACT_KEY} edit")
 
     def compute(text: Optional[str]) -> Optional[str]:
-        assert text is not None
+        if text is None:  # the file vanished after the isfile check
+            outcome.append(absent)
+            return None
         try:
             settings = json.loads(text)
         except ValueError as e:
@@ -242,24 +287,33 @@ def carry_autocompact_window(project_dir: str, kit_value: int, dry: bool) -> Tup
             return None
         if settings:
             brace = text.index("{")
-            m = re.match(r"\{[ \t]*\n([ \t]*)", text[brace:])
+            nl = "\r\n" if "\r\n" in text else "\n"
+            m = re.match(r"\{[ \t]*\r?\n([ \t]*)", text[brace:])
             indent = m.group(1) if m else "  "
-            new_text = (text[:brace + 1] + "\n" + indent + json.dumps(AUTOCOMPACT_KEY) + ": "
+            new_text = (text[:brace + 1] + nl + indent + json.dumps(AUTOCOMPACT_KEY) + ": "
                         + str(kit_value) + "," + text[brace + 1:])
         else:
-            new_text = json.dumps({AUTOCOMPACT_KEY: kit_value}, indent=2) + "\n"
+            nl = "\r\n" if "\r\n" in text else "\n"
+            new_text = (json.dumps({AUTOCOMPACT_KEY: kit_value}, indent=2).replace("\n", nl)
+                        + nl)
         merged = json.loads(new_text)  # the insertion must leave a valid file behind
         assert merged.get(AUTOCOMPACT_KEY) == kit_value
         outcome.append(("edited", f"settings.json: +{AUTOCOMPACT_KEY}={kit_value}"))
         return new_text
 
     if dry:
-        compute(open(path, encoding="utf-8").read())
+        try:
+            with open(path, encoding="utf-8", newline="") as fh:
+                compute(fh.read())
+        except FileNotFoundError:
+            return absent
     else:
         try:
             atomic_io.locked_update(path, compute, timeout=LOCK_TIMEOUT)
-        except (TimeoutError, OSError):
+        except TimeoutError:
             return "skipped", "settings.json: lock busy -- left alone"
+        except OSError as e:
+            return "skipped", f"settings.json: not updated ({e.strerror or e}) -- left alone"
     return outcome[-1]
 
 
@@ -302,38 +356,8 @@ def main():
             L["added"].append(skill)
 
         # ---- B2: routing block ------------------------------------------------
-        if not os.path.isfile(A):
-            L["skipped"].append("code-reviewer.md: absent -- no routing edit")
-        else:
-            try:
-                with _maybe_lock(A, dry):
-                    body = open(A, encoding="utf-8").read()
-                    if ROUTING_ANCHOR not in body:
-                        L["skipped"].append(
-                            "code-reviewer.md: routing anchor not found -- diverged beyond "
-                            "recognition, NOT forced")
-                    elif body.count(ROUTING_ANCHOR) != 1:
-                        L["skipped"].append(
-                            f"code-reviewer.md: anchor appears {body.count(ROUTING_ANCHOR)}x "
-                            f"-- ambiguous, NOT forced")
-                    else:
-                        addition = ""
-                        if "verification-gap-lens" not in body:
-                            addition += GAP_LENS_LINES
-                        for s in STACKS[p]:
-                            name = f"{s}-review-checklist"
-                            if name not in body:
-                                addition += CHECKLIST_LINE[s]
-                        if not addition:
-                            L["skipped"].append("code-reviewer.md: routing already current")
-                        else:
-                            if not dry:
-                                atomic_io.atomic_write_text(
-                                    A, body.replace(ROUTING_ANCHOR, ROUTING_ANCHOR + addition, 1))
-                            L["edited"].append(
-                                f"code-reviewer.md: +{addition.count(chr(10)+'- ')} routing line(s)")
-            except TimeoutError:
-                L["skipped"].append("code-reviewer.md: lock busy -- left alone")
+        key, line = carry_routing_lines(A, STACKS[p], dry)
+        L[key].append(line)
 
         # ---- B3: owner-approved dedupe, diff-guarded --------------------------
         for dup, succ in SUPERSEDED.items():

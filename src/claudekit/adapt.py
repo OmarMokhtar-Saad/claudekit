@@ -44,7 +44,7 @@ import json
 import os
 import re
 import subprocess
-import tempfile
+import uuid
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
@@ -290,23 +290,26 @@ def write_atomic(path: Path, text: str) -> None:
     or concurrent run must not be able to leave a half-written file. The temp file is
     removed if the replace fails, so no `.tmp` residue survives a failure either.
     """
-    path = Path(path)
-    handle = tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", newline="", dir=str(path.parent),
-        prefix=path.name + ".", suffix=".tmp", delete=False)
-    tmp = Path(handle.name)
+    link = path
+    path = Path(os.path.realpath(str(path)))
+    if not path.parent.is_dir():  # a dangling symlink into a missing directory
+        raise OSError(f"cannot write {link}: it resolves to {path}, whose directory does not exist")
+    tmp = path.parent / f"{path.name}.{uuid.uuid4().hex}.tmp"
+    # Replacing an existing file must not change its mode, so carry the existing mode
+    # across; a file that does not exist yet keeps the umask-derived mode. The temp file
+    # asks for the target's own mode (umask applied) so it is never wider than the
+    # target while the content is written.
     try:
-        with handle:
+        existing: Optional[int] = os.stat(str(path)).st_mode
+    except OSError:
+        existing = None
+    request = 0o644 if existing is None else existing & 0o777  # new file: never wider than 0644
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), request)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
-        # `tempfile` creates at 0600. Replacing a 0644 file with it would silently
-        # narrow the target's mode, so carry the existing mode across; a file that
-        # does not exist yet keeps the umask default.
-        try:
-            existing = os.stat(str(path)).st_mode
-        except OSError:
-            existing = None
         if existing is not None:
             os.chmod(str(tmp), existing & 0o7777)
         os.replace(str(tmp), str(path))
