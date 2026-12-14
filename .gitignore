@@ -21,6 +21,8 @@ node_modules/
 Thumbs.db
 
 # ClaudeKit
+# Local generated plan index: derived from the tree, never committed
+/.claude/plans/INDEX.md
 backups/
 *.log
 .claude-core.lock

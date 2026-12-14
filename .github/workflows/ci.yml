@@ -145,9 +145,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # Full history is load-bearing: gen-plan-index.py derives `executed` from `Plan-Id:`
-      # commit trailers, so a shallow clone would quietly derive `approved` instead, and
-      # gen-kit-history.py walks the release history.
+      # Full history is load-bearing: `gen-plan-index.py --check` fails on a shallow clone,
+      # and `gen-kit-history.py` walks the release history.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -184,7 +183,7 @@ jobs:
       - name: Every rule has exactly one owner file
         if: ${{ !cancelled() }}
         run: python3 scripts/check-rule-owners.py --check
-      - name: Plan lifecycle index matches derived state
+      - name: Plan tree derives a lifecycle state (full history, no duplicate slugs)
         if: ${{ !cancelled() }}
         run: python3 scripts/gen-plan-index.py --check
       - name: Prompt corpus lint (command budget, skill tool grants, triggers)
