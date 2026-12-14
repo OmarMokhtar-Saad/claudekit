@@ -701,6 +701,7 @@ asset changes, so they are recorded as options with trade-offs.
 - [ ] Hook-enforced autonomous-loop block-list (audit item 19) + sandbox profile presets.
 
 ## P3 — polish & smaller fixes (from AGENTS_KNOWN_ISSUES.md + audit)
+- [ ] **[LOW] Heredoc "ask, don't parse" validator tier (owner-accepted 2026-12-14, low priority).** ChaosEngine #855 fixtures pinned in PR #155 (`tests/test_validator_ce_heredoc.py`, strict xfails) show claudekit allowing what CE refuses: P1 unsafe-mode `bash/sh <<'EOF'`, P2 `python3 - <<'PY'` with a destructive body, P3 quoted heredoc piped into an interpreter, P4 `source`/`.` reading stdin. Fix: when a heredoc body feeds an interpreter, return ASK instead of parsing the body. Separate Tier 3 plan; done when the pinned xfails flip to pass.
 - [ ] **Multi-interpreter validator resolution** — the hooks' `python3 -m claudekit.security`
   fallback only works for whichever python3 wins PATH in that session; on a multi-Python
   machine (3.9 system + 3.12 python.org + 3.14 Homebrew, seen 2026-08-03) sessions hit the
