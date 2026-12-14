@@ -1,0 +1,2 @@
+### Resumable tasks
+- Added `.claude/operations/scripts/task-checkpoint.py` (`start/step/stop/done/resume/verify/list`): a per-task step ledger in git-ignored `.claude/state/tasks/`, bound to git HEAD. `verify` exits 7 when HEAD has no checkpoint (advisory). Session start lists up to 3 unfinished tasks with `Resume at:` (stale after 7 days); `resume` prints a boot-cause line and flags started-but-unfinished steps as unknown outcome. `autonomous-loop`, `verifier`, `context-keeper` and `/resume-session` use it.
