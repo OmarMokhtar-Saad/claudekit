@@ -237,9 +237,6 @@ class TestHookWiringIsHonest:
             "ships unwired; invoked by workflow code-review.md:70"),
         "dod-stop-gate.py": (
             "ships unwired; owner wires it into settings.json Stop (see .claude/hooks/README.md)"),
-        "read-dedupe.py": (
-            "ships unwired (settings.json is owner-only); owner wires PostToolUse matcher "
-            "Read|Edit|Write|MultiEdit|NotebookEdit"),
     }
 
     @staticmethod

@@ -35,6 +35,8 @@ chmod +x .claude/hooks/*.sh
 
 Python hooks outside `config.json` (see `docs/HOOKS.md`): `post-edit-diagnostics.py` (PostToolUse Edit/Write, advisory ruff), `loop-detect.py` (PostToolUse, advisory repeat-call warning), `brief-contract-gate.py` (PreToolUse Agent/Task via dispatch, blocking under `strict` only). E2 (`output_filter.py` matcher `Bash|Grep`) is on hold.
 
+Every PostToolUse entry in `.claude/settings.json` carries an explicit `timeout` of 5-10 s (seconds), and all of them are advisory; `tests/test_advisory_hook_timeouts.py` pins both.
+
 ## How Hooks Work
 
 ### config.json
