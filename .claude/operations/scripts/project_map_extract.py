@@ -7,9 +7,7 @@ PATH_LIMIT = 200
 HEAD_BYTES = 4096
 
 _BAD_CHARS = re.compile(
-    "[\x00-\x1f\x7f-\x9f`\N{ZERO WIDTH SPACE}-\N{RIGHT-TO-LEFT MARK}"
-    "\N{LEFT-TO-RIGHT EMBEDDING}-\N{RIGHT-TO-LEFT OVERRIDE}"
-    "\N{LEFT-TO-RIGHT ISOLATE}-\N{POP DIRECTIONAL ISOLATE}]"
+    "[\x00-\x1f\x7f-\x9f`\u200b-\u200f\u202a-\u202e\u2066-\u2069]"
 )
 _WS = re.compile(r"\s+")
 
