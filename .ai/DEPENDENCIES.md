@@ -10,7 +10,7 @@ pytest, pytest-timeout, pytest-cov, coverage, ruff, mypy, jsonschema>=4. Also `t
 
 ## CI / GitHub Actions
 
-All actions **SHA-pinned** (audit item 21); Dependabot (`.github/dependabot.yml`) keeps pins fresh. Workflows: `ci.yml` (7 jobs), `release.yml` (PyPI **Trusted Publishing** — no token secrets), `security.yml`. Renovate/upgrade policy: accept Dependabot PRs when CI is green; never unpin.
+All actions **SHA-pinned** (audit item 21); Dependabot (`.github/dependabot.yml`) keeps pins fresh. Workflows: `ci.yml` (8 jobs), `release.yml` (PyPI **Trusted Publishing** — no token secrets), `security.yml`. Renovate/upgrade policy: accept Dependabot PRs when CI is green; never unpin.
 
 ## MCP servers (optional templates, `templates/mcp/`)
 
