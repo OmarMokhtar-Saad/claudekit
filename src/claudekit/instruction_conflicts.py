@@ -64,8 +64,21 @@ def instruction_files(root: Path) -> Iterable[Path]:
     yield from sorted((root / ".claude" / "agents").glob("*.md"))
 
 
-def scan_project(root: Path, rules: Optional[List[dict]] = None) -> List[Hit]:
+def load_allow(path: Optional[Path] = None) -> List[dict]:
+    """Reviewed false positives: a hit is waived only on exact path, rule and text."""
+    doc = json.loads((path or PATTERNS_PATH).read_text(encoding="utf-8"))
+    return list(doc.get("allow", []))
+
+
+def is_allowed(hit: Hit, allow: List[dict]) -> bool:
+    return any(a["path"] == hit.path and a["rule"] == hit.rule_id and a["text"] in hit.excerpt
+               for a in allow)
+
+
+def scan_project(root: Path, rules: Optional[List[dict]] = None,
+                 allow: Optional[List[dict]] = None) -> List[Hit]:
     rules = rules if rules is not None else load_rules()
+    allow = allow if allow is not None else load_allow()
     hits: List[Hit] = []
     for path in instruction_files(root):
         try:
@@ -73,7 +86,7 @@ def scan_project(root: Path, rules: Optional[List[dict]] = None) -> List[Hit]:
         except (OSError, UnicodeDecodeError):
             continue
         hits.extend(scan_text(text, rules, str(path.relative_to(root))))
-    return hits
+    return [h for h in hits if not is_allowed(h, allow)]
 
 
 if __name__ == "__main__":

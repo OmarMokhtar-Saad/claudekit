@@ -17,13 +17,6 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from claudekit import instruction_conflicts as ic  # noqa: E402
 
-# Known hits in the repo corpus (frozen files, all prose about the gate, not instructions).
-KNOWN_REPO_HITS = {
-    (".claude/skills/git-workflow/SKILL.md", "IC-02"),
-    (".claude/skills/prompt-injection-defense/SKILL.md", "IC-04"),
-    (".claude/agents/coordinator.md", "IC-02"),
-}
-
 
 def test_planted_conflicts_are_flagged():
     rules = ic.load_rules()
@@ -51,9 +44,16 @@ def test_scan_project_reports_file_and_line(tmp_path):
     assert [(h.path, h.line, h.rule_id) for h in hits] == [("CLAUDE.md", 2, "IC-05")]
 
 
-def test_repo_corpus_only_known_hits():
-    found = {(h.path, h.rule_id) for h in ic.scan_project(ROOT)}
-    assert found <= KNOWN_REPO_HITS, found - KNOWN_REPO_HITS
+def test_repo_corpus_is_clean_after_reviewed_allow_list():
+    assert ic.scan_project(ROOT) == []
+
+
+def test_allow_list_waives_only_exact_path_rule_and_text(tmp_path):
+    project = make_project(tmp_path, "Always just commit.")
+    entry = {"path": "CLAUDE.md", "rule": "IC-05", "text": "just commit"}
+    assert ic.scan_project(project, allow=[entry]) == []
+    for key, other in [("path", "AGENTS.md"), ("rule", "IC-01"), ("text", "just push")]:
+        assert len(ic.scan_project(project, allow=[dict(entry, **{key: other})])) == 1
 
 
 def doctor(cwd):
