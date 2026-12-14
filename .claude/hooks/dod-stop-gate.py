@@ -3,8 +3,11 @@
 
 Reads the main-session transcript (`transcript_path`) tail. "Edited code" is an assistant
 Edit/Write/MultiEdit/NotebookEdit tool_use on a code-extension path; a "receipt" is a LATER
-Bash test/lint run or a verifier/reviewer subagent call. If the latest receipt failed, or
-there is none, Stop is blocked (exit 2) once: `stop_hook_active` allows the retry.
+Bash test/lint run or a verifier/reviewer subagent call. Rules, after the last edit:
+1. no receipt -> block; 2. the latest TEST receipt failed -> block, even if a later lint or
+reviewer receipt passed; 3. the latest receipt of any kind failed -> block; 4. else allow
+(a passing lint/verifier with no test run still satisfies the gate). A block happens once:
+`stop_hook_active` allows the retry.
 
 FAIL OPEN by design (deliberate deviation from hard rule 2, owner decision 1): any internal
 error, unreadable transcript, deadline overrun, `stop_hook_active` or the `minimal` profile
@@ -79,16 +82,20 @@ def _edit_path(name, tool_input):
     return path
 
 
-def _is_receipt(name, tool_input):
+def _receipt_kind(name, tool_input):
+    """Receipt class: test, lint, verifier, or None (test is checked before lint)."""
     if not isinstance(tool_input, dict):
-        return False
+        return None
     if name == "Bash":
         command = tool_input.get("command")
-        return isinstance(command, str) and bool(
-            TEST_RUN.search(command) or LINT_RUN.search(command))
-    if name in AGENT_TOOLS:
-        return tool_input.get("subagent_type") in VERIFIER_AGENTS
-    return False
+        if not isinstance(command, str):
+            return None
+        if TEST_RUN.search(command):
+            return "test"
+        return "lint" if LINT_RUN.search(command) else None
+    if name in AGENT_TOOLS and tool_input.get("subagent_type") in VERIFIER_AGENTS:
+        return "verifier"
+    return None
 
 
 def _blocks(record):
@@ -98,7 +105,10 @@ def _blocks(record):
 
 
 def _scan(lines, clock, start):
-    """(edits, receipts, failed ids) in record order, or None on deadline overrun."""
+    """(edits, receipts, failed ids) in record order, or None on deadline overrun.
+
+    Edits are (seq, path); receipts are (seq, id, kind).
+    """
     edits, receipts, failed, seen = [], [], set(), set()
     for seq, line in enumerate(lines):
         if clock() - start > DEADLINE_S:
@@ -118,8 +128,10 @@ def _scan(lines, clock, start):
                 path = _edit_path(name, tool_input)
                 if path:
                     edits.append((seq, path))
-                elif _is_receipt(name, tool_input):
-                    receipts.append((seq, ident))
+                else:
+                    receipt = _receipt_kind(name, tool_input)
+                    if receipt:
+                        receipts.append((seq, ident, receipt))
             elif kind == "tool_result" and _failed(block):
                 failed.add(block.get("tool_use_id"))
     return edits, receipts, failed
@@ -146,11 +158,17 @@ def decide(payload, env, read_lines, context_hot, clock):
     last_edit = edits[-1][0]
     after = [r for r in receipts if r[0] > last_edit]                      # M3 (ordering)
     latest_failed = bool(after) and after[-1][1] in failed
-    if not after or latest_failed:                                         # M8 (block verdict)
+    tests = [r for r in after if r[2] == "test"]
+    test_failed = bool(tests) and tests[-1][1] in failed                   # M9, M10 (latest test)
+    if not after or latest_failed or test_failed:                          # M8 (block verdict)
         if context_hot(path):                                              # M7
             return 0, ADVISORY
-        why = ("the last verification run failed" if after
-               else "no verification ran after the last edit")
+        if test_failed:
+            why = "the latest test run failed (a later lint or reviewer pass does not clear it)"
+        elif after:
+            why = "the last verification run failed"
+        else:
+            why = "no verification ran after the last edit"
         files = len({p for _, p in edits})
         return 2, ("dod-stop-gate: code files were edited this session (%d files, last: %s) "
                    "and %s. Run the tests/lint, or say why not and stop again - this blocks "
