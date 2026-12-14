@@ -136,3 +136,68 @@ def test_action_mapping():
 def test_evidence_is_bounded():
     got = verdict(run_classify("AssertionError " + "x" * 5000 + "\n"))
     assert all(len(e) <= 160 for e in got["evidence"])
+
+
+def _cv(text):
+    return verdict(run_classify(text))
+
+
+@pytest.mark.parametrize("text", [
+    "ValueError: bad\nWARNING: Permission denied reading cache",
+    "org.opentest4j.AssertionFailedError: expected 1\nCaused by: java.net.ConnectException: "
+    "Connection refused",
+    "panic: runtime error: index out of range [3] with length 3\nread tcp: ECONNRESET",
+    "FAILED tests/test_x.py::test_flaky_cache\nE   KeyError: 'a'",
+    "    calc_test.go:12: got 5, want 3\nConnection refused",
+    "thread 'x' panicked at src/lib.rs:3:5:\nassertion `left == right` failed\n"
+    "Connection refused",
+])
+def test_product_not_hidden_by_noisy_environment_line(text):
+    got = _cv(text)
+    assert got["class"] == "product" and got["action"] == "fix"
+
+
+@pytest.mark.parametrize("text", [
+    "RuntimeError: Event loop is closed\nConnection refused",
+    "StopIteration\nConnection refused",
+    "panic: dial tcp 127.0.0.1:5432: ECONNREFUSED",
+    "thread 'x' panicked at src/lib.rs:3:5:\ncalled `Result::unwrap()` on an `Err` value: "
+    "Os { code: 111, kind: ConnectionRefused }\nECONNREFUSED",
+    "panic: test timed out after 10m0s",
+])
+def test_environment_wrappers_not_promoted_to_product(text):
+    assert _cv(text)["class"] != "product"
+
+
+@pytest.mark.parametrize("text", [
+    "FAILED test_flaky_cache\nConnection refused",
+    "FAILED tests/flaky/test_x.py::test_a\nConnection refused",
+    "FAILED testFlakyCache\nConnection refused",
+    "FAILED flaky.py::test_a\nConnection refused",
+    "FAILED flaky.spec.ts\nConnection refused",
+    "@flaky\nConnection refused",
+    "@flaky(max_runs=3)\nConnection refused",
+    "@pytest.mark.flaky\nConnection refused",
+])
+def test_flaky_name_is_not_a_flake_verdict(text):
+    assert _cv(text)["category"] == "network"
+
+
+@pytest.mark.parametrize("text", [
+    "this test is flaky", "[flaky] test_a failed", "Flaky: yes", "known flaky.", "passed on retry",
+])
+def test_real_flake_markers_still_flake(text):
+    assert (_cv(text)["class"], _cv(text)["category"]) == ("non_product", "flake")
+
+
+def test_ansi_colored_assert_is_product():
+    text = "\x1b[1m\x1b[31mE       assert 1 == 2\x1b[0m\n\x1b[31mConnection refused\x1b[0m"
+    assert _cv(text)["class"] == "product"
+
+
+def test_runs_from_a_copy_with_only_the_neighbour_file(tmp_path):
+    for name in ("failure-classify.py", "outcome_parsers.py"):
+        (tmp_path / name).write_text((SCRIPT.parent / name).read_text())
+    proc = subprocess.run([sys.executable, str(tmp_path / "failure-classify.py")],
+                          cwd="/", input=b"ValueError: x\n", capture_output=True, timeout=10)
+    assert proc.returncode == 0 and json.loads(proc.stdout)["class"] == "product"

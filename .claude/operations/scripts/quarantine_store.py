@@ -35,11 +35,15 @@ def validate_entry(test: str, owner: str, ticket: str) -> None:
         raise ValueError("ticket must be an https:// URL with a host")
 
 
-def make_row(test: str, owner: str, ticket: str, today: date, runs: Sequence[str]) -> Dict[str, Any]:
-    return {
+def make_row(test: str, owner: str, ticket: str, today: date, runs: Sequence[str],
+             evidence: Optional[str] = None) -> Dict[str, Any]:
+    row: Dict[str, Any] = {
         "test": test, "owner": owner.strip(), "ticket": ticket,
         "date": today.isoformat(), "verdict": "flake", "runs": list(runs),
     }
+    if evidence:
+        row["failure_log_sha256"] = evidence
+    return row
 
 
 def append_row(path: Path, row: Dict[str, Any]) -> None:
