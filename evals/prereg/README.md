@@ -34,6 +34,7 @@ ck eval --prereg-verify report.json
 | `LOCKED_AFTER_RUN` | run started before the record was locked |
 | `SAMPLE_SIZE_DEVIATION` | trials differ from `sample_size` |
 | `MODEL_NOT_REGISTERED` | a model ran that the spec did not list |
+| `MODEL_MISSING` | a model the spec listed did not run |
 | `EVAL_MISSING` | a registered eval did not run |
 | `STOP_RULE_VIOLATED` | total cost exceeded `max_total_cost_usd` |
 | `METRIC_ADDED` / `METRIC_REMOVED` | metric lists changed after the run |

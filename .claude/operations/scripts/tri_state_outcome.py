@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from outcome_parsers import Counts, parse_all  # noqa: E402
+from outcome_parsers import Counts, parse_all, strip_ansi  # noqa: E402
 
 TAIL_CHARS = 200_000
 LINE_CHARS = 2000
@@ -24,7 +24,7 @@ EXIT_CODES = {"pass": 0, "fail": 1, "unmeasured": 2}
 
 
 def prepare(text: str) -> List[str]:
-    return [ln[:LINE_CHARS] for ln in text[-TAIL_CHARS:].splitlines()]
+    return [ln[:LINE_CHARS] for ln in strip_ansi(text[-TAIL_CHARS:]).splitlines()]
 
 
 def _decide(exit_code: Optional[int], c: Counts, found: bool) -> Tuple[str, List[str]]:
@@ -51,6 +51,7 @@ def _decide(exit_code: Optional[int], c: Counts, found: bool) -> Tuple[str, List
 
 
 def classify(exit_code: Optional[int], text: str) -> Dict[str, Any]:
+    text = strip_ansi(text[-TAIL_CHARS:])
     runner, counts = parse_all(prepare(text))
     c = counts or Counts(0, 0, 0, 0)
     outcome, reasons = _decide(exit_code, c, counts is not None)
