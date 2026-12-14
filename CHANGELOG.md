@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `project-map.py` reports files it cannot read as text (UTF-16, NUL heads) in its summary.
 
 ### CI gates
+- The protected-file differential test mutates a copy of `shared.py`, not the live file; the live rewrite made `test_eval_replay.py` fail at random when both ran in parallel.
 - CI starts 10 jobs per pull request instead of 18: eight short check jobs are one `checks` job (every check still runs, also after a red one), and the Linux 3.12 suite runs once, in `coverage`.
 - The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
 - CI concurrency group cancels superseded pull-request runs only; pushes to main are never cancelled.
