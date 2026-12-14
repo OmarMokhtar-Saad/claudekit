@@ -122,6 +122,17 @@ check_uncommitted() {
 }
 
 # ---------------------------------------------------------------------------
+# Advisory: source changed without a test (non-blocking, fails open)
+# ---------------------------------------------------------------------------
+check_src_without_test() {
+    local script="$SCRIPT_DIR/../operations/scripts/src-no-test.py"
+    [ -f "$script" ] || return 0
+    command -v python3 >/dev/null 2>&1 || return 0
+    python3 "$script" || true
+    return 0
+}
+
+# ---------------------------------------------------------------------------
 # Step 3: Run full test suite
 # ---------------------------------------------------------------------------
 run_tests() {
@@ -244,6 +255,9 @@ main() {
 
     # Check uncommitted changes (non-blocking warning)
     check_uncommitted
+
+    # Advisory: source changed without a test (non-blocking)
+    check_src_without_test
 
     # Run tests (blocking)
     if ! run_tests; then
