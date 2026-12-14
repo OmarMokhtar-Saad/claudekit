@@ -2481,8 +2481,12 @@ def cmd_decide(args):
                 for r in dec.load_store(st):
                     print(f"{r['id']}\t{r['status']}\t{r['title']}")
         elif args.action == "match":
+            text = args.text or args.id or ""
+            if not (args.path or text):
+                err("decide match: give --text/<text> or --path")
+                return 1
             hits = dec.match(dec.load_store(store), dec.load_store(gstore),
-                             args.path or "", args.text or "", args.max)
+                             args.path or "", text, args.max)
             if args.json:
                 print(json.dumps([{k: h[k] for k in ("id", "title", "scope")} for h in hits]))
             else:

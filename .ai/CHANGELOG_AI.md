@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-14 -- CE follow-ups (branch `ce/followups`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-followups.md`. session-start.sh hygiene block moved out of the graph else-branch; `ck decide match` reads the positional text and fails loudly on empty input; tests/conftest.py prepends this checkout's `src/` to `sys.path` and `PYTHONPATH` (worktrees tested main's editable install before).
 ## 2026-12-14 -- git guard + memory budget fixes (branch `ce/fix-git-guard`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-fix-git-guard.md`. `git_state.py` gained `base_dir`, `has_remote_refs`, probe bodies and ref-writer extraction; the guard shrank to 1999 lines. Tests: `test_git_state_cwd.py`, `test_git_state_refs.py`, `test_memory_budget_followups.py` plus rows in the stash/rebase/branch files. Finding 9 and the 10 follow-up stay open.
 ## 2026-12-14 -- test integrity fixes (branch `ce/fix-test-integrity`)
