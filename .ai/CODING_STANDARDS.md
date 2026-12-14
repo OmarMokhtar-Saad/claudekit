@@ -2,7 +2,7 @@
 
 ## Python (`src/claudekit/`, `scripts/`, `.claude/operations/scripts/`, `tests/`)
 
-- Target py3.9+ (mypy `python_version = 3.9`); test matrix 3.9/3.10/3.12/3.13.
+- Target py3.9+ (mypy `python_version = 3.9`); test matrix 3.12 on pull requests, 3.9/3.10/3.12/3.13 nightly and manual.
 - ruff: line-length 100, rules E/F/W/I (E501 ignored); `.claude`, `templates`, `examples`, `i18n` excluded.
 - mypy on `src/claudekit` with `ignore_missing_imports`.
 - **Zero runtime dependencies** — stdlib only in `src/` and operations scripts (jsonschema is an optional extra used when present). This is a product feature.
