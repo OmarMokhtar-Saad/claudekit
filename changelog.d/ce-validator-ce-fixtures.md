@@ -1,0 +1,2 @@
+### Changed
+- tests: the validator differential and vs-bash suites are split by job (baseline, widenings, containment, CLI) with shared gate scripts in `tests/validator_helpers/`. The ChaosEngine heredoc boundary cases and live-task fixtures are ported; 8 pinned validator defects (a heredoc or pipe fed to `bash`/`sh`/`python3` is allowed) and 2 pre-commit secret-scanner gaps (unquoted values) are recorded as strict xfails.

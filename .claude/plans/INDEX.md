@@ -18,10 +18,10 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 
 | State | Plans |
 |---|---:|
-| `open` | 177 |
+| `open` | 181 |
 | `executed` | 38 |
 | `legacy` | 5 |
-| **total** | **220** |
+| **total** | **224** |
 
 ## Plans
 
@@ -76,6 +76,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-ci-fewer-jobs.md` | `executed` |
 | `.claude/plans/plan-ci-mac-first.md` | `executed` |
 | `.claude/plans/plan-ci-nightly-macos.md` | `executed` |
+| `.claude/plans/plan-ci-skip-mac-on-main.md` | `open` |
 | `.claude/plans/plan-ck-adapt.md` | `open` |
 | `.claude/plans/plan-ck-fleet.md` | `open` |
 | `.claude/plans/plan-ck-implement.md` | `open` |
@@ -239,6 +240,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-validator-linear-patterns.md` | `executed` |
 | `.claude/plans/plan-validator-restore-linear.md` | `open` |
 | `.claude/plans/plan-validator-segmentation.md` | `open` |
+| `.claude/plans/plan-validator-split.md` | `open` |
 | `.claude/plans/plan-version-source-precedence.md` | `open` |
 | `.claude/plans/plan-work-loss-protection.md` | `open` |
 | `.claude/plans/plan-workflow-file-templates-ops-schema.md` | `open` |
