@@ -1,4 +1,4 @@
-"""atomic_io / adapt.write_atomic: umask-honoring new files, CRLF, per-uid lock name, symlinks."""
+"""atomic_io / adapt.write_atomic: umask-honoring new files, CRLF, symlinks."""
 from __future__ import annotations
 
 import os
@@ -46,16 +46,6 @@ def test_locked_update_preserves_crlf(tmp_path):
     assert aio.locked_update(str(target), fn) is True
     assert seen == ["a\r\nb\r\n"]
     assert target.read_bytes() == b"a\r\nb\r\nc\r\n"
-
-
-def test_lock_path_differs_per_uid(tmp_path, monkeypatch):
-    target = str(tmp_path / "t.json")
-    monkeypatch.setattr(aio.os, "getuid", lambda: 1001, raising=False)
-    a = aio._lock_path(target)
-    monkeypatch.setattr(aio.os, "getuid", lambda: 1002, raising=False)
-    b = aio._lock_path(target)
-    assert a != b
-    assert "1001" in os.path.basename(a) and "1002" in os.path.basename(b)
 
 
 def test_adapt_write_atomic_keeps_symlink(tmp_path):

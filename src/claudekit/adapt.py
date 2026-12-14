@@ -290,7 +290,10 @@ def write_atomic(path: Path, text: str) -> None:
     or concurrent run must not be able to leave a half-written file. The temp file is
     removed if the replace fails, so no `.tmp` residue survives a failure either.
     """
+    link = path
     path = Path(os.path.realpath(str(path)))
+    if not path.parent.is_dir():  # a dangling symlink into a missing directory
+        raise OSError(f"cannot write {link}: it resolves to {path}, whose directory does not exist")
     tmp = path.parent / f"{path.name}.{uuid.uuid4().hex}.tmp"
     # Replacing an existing file must not change its mode, so carry the existing mode
     # across; a file that does not exist yet keeps the umask-derived mode. The temp file
@@ -300,7 +303,7 @@ def write_atomic(path: Path, text: str) -> None:
         existing: Optional[int] = os.stat(str(path)).st_mode
     except OSError:
         existing = None
-    request = 0o666 if existing is None else existing & 0o777
+    request = 0o644 if existing is None else existing & 0o777  # new file: never wider than 0644
     fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), request)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:

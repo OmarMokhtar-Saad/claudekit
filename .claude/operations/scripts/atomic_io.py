@@ -36,10 +36,18 @@ def _fsync_dir(directory: str) -> None:
         os.close(fd)
 
 
-def atomic_write_text(path: str, text: str, encoding: str = "utf-8") -> None:
-    """Write `text` via same-dir temp file, fsync, os.replace, directory fsync."""
+def atomic_write_text(path: str, text: str, encoding: str = "utf-8", secret: bool = False) -> None:
+    """Write `text` via same-dir temp file, fsync, os.replace, directory fsync.
+
+    A symlink is written through to its target (created when the link dangles); a link
+    whose target directory is missing raises OSError with a clear message. A new file is
+    capped at 0644 (0600 when `secret`); an existing file keeps its own mode.
+    """
+    link = path
     path = os.path.realpath(path)
     parent = os.path.dirname(path)
+    if not os.path.isdir(parent):
+        raise OSError(f"cannot write {link}: it resolves to {path}, whose directory does not exist")
     name = os.path.basename(path)
     tmp = os.path.join(parent, f"{name}.{uuid.uuid4().hex}.tmp")
     try:
@@ -48,8 +56,8 @@ def atomic_write_text(path: str, text: str, encoding: str = "utf-8") -> None:
         existing = None
     # The kernel applies the umask to the request. Asking for the target's own mode keeps
     # the temp file no wider than the target while the content is written; a new file
-    # asks for 0o666 and so gets the normal umask mode.
-    request = 0o666 if existing is None else existing & 0o777
+    # asks for 0o644 (0o600 when secret), so a umask of 0 cannot make it world-writable.
+    request = (0o600 if secret else 0o644) if existing is None else existing & 0o777
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), request)
     try:
         with os.fdopen(fd, "w", encoding=encoding, newline="") as handle:
@@ -70,8 +78,9 @@ def atomic_write_text(path: str, text: str, encoding: str = "utf-8") -> None:
 
 def _lock_path(target: str) -> str:
     digest = hashlib.sha256(os.path.realpath(target).encode("utf-8")).hexdigest()[:16]
-    uid = os.getuid() if hasattr(os, "getuid") else 0
-    return os.path.join(tempfile.gettempdir(), f"ck-lock-{uid}-{digest}")
+    # No uid in the name: older code used ck-lock-<digest>, and old and new versions must
+    # exclude each other while a fleet is mid-upgrade.
+    return os.path.join(tempfile.gettempdir(), "ck-lock-" + digest)
 
 
 @contextlib.contextmanager

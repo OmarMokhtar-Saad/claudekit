@@ -4,6 +4,7 @@ The human path is untouched: its verdict takes the next step ONLY from an explic
 `fix_cmd`. This module adds a fallback table used for the JSON `fix_next` alone, so every
 failing or warning check carries one concrete, runnable command.
 """
+import hashlib
 import re
 import sys
 from typing import Dict, List, Optional, Tuple
@@ -60,7 +61,25 @@ def check_id(name: str) -> str:
     else:
         text = head
     tokens = [t for t in text.split() if not _DYNAMIC_TOKEN.match(t)]
-    return _NON_ALNUM.sub("-", " ".join(tokens).lower()).strip("-")
+    slug = _NON_ALNUM.sub("-", " ".join(tokens).lower()).strip("-")
+    return slug or "check-" + _short_hash(name)  # e.g. a name with no ASCII letters
+
+
+def _short_hash(name: str) -> str:
+    """8 hex chars of the name with its dynamic text (parentheses, version/count tokens) dropped."""
+    tokens = [t for t in _PARENS.sub(" ", name).split() if not _DYNAMIC_TOKEN.match(t)]
+    return hashlib.sha256(" ".join(tokens).encode("utf-8")).hexdigest()[:8]
+
+
+def _disambiguate(checks: List[Dict]) -> None:
+    """Ids that more than one check shares get a hash suffix of the whole name, so
+    "Hook helper: foo" and "Hook helper: bar" stay distinct but each stays stable."""
+    counts: Dict[str, int] = {}
+    for c in checks:
+        counts[c["id"]] = counts.get(c["id"], 0) + 1
+    for c in checks:
+        if counts[c["id"]] > 1:
+            c["id"] = c["id"] + "-" + _short_hash(c["name"])
 
 
 def fix_next_for(name: str, status: str, fix_cmd: Optional[str]) -> Optional[str]:
@@ -87,6 +106,7 @@ def build_report(records, tally, root, version, strict, min_score, exit_code,
             "detail": "" if status == "pass" else rec.get("detail", ""),
             "fix_next": fix_next_for(rec["name"], status, rec.get("fix_cmd")),
         })
+    _disambiguate(checks)
     nxt = next((c["fix_next"] for c in checks if c["status"] == "fail"), None)
     if nxt is None:
         nxt = next((c["fix_next"] for c in checks if c["status"] == "warn"), None)

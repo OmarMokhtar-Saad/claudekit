@@ -216,8 +216,9 @@ _acquire_lock() {
         elif ! _old "$take"; then
             _refuse_lock "$pid"
         fi
-        # Dead (or old pid-less) taker: break its mutex once and retry once. A narrow
-        # window remains where two takers both hold the mutex; the re-check narrows it.
+        # Dead (or old pid-less) taker: break its mutex once and retry once. Two takers
+        # can both win this mkdir (B moves A's fresh mutex away), so each one verifies
+        # below that the mutex still carries its own pid before and after it acts.
         if mv "$take" "$take.stale.$$" 2>/dev/null; then
             rm -rf "$take.stale.$$"
         fi
@@ -225,7 +226,11 @@ _acquire_lock() {
             _refuse_lock "$pid"
         fi
     fi
-    echo "$$" > "$take/pid"
+    # The mutex can be moved away by another taker: a failed write or a foreign pid
+    # means we do not own it, which is "another install is running", not a crash.
+    if ! { echo "$$" > "$take/pid"; } 2>/dev/null || [[ "$(cat "$take/pid" 2>/dev/null)" != "$$" ]]; then
+        _refuse_lock "$pid"
+    fi
     now=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
     # An equal-empty pid proves nothing: for a pid-less lock only its age does.
     if [[ "$now" != "$pid" ]] || { [[ "$blank" == true ]] && ! _old "$LOCK_DIR"; }; then
@@ -233,6 +238,9 @@ _acquire_lock() {
         _refuse_lock "$now"
     fi
     stale="$LOCK_DIR.stale.$$"
+    if [[ "$(cat "$take/pid" 2>/dev/null)" != "$$" ]]; then
+        _refuse_lock "$now"
+    fi
     if mv "$LOCK_DIR" "$stale" 2>/dev/null; then
         rm -rf "$stale"
     fi
