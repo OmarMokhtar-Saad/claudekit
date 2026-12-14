@@ -173,17 +173,37 @@ DANGEROUS_PATTERNS = [
 
 # `git restore` needs its own check: worktree restore destroys uncommitted work,
 # but pure `--staged` usage only unstages (worktree untouched) and stays allowed.
-_GIT_RESTORE_RE = re.compile(r'\bgit\b[^;&|]*\brestore\b([^;&|]*)')
+_GIT_WORD_RE = re.compile(r'\bgit\b')
+_RESTORE_WORD_RE = re.compile(r'\brestore\b')
+_SEGMENT_SPLIT_RE = re.compile(r'[;&|]')
+
+
+def _git_restore_args(command: str) -> Optional[str]:
+    """Text after the last `restore` word, for the first segment where `git` is followed by `restore`.
+
+    Same match as the old `\\bgit\\b[^;&|]*\\brestore\\b([^;&|]*)`, but one pass per segment: the old
+    pattern rescanned the rest of the segment at every `git`, quadratic on `git ` repeated. If the first
+    `git` of a segment has no `restore` after it, no later `git` has either."""
+    for segment in _SEGMENT_SPLIT_RE.split(command):
+        git = _GIT_WORD_RE.search(segment)
+        if not git:
+            continue
+        last: Optional["re.Match[str]"] = None
+        for last in _RESTORE_WORD_RE.finditer(segment, git.end()):
+            pass
+        if last is not None:
+            return segment[last.end():]
+    return None
 
 
 def _git_restore_violation(command: str) -> bool:
-    match = _GIT_RESTORE_RE.search(command)
-    if not match:
+    args = _git_restore_args(command)
+    if args is None:
         return False
-    args = match.group(1)
     # Safe only when --staged is present and no worktree flag pulls the
     # restore back into the working tree.
     return "--staged" not in args or "--worktree" in args or re.search(r'\s-[a-zA-Z]*W', args) is not None
+
 
 # Git remote URLs with embedded credentials (`https://user:token@host`) land in .git/config,
 # shell history and the process list. Text based and deliberately loose: a piece of the command
