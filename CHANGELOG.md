@@ -23,9 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `project-map.py` reports files it cannot read as text (UTF-16, NUL heads) in its summary.
 
 ### CI gates
-- `tests/test_concurrency_guard.py` runs plain commands in-process instead of starting one Python per case; cases with their own payload, environment, profile or cwd still run the real hook process.
 - The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
 - CI concurrency group cancels superseded pull-request runs only; pushes to main are never cancelled.
+- `tests/test_concurrency_guard.py` runs plain commands in-process instead of starting one Python per case; cases with their own payload, environment, profile or cwd still run the real hook process.
 - `scripts/check-ceiling-raise.py` fails a PR that raises a lint-baseline, context-floor or `NEW_COMMAND_BUDGET` ceiling, grows the bandit baseline, or lowers the `--cov-fail-under` floor, unless a commit carries a `Ceiling-Raise: <file> <reason>` trailer. Sibling packages that land after this (e.g. p11-test-depth) and raise a registered budget need that trailer; merge order matters.
 ### Hook wiring inventory (P5)
 - Added: hook inventory gate (agent-frontmatter and pending-fixture hook paths must exist; every file in `.claude/hooks/` classified; inert hooks carry reasons) and a declared fail-closed event set proven against the real dispatch registry.
