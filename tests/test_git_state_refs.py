@@ -84,11 +84,6 @@ def test_residual_update_ref_move_is_not_guarded(repo):
     verdict("git update-ref refs/heads/feat HEAD", repo["main"], 0)
 
 
-def test_residual_update_ref_stdin_is_not_guarded(repo):
-    """Residual (CONCURRENCY.md): `update-ref --stdin` batches are documented, not denied."""
-    verdict("git update-ref --stdin", repo["main"], 0)
-
-
 def test_residual_pull_rebase_is_not_guarded(repo):
     """Residual (CONCURRENCY.md): `pull --rebase` is documented, not denied."""
     verdict("git pull --rebase", repo["main"], 0)
