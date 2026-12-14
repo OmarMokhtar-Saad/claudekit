@@ -2,7 +2,7 @@
 
 Status: approved (reviewer 91/100, round 1; minors 1 and 4 applied)
 Tier: 2 (skill prose, one maintainer doc, a changelog fragment; no `src/`, no hook, no settings, no test edit)
-Files: .claude/skills/git-workflow/SKILL.md, .agents/skills/git-workflow/SKILL.md, .claude/skills/finishing-a-development-branch/SKILL.md, .agents/skills/finishing-a-development-branch/SKILL.md, .claude/skills/verification-before-completion/references/gate-and-traps.md, .ai/BACKLOG.md, changelog.d/ce-docs-round2.md
+Files: .claude/plans/plan-ce-hook-latency.md, .claude/skills/git-workflow/SKILL.md, .agents/skills/git-workflow/SKILL.md, .claude/skills/finishing-a-development-branch/SKILL.md, .agents/skills/finishing-a-development-branch/SKILL.md, .claude/skills/verification-before-completion/references/gate-and-traps.md, .ai/BACKLOG.md, changelog.d/ce-docs-round2.md
 
 Next step: Step 1.
 
