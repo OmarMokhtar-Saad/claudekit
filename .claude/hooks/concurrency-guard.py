@@ -1460,7 +1460,9 @@ FIXES = {
     "rebase-dependent": ("land or merge the dependent branch first, or rebase a copy: "
                          "`git switch -c <branch>-rebased`"),
     "branch-unpushed-destroy": ("push it first, or merge it, or keep it: "
-                                "`git branch -m <branch> <branch>-keep`"),
+                                "`git branch -m <branch> <branch>-keep`; if it was "
+                                "squash-merged and its remote branch deleted, confirm that on "
+                                "the remote, then re-run with CK_ALLOW_BROAD_GIT=1"),
     "state-unreadable": "fix the repository state, or run the command yourself outside the agent",
     "state-cwd-changed": "use `git -C <dir> <command>` instead of `cd` (the guard honours -C)",
 }
@@ -1503,7 +1505,8 @@ def _c_dirs(argv: Sequence[str]) -> Tuple[List[str], bool]:
 
 
 def _state_check(rule: str, sub: str, argv: Sequence[str], cwd_changed: bool,
-                 probe: Callable[[str], bool]) -> Optional[Tuple[str, str]]:
+                 probe: Callable[[str], bool],
+                 base_cwd: Optional[str] = None) -> Optional[Tuple[str, str]]:
     """Run `probe(cwd)` against live git state; (sub, rule) when it says deny."""
     if cwd_changed:
         return sub, "state-cwd-changed"
@@ -1512,7 +1515,7 @@ def _state_check(rule: str, sub: str, argv: Sequence[str], cwd_changed: bool,
     dirs, redirected = _c_dirs(argv)
     if redirected:
         return sub, "state-unreadable"
-    cwd = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    cwd = git_state.base_dir(base_cwd) or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     for d in dirs:
         cwd = os.path.join(cwd, d)
     try:
@@ -1524,34 +1527,25 @@ def _state_check(rule: str, sub: str, argv: Sequence[str], cwd_changed: bool,
 
 
 def _stash_probe(ref: Optional[str]) -> Callable[[str], bool]:
-    def probe(cwd: str) -> bool:
-        if len(git_state.worktrees(cwd)) <= 1 or not git_state.stash_entries(cwd):
-            return False
-        current = git_state.current_branch(cwd)
-        return current is None or git_state.stash_owner(cwd, ref) != current
-    return probe
+    return lambda cwd: git_state.stash_foreign(cwd, ref)
 
 
 def _rebase_probe(target: Optional[str]) -> Callable[[str], bool]:
-    def probe(cwd: str) -> bool:
-        if len(git_state.worktrees(cwd)) <= 1:
-            return False
-        rev = target or git_state.current_branch(cwd) or "HEAD"
-        mine = set(git_state.unpushed(cwd, rev))
-        return bool(mine) and any(
-            mine & set(git_state.unpushed(cwd, head)) for head in git_state.other_heads(cwd))
-    return probe
+    return lambda cwd: git_state.rebase_dependent(cwd, target)
 
 
 def _branch_probe(names: Sequence[str]) -> Callable[[str], bool]:
-    def probe(cwd: str) -> bool:
-        return any(git_state.branch_exists(cwd, n) and git_state.only_on_branch(cwd, n)
-                   for n in names)
-    return probe
+    return lambda cwd: git_state.any_only_on_branch(cwd, names)
 
 
 def _maybe_destructive(sub: str, args: Sequence[str]) -> bool:
     """Superset test used only when git_state is missing (fail closed, no parsing)."""
+    if sub == "update-ref":
+        return any(t in ("-d", "--delete") for t in args)
+    if sub == "fetch":
+        return "." in args or any(":" in t for t in args)
+    if sub == "push":
+        return "." in args
     letters = {"branch": "dDf", "checkout": "B", "switch": "C"}[sub]
     return any(
         (t.startswith("-") and not t.startswith("--") and any(c in t for c in letters))
@@ -1560,17 +1554,18 @@ def _maybe_destructive(sub: str, args: Sequence[str]) -> bool:
 
 
 def _destroy_check(sub: str, argv: Sequence[str], args: Sequence[str],
-                   cwd_changed: bool) -> Optional[Tuple[str, str]]:
+                   cwd_changed: bool, base_cwd: Optional[str] = None) -> Optional[Tuple[str, str]]:
     if git_state is None:
         return (sub, "state-unreadable") if _maybe_destructive(sub, args) else None
     names = git_state.destroyed_branches(sub, args)
     if not names:
         return None
-    return _state_check("branch-unpushed-destroy", sub, argv, cwd_changed, _branch_probe(names))
+    return _state_check("branch-unpushed-destroy", sub, argv, cwd_changed,
+                        _branch_probe(names), base_cwd)
 
 
-def decide_git(argv: Sequence[str], stdin_fed: bool = False,
-               cwd_changed: bool = False) -> Optional[Tuple[str, str]]:
+def decide_git(argv: Sequence[str], stdin_fed: bool = False, cwd_changed: bool = False,
+               base_cwd: Optional[str] = None) -> Optional[Tuple[str, str]]:
     """Return (subcommand, rule_id) if this git invocation is tree-wide, else None."""
     # An UnknownGitGlobal propagates to `analyse`'s caller, which fails closed on
     # ValueError exactly as it does for untokenisable text.
@@ -1730,7 +1725,7 @@ def decide_git(argv: Sequence[str], stdin_fed: bool = False,
         if tree_wide(pathspecs):
             return sub, "checkout-tree-wide"
         if sub in ("checkout", "switch"):
-            return _destroy_check(sub, argv, args[1:], cwd_changed)
+            return _destroy_check(sub, argv, args[1:], cwd_changed, base_cwd)
         return None
 
     if sub == "clean":
@@ -1755,10 +1750,13 @@ def decide_git(argv: Sequence[str], stdin_fed: bool = False,
         # and the suite stayed green, while the doc credited it with protecting `pop`.
         # A guard that is credited with a protection it does not provide is worse than
         # no guard, so the default is now DENY and this line is what lifts it.
-        if operands and operands[0] in ("pop", "apply", "drop"):
+        if operands and operands[0] in ("pop", "apply", "drop", "branch"):
             # The stack is shared by every worktree: consume only your own branch's entry.
-            ref = operands[1] if len(operands) > 1 else None
-            return _state_check("stash-foreign", "stash", argv, cwd_changed, _stash_probe(ref))
+            # `branch <name> [<stash>]` pops its entry too, so its ref is the THIRD word.
+            idx = 2 if operands[0] == "branch" else 1
+            ref = operands[idx] if len(operands) > idx else None
+            return _state_check("stash-foreign", "stash", argv, cwd_changed,
+                                _stash_probe(ref), base_cwd)
         if operands and operands[0] in STASH_RESTORATIVE:
             return None
         # `push` is the ONLY stash form that takes pathspecs, so only it may be scoped
@@ -1789,16 +1787,16 @@ def decide_git(argv: Sequence[str], stdin_fed: bool = False,
         if parsed is None:
             return None                       # --abort/--continue/...: can only finish or undo
         return _state_check("rebase-dependent", "rebase", argv, cwd_changed,
-                            _rebase_probe(parsed["target"]))
+                            _rebase_probe(parsed["target"]), base_cwd)
 
-    if sub == "branch":
-        return _destroy_check(sub, argv, args[1:], cwd_changed)
+    if sub in ("branch", "update-ref", "push", "fetch"):
+        return _destroy_check(sub, argv, args[1:], cwd_changed, base_cwd)
 
     return None
 
 
-def analyse(command: str, stdin_fed: bool = False,
-            cwd_changed: bool = False) -> Optional[Tuple[str, str]]:
+def analyse(command: str, stdin_fed: bool = False, cwd_changed: bool = False,
+            base_cwd: Optional[str] = None) -> Optional[Tuple[str, str]]:
     """Tokenise a shell command and return the first tree-wide git finding, if any.
 
     Raises ValueError if the text cannot be tokenised (caller fails closed).
@@ -1832,7 +1830,7 @@ def analyse(command: str, stdin_fed: bool = False,
             # subcommand, so every piece looked harmless. The quoted
             # `eval 'git add -A'` was the only form tested and the only one caught.
             for candidate in [" ".join(segment[1:])] + list(segment[1:]):
-                inner = analyse(candidate, fed, cwd_changed)
+                inner = analyse(candidate, fed, cwd_changed, base_cwd)
                 if inner:
                     return inner
             continue
@@ -1890,7 +1888,7 @@ def analyse(command: str, stdin_fed: bool = False,
                 if is_c and i + 1 < len(segment):
                     # No try/except: an untokenisable inner script must fail CLOSED
                     # exactly as the same text does at the top level.
-                    inner = analyse(segment[i + 1], fed, cwd_changed)
+                    inner = analyse(segment[i + 1], fed, cwd_changed, base_cwd)
                     if inner:
                         return inner
                     break
@@ -1900,7 +1898,7 @@ def analyse(command: str, stdin_fed: bool = False,
             continue
         if not is_git(segment[0]):
             continue
-        found = decide_git(segment, fed, cwd_changed)
+        found = decide_git(segment, fed, cwd_changed, base_cwd)
         if found:
             return found
     return None
@@ -1931,36 +1929,36 @@ def denial_message(subcommand: str, rule: str) -> str:
     )
 
 
-def read_command() -> Tuple[bool, Optional[str]]:
-    """Return (payload_ok, command_text)."""
+def read_command() -> Tuple[bool, Optional[str], Optional[str]]:
+    """Return (payload_ok, command_text, payload_cwd)."""
     try:
         payload = json.load(sys.stdin)
     except (json.JSONDecodeError, UnicodeDecodeError, ValueError, OSError):
-        return False, None
+        return False, None, None
     if not isinstance(payload, dict):
-        return False, None
+        return False, None, None
     tool_input = payload.get("tool_input")
     if tool_input is not None and not isinstance(tool_input, dict):
         # Present but malformed. Reporting "no command" made this the sibling fail-OPEN
         # of the non-string `command` field, on the same sentence of the same doc.
-        return False, None
+        return False, None, None
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if command is None:
         command = payload.get("command")
     if command is None:
-        return True, None
+        return True, None, None
     if not isinstance(command, str):
         # A `command` key that is not a string is a MALFORMED payload, not an absent
         # one. Reporting "no command" here made a non-string field the one malformed
         # payload that failed OPEN, while the doc claims every one of them blocks.
-        return False, None
-    return True, command
+        return False, None, None
+    return True, command, payload.get("cwd")
 
 
 def main() -> int:
     may_block = blocking_enabled()
 
-    payload_ok, command = read_command()
+    payload_ok, command, payload_cwd = read_command()
     if not payload_ok:
         if not may_block:
             hlog("WOULD-BLOCK", "unparseable tool payload")
@@ -1973,7 +1971,7 @@ def main() -> int:
         return 0
 
     try:
-        found = analyse(command)
+        found = analyse(command, base_cwd=payload_cwd)
     except ValueError:
         if not may_block:
             hlog("WOULD-BLOCK", "untokenisable command containing git")

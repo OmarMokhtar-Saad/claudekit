@@ -38,6 +38,9 @@ def repo(tmp_path):
     ("git stash pop --index stash@{1}", 0),
     ("git stash pop stash@{9}", 2),
     ("git stash pop no-such-ref", 2),
+    ("git stash branch nb stash@{0}", 2),
+    ("git stash branch nb", 2),
+    ("git stash branch nb stash@{1}", 0),
     ("git stash list", 0),
     ("git stash show stash@{0}", 0),
 ])

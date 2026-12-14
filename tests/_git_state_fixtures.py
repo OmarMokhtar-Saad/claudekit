@@ -47,6 +47,20 @@ def make_repo(root: Path, worktrees=("a", "b")) -> Dict[str, Path]:
     return out
 
 
+def make_repo_no_remote(root: Path, worktrees=("a", "b")) -> Dict[str, Path]:
+    """Like `make_repo` but with no remote at all (so no remote-tracking refs)."""
+    main = root / "main"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(main)], check=True, env=clean_env())
+    (main / "README").write_text("base\n")
+    g(main, "add", "README")
+    g(main, "commit", "-q", "-m", "base")
+    out = {"main": main}
+    for name in worktrees:
+        out[name] = root / name
+        g(main, "worktree", "add", "-q", "-b", name, str(out[name]), "main")
+    return out
+
+
 def commit(wt: Path, name: str) -> str:
     (wt / name).write_text(name + "\n")
     g(wt, "add", name)
@@ -69,8 +83,10 @@ def branch_at_new_commit(repo: Path, name: str, parent: str = "main") -> str:
 
 
 def run_guard(command, cwd, profile="standard", extra_env=None, hook: Optional[Path] = None,
-              log: Optional[Path] = None):
-    payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+              log: Optional[Path] = None, payload_extra: Optional[dict] = None):
+    body = {"tool_name": "Bash", "tool_input": {"command": command}}
+    body.update(payload_extra or {})
+    payload = json.dumps(body)
     env = dict(os.environ)
     for name in ("CK_ALLOW_BROAD_GIT", "CLAUDE_PROJECT_DIR"):
         env.pop(name, None)

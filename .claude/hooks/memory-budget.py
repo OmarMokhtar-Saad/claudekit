@@ -10,7 +10,8 @@ import os
 import sys
 import tempfile
 
-INDEX_CUT_LINES = 200
+INDEX_CUT_LINES = 200  # documented: first 200 lines; an observed 199 is UNCONFIRMED
+#                        (see tests/test_memory_budget_followups.py)
 INDEX_CUT_BYTES = 25000  # platform cut; byte-exactness UNVERIFIED, hence one constant
 KEEP_SESSIONS = 200
 DOC = "docs/LEARNING_LOOP.md"
@@ -120,20 +121,30 @@ def grew(prev, lines, size):
     )
 
 
+def _remember(session, lines, size):
+    """Best-effort baseline write: a read-only state dir must never cost the warning."""
+    try:
+        save_state(session, lines, size)
+    except Exception:  # fail-open by design (hook is on the silent-failure allowlist)
+        return
+
+
 def hook(event, payload):
     _dir, _src, lines, size, lvl = resolve(payload)
     if lvl is None:
         return None
     session = str(payload.get("session_id") or "")
     if event == "SessionStart":
+        out = None
+        if lvl != "ok":
+            out = {"hookSpecificOutput": {"hookEventName": "SessionStart",
+                                          "additionalContext": message(lines, size, lvl)}}
         if session:
-            save_state(session, lines, size)
-        if lvl == "ok":
-            return None
-        return {"hookSpecificOutput": {"hookEventName": "SessionStart",
-                                       "additionalContext": message(lines, size, lvl)}}
+            _remember(session, lines, size)
+        return out
     if lvl == "ok" or not grew(load_state().get(session), lines, size):
         return None
+    _remember(session, lines, size)      # nudge once per growth, not on every Stop
     return {"systemMessage": message(lines, size, lvl)}
 
 
