@@ -2337,7 +2337,7 @@ def cmd_eval(args):
             cmd.append(f"--{flag}")
     if getattr(args, "validate_oracle", False):
         cmd.append("--validate-oracle")
-    for flag, attr in (("--inject", "inject"), ("--trials", "trials"),
+    for flag, attr in (("--inject", "inject"), ("--trials", "trials"), ("--k", "k"),
                        ("--model", "model"), ("--idle-timeout", "idle_timeout"),
                        ("--prereg", "prereg"), ("--prereg-lock", "prereg_lock"),
                        ("--prereg-verify", "prereg_verify")):
@@ -3154,6 +3154,7 @@ def main():
                    choices=("timeout", "truncation", "malformed_tool_call", "refusal"),
                    help="Inject a fault into the run")
     p.add_argument("--trials", type=int, metavar="N", help="Trials per eval")
+    p.add_argument("--k", type=int, metavar="N", help="pass@k sample size")
     p.add_argument("--model", metavar="M", help="Model for the eval agent")
     p.add_argument("--idle-timeout", dest="idle_timeout", type=int, metavar="S",
                    default=None, help="Idle timeout in seconds (default: off)")
