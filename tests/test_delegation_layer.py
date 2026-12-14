@@ -624,10 +624,16 @@ def test_ledger_reads_the_model_from_settings(tmp_path):
     assert json.loads(ledger.read_text()) == {"model": "opus", "source": "settings"}
 
 
-def test_ledger_reads_model_from_the_claude_process_argv(tmp_path):
+@pytest.mark.parametrize("columns", ["80", None])
+def test_ledger_reads_model_from_the_claude_process_argv(tmp_path, monkeypatch, columns):
+    """Linux ps cuts its lines to COLUMNS unless told not to; the model sits past column 80."""
+    if columns is None:
+        monkeypatch.delenv("COLUMNS", raising=False)
+    else:
+        monkeypatch.setenv("COLUMNS", columns)
     proj = _project(tmp_path)
     sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)",
-                                "--model", "fable"])
+                                "x" * 200, "--model", "fable"])
     try:
         r = _run(LEDGER, {"session_id": "s1"}, proj, env={"CLAUDE_PID": str(sleeper.pid)})
     finally:

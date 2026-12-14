@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Session model ledger
+- Fixed: `session-model.py` reads the whole claude command line (`ps -ww`), so `--model` is found when `COLUMNS` is set on Linux. Before, `ps` cut the line and the hook could record the wrong model.
 ### CI gates
 - The security workflow now fails the job: bandit (MEDIUM+, with the reviewed `.bandit-baseline.json`) and pip-audit on `tests/requirements.txt`, both version-pinned; reports upload even on failure.
 - CI concurrency group cancels superseded pull-request runs only; pushes to main are never cancelled.

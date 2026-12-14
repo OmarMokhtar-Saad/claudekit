@@ -27,7 +27,8 @@ def _from_argv(pid):
     if not str(pid or "").isdigit():
         return None
     try:
-        args = subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True,
+        # -ww: without it Linux ps cuts each line to COLUMNS, which can lose --model.
+        args = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True,
                               text=True, timeout=5).stdout.split()
     except Exception:
         return None
