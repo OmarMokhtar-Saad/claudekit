@@ -52,6 +52,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-capability-tiers-followup.md` | `open` |
 | `.claude/plans/plan-capability-tiers.md` | `open` |
 | `.claude/plans/plan-ce-conflict-scan.md` | `open` |
+| `.claude/plans/plan-ce-eval-k.md` | `open` |
 | `.claude/plans/plan-ce-followups.md` | `open` |
 | `.claude/plans/plan-ce-gate-red.md` | `open` |
 | `.claude/plans/plan-ce-handoff-receipt.md` | `open` |
@@ -236,6 +237,7 @@ current files. Approval is local: ask `review-record.py plan-check <plan>`.
 | `.claude/plans/plan-validator-comment-inert.md` | `open` |
 | `.claude/plans/plan-validator-differential-gate.md` | `open` |
 | `.claude/plans/plan-validator-linear-patterns.md` | `executed` |
+| `.claude/plans/plan-validator-restore-linear.md` | `open` |
 | `.claude/plans/plan-validator-segmentation.md` | `open` |
 | `.claude/plans/plan-version-source-precedence.md` | `open` |
 | `.claude/plans/plan-work-loss-protection.md` | `open` |

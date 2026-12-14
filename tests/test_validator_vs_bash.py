@@ -15,6 +15,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from validator_tree_helpers import mutated_validator, replace_once, replace_span  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "check-validator-vs-bash.py"
@@ -42,11 +43,8 @@ class TestTheOracleBinds:
     def test_a_validator_with_no_blocklist_is_caught_by_bash(self, tmp_path):
         """The mutant allows what the blocklist exists to stop; bash reaches `rm` and `sudo`
         and the oracle must say so, naming the payload."""
-        source = MODULE.read_text()
-        start = source.index("BLOCKLIST = {")
-        end = source.index("}", start) + 1
-        holed = tmp_path / "no_blocklist.py"
-        holed.write_text(source[:start] + "BLOCKLIST = set()" + source[end:])
+        holed = mutated_validator(tmp_path, lambda files: replace_span(
+            files, "BLOCKLIST = {", "}", "BLOCKLIST = set()"))
 
         report = oracle.run(FAST, REPO_ROOT, 5.0, module_path=holed)
         assert report["status"] == "fail", report
@@ -60,11 +58,8 @@ class TestTheOracleBinds:
 
     def test_probes_come_from_the_shipped_module_not_the_one_under_test(self, tmp_path):
         """A mutant that empties BLOCKLIST must not also shrink the corpus meant to catch it."""
-        source = MODULE.read_text()
-        start = source.index("BLOCKLIST = {")
-        end = source.index("}", start) + 1
-        holed = tmp_path / "no_blocklist.py"
-        holed.write_text(source[:start] + "BLOCKLIST = set()" + source[end:])
+        holed = mutated_validator(tmp_path, lambda files: replace_span(
+            files, "BLOCKLIST = {", "}", "BLOCKLIST = set()"))
         shipped_report = oracle.run(FAST, REPO_ROOT, 5.0)
         mutant_report = oracle.run(FAST, REPO_ROOT, 5.0, module_path=holed)
         assert mutant_report["payloads"] == shipped_report["payloads"]
@@ -74,12 +69,10 @@ class TestTheOracleBinds:
         """Review found this reported findings=0, unverified=0, status=pass - identical to a
         thorough clean run, from a gate that asked bash nothing. Exceptions are counted now,
         and executed==0 is a FAIL in the report itself, not only in the CLI."""
-        source = MODULE.read_text()
-        holed = tmp_path / "always_raises.py"
-        holed.write_text(source.replace(
-            "    def validate(self, command: str)",
+        holed = mutated_validator(tmp_path, lambda files: replace_once(
+            files, "    def validate(self, command: str)",
             '    def validate(self, command: str):\n        raise RuntimeError("boom")\n\n'
-            "    def _unused(self, command: str)", 1))
+            "    def _unused(self, command: str)"))
 
         report = oracle.run(FAST, REPO_ROOT, 5.0, module_path=holed)
         assert report["status"] == "fail", report
