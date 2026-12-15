@@ -1,7 +1,7 @@
 # Hooks
 
 ClaudeKit ships 56 hook scripts (plus `lib.sh`, a shared helper library).
-51 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
+52 are reachable: wired into Claude Code through `.claude/settings.json`, the dispatch
 registry, an agent's frontmatter `hooks:` block (`panel-format-check.py` and
 `critic-read-scope.py` on the /review critics), or resolved by a gate wrapper. They enforce guardrails, capture telemetry, and automate housekeeping
 around the agent workflow.
@@ -190,6 +190,7 @@ also set `"lossy": true` to use it).
 | `desktop-notify.sh` | Stop | Desktop notification when a turn ends (background) |
 | `format-typecheck.sh` | Stop | Runs formatter + type-checker (`strict` only; background) |
 | `skill-fit-refresh.sh` | Stop | Once per 24h: `ck skill audit --save` + `ck skill card --publish`, each time-bounded; silent, logs to `hooks.log` (`standard` + `strict`; background) |
+| `dod-stop-gate.py` | Stop | Blocks session end once (exit 2) when code was edited and no passing check followed, or the latest test run failed; fails open, off under `minimal` |
 
 `post-implement.sh` ships but is **not currently wired** in `settings.json`; it
 is available for teams that want a post-implementation build/test gate.
