@@ -8,8 +8,9 @@ clobbers work. The rule: a redo brief must carry a fresh live-state check.
 
 WHAT IT DOES
 - Not Agent/Task -> exit 0.
-- Prompt has no redo verb (redo, reopen, retry, restart, recreate; hyphenated forms
-  too) -> exit 0.
+- Prompt has no redo verb (redo, reopen, retry, restart, recreate, rerun, "try again";
+  hyphenated, inflected, unicode-hyphen and zero-width variants too) -> exit 0. A read-only
+  verb plus a redo word naming code ("review the retry logic") does not count as a redo.
 - Redo verb AND a receipt -> exit 0. A receipt is one of: a line
   `Live state: <what you just observed>` (also `Verified live:` / `VERIFY-DROPPED:`);
   the phrase "already exists"; or a live-state command named in the brief
@@ -27,7 +28,19 @@ import re
 import sys
 
 GATED = {"Agent", "Task"}
-REDO = re.compile(r"(?i)\b(redo|re-do|reopen|re-open|retry|re-try|restart|recreate|re-create)\b")
+_REDO_SRC = (r"\b(?:re-?do(?:ing|ne)?|re-?open(?:s|ed|ing)?|re-?try(?:ing)?|retried"
+             r"|re-?start(?:s|ed|ing)?|re-?creat(?:e|es|ed|ing)|re-?run(?:s|ning)?|reran"
+             r"|(?:try|tried|trying|run|ran|running)\s+(?:(?:it|this|that|them)\s+)?again)\b")
+REDO = re.compile(_REDO_SRC, re.I)
+_NOUNS = (r"logic|code|loop|handler|policy|behaviou?r|mechanism|helper|decorator|wrapper|strategy"
+          r"|backoff|implementation|function|module|middleware|semantics|works|behaves")
+_VERBS = (r"review|explain|read|summari[sz]e|describe|audit|inspect|analy[sz]e|trace|understand"
+          r"|explore|walk through|look at|grep|search|find|list")
+# A read-only verb, then (without crossing a redo word) a redo word naming a descriptive noun.
+READ_ONLY = re.compile(r"\b(?:%s)\b(?:(?!%s)[^.\n]){0,60}?%s\s+(?:%s)\b"
+                       % (_VERBS, _REDO_SRC, _REDO_SRC, _NOUNS), re.I)
+_NORMALISE = {c: None for c in (0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF)}
+_NORMALISE.update({c: "-" for c in (*range(0x2010, 0x2016), 0x2212)})
 RECEIPT_LINE = re.compile(
     r"(?im)^[ \t>*-]*(live state|verified live|verify-dropped)\s*:\s*\S")
 RECEIPT_WORDS = re.compile(
@@ -47,7 +60,8 @@ def decide(payload):
     if not isinstance(tool_input, dict) or not isinstance(tool_input.get("prompt"), str):
         return 2, "retry-receipt-gate: Agent/Task payload has no prompt string; failing closed."
     prompt = tool_input["prompt"]
-    if not REDO.search(prompt):
+    seen = READ_ONLY.sub(" ", prompt.translate(_NORMALISE))
+    if not REDO.search(seen):
         return 0, ""
     if RECEIPT_LINE.search(prompt) or RECEIPT_WORDS.search(prompt):
         return 0, ""

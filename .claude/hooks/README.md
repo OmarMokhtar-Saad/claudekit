@@ -179,7 +179,8 @@ deadline overrun (5 s) exits 0. Only the last 8 MiB of the transcript is read, s
 edit can be missed (never a false block).
 
 Wired in `.claude/settings.json` as a direct Stop entry right after `reflection-gate.py`
-(no dispatch row); its own guard turns it off under `ECC_HOOK_PROFILE=minimal` (declared in
+(it also has a dispatch row under Stop, advisory, and a direct Stop entry at
+`settings.json:386`); its own guard turns it off under `ECC_HOOK_PROFILE=minimal` (declared in
 `.claude/profiles/minimal` as `off`; listed in `profiles.GUARDED_HOOKS`). Both Stop gates
 honour `stop_hook_active`, so a stop is interrupted at most once.
 

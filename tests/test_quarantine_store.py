@@ -70,3 +70,31 @@ def test_validate_entry_rejects(owner, ticket):
 
 def test_validate_entry_accepts():
     qs.validate_entry("t::a", "alice", "https://tracker.example/T-1")
+
+
+def _new_row(test):
+    return {"test": test, "owner": "o", "ticket": "https://x.io/1",
+            "date": TODAY.isoformat(), "verdict": "flake", "runs": []}
+
+
+def test_append_after_unterminated_row_keeps_both_rows(tmp_path):
+    """old: the two rows fused into one malformed line."""
+    p = tmp_path / "q.jsonl"
+    p.write_text(_row("first", 1))  # no trailing newline: hand edit or interrupted write
+    qs.append_row(p, _new_row("second"))
+    rows, bad = qs.read_rows(p)
+    assert [r["test"] for r in rows] == ["first", "second"] and bad == 0
+    out = io.StringIO()
+    qs.list_entries(p, TODAY, out, io.StringIO())
+    assert "first" in out.getvalue() and "second" in out.getvalue()
+
+
+def test_append_adds_no_blank_line_when_not_needed(tmp_path):
+    p = tmp_path / "q.jsonl"
+    qs.append_row(p, _new_row("a"))  # missing file
+    qs.append_row(p, _new_row("b"))  # terminated file
+    text = p.read_text()
+    assert not text.startswith("\n") and "\n\n" not in text and text.count("\n") == 2
+    p.write_text("")  # empty file
+    qs.append_row(p, _new_row("c"))
+    assert p.read_text().count("\n") == 1 and not p.read_text().startswith("\n")

@@ -87,14 +87,17 @@ def scan_entropy(argv: Sequence[str]) -> int:
             i = args.index("--root")
             if i + 1 < len(args):
                 root = Path(args[i + 1])
-        findings = scan_diff(sys.stdin.read(), load_allow_paths(root))
+        buf = getattr(sys.stdin, "buffer", None)
+        text = buf.read().decode("utf-8", "replace") if buf is not None else sys.stdin.read()
+        findings = scan_diff(text, load_allow_paths(root))
         lines = [format_finding(f) for f in findings[:_ENTROPY_CAP]]
         if len(findings) > _ENTROPY_CAP:
             lines.append(f"entropy-advisory: {len(findings) - _ENTROPY_CAP} more not shown")
         if lines:
             sys.stdout.write("\n".join(lines) + "\n")
-    except Exception:  # advisory: never turn a commit red
-        pass
+    except Exception as exc:  # advisory: never turn a commit red
+        # stdout, not stderr: pre-commit.sh runs the scan with 2>/dev/null. Type name only, no content.
+        sys.stdout.write(f"entropy-advisory: scan aborted ({type(exc).__name__})\n")
     return 0
 
 

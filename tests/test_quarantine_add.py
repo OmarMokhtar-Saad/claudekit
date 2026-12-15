@@ -134,3 +134,11 @@ def test_slash_in_param_id_does_not_confuse_bare_name(tmp_path):
     argv = _args(store, **{"test": "tests/t.py::test_a[a/b]", "failure-log": str(log)})
     assert ft.main(argv, run=FakeRun([PASS]), today=D1) == 2
     assert not store.exists()
+
+
+def test_list_rejects_a_bad_today_cleanly(tmp_path, capsys):
+    """old: ValueError traceback, rc 1."""
+    store = tmp_path / "q.jsonl"
+    rc = ft.main(["quarantine", "list", "--store", str(store), "--today", "notadate"])
+    assert rc == 2
+    assert "--today" in capsys.readouterr().err

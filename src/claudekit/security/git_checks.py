@@ -1,7 +1,7 @@
 """Git-specific checks: `git restore` worktree detection and credential-bearing remote URLs."""
 
 import re
-from typing import Optional
+from typing import Iterator, Optional
 
 # `git restore` needs its own check: worktree restore destroys uncommitted work,
 # but pure `--staged` usage only unstages (worktree untouched) and stays allowed.
@@ -10,8 +10,8 @@ _RESTORE_WORD_RE = re.compile(r'\brestore\b')
 _SEGMENT_SPLIT_RE = re.compile(r'[;&|]')
 
 
-def _git_restore_args(command: str) -> Optional[str]:
-    """Text after the last `restore` word, for the first segment where `git` is followed by `restore`.
+def _iter_restore_args(command: str) -> Iterator[str]:
+    """Yield, per segment where `git` is followed by `restore`, the text after the last `restore` word.
 
     Same match as the old `\\bgit\\b[^;&|]*\\brestore\\b([^;&|]*)`, but one pass per segment: the old
     pattern rescanned the rest of the segment at every `git`, quadratic on `git ` repeated. If the first
@@ -24,17 +24,22 @@ def _git_restore_args(command: str) -> Optional[str]:
         for last in _RESTORE_WORD_RE.finditer(segment, git.end()):
             pass
         if last is not None:
-            return segment[last.end():]
-    return None
+            yield segment[last.end():]
 
 
-def _git_restore_violation(command: str) -> bool:
-    args = _git_restore_args(command)
-    if args is None:
-        return False
+def _git_restore_args(command: str) -> Optional[str]:
+    """Args of the first git-restore segment, or None (kept for the command_validator re-export)."""
+    return next(_iter_restore_args(command), None)
+
+
+def _restore_args_violate(args: str) -> bool:
     # Safe only when --staged is present and no worktree flag pulls the
     # restore back into the working tree.
     return "--staged" not in args or "--worktree" in args or re.search(r'\s-[a-zA-Z]*W', args) is not None
+
+
+def _git_restore_violation(command: str) -> bool:
+    return any(_restore_args_violate(a) for a in _iter_restore_args(command))
 
 
 # Git remote URLs with embedded credentials (`https://user:token@host`) land in .git/config,
@@ -46,6 +51,7 @@ def _git_restore_violation(command: str) -> bool:
 # a fixed string: nothing from the command is ever echoed. Kept in this file, not a sibling
 # module, because the differential gate and the vendored copy load this file on its own.
 _CRED_SEPARATORS = re.compile(r"[;&|\n]")
+_CRED_CONTINUATION = re.compile(r"\\\r?\n")  # shell line continuation: backslash + newline
 _CRED_GIT_WORD = re.compile(r"(?:^|[\s/('\"])git(?=\s)")
 _CRED_SUBCOMMAND = re.compile(
     r"\s(?:remote|push|pull|fetch|clone|ls-remote|config|submodule)(?=\s|$)")
@@ -65,6 +71,7 @@ def _cred_piece_violates(piece: str) -> bool:
 
 def credential_url_violation(command: str) -> Optional[str]:
     """Return the fixed refusal reason when `command` embeds credentials in a git URL."""
+    command = _CRED_CONTINUATION.sub("", command)
     for piece in _CRED_SEPARATORS.split(command):
         if _cred_piece_violates(piece):
             return _CRED_REASON

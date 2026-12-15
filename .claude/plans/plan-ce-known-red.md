@@ -22,7 +22,7 @@ Verdict: do not build now. Revisit only on the trigger below.
    persisted state, and its header (lines 18) says "no state". A known-red verdict would be a new
    class that needs a test id and a base-run record. That is a different contract, not an extension.
 3. No red-trunk episode is recorded for claudekit itself. Searches of `.ai/` for red trunk/main
-   found one unrelated hit (`.ai/SESSION_STATE.md:1020`, a gate's push-shape fallback, fixed).
+   found one unrelated hit (`.ai/SESSION_STATE.md:1023`, a gate's push-shape fallback, fixed).
    The only "known red test" mentions are historical and were fixed by tasks 011/012
    (`review/tasks/011-ci-hardening.md:29`, `012-test-suite-behavioral-upgrade.md:42`), and CLAUDE.md
    states "zero failures tolerated". Trunk is held green by policy, so the trigger in the audit

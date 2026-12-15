@@ -57,10 +57,23 @@ def _fix_cmd_values():
                     yield node, kw.value
 
 
+def _resolve_name(name):
+    """A fix_cmd held in a local name: return the value it is bound to."""
+    tree = ast.parse(MAIN.read_text(encoding="utf-8"))
+    bound = [n.value for n in ast.walk(tree) if isinstance(n, ast.Assign)
+             and any(getattr(t, "id", None) == name for t in n.targets)]
+    assert len(bound) == 1, f"fix_cmd name {name} bound {len(bound)} times"
+    return bound[0]
+
+
 def test_every_fix_cmd_is_a_runnable_command_not_prose():
     found = list(_fix_cmd_values())
     assert len(found) >= 5, "fix_cmd sites disappeared -- wrong parse?"
     for _, value in found:
+        if isinstance(value, ast.Name):
+            value = _resolve_name(value.id)
+        while isinstance(value, ast.BinOp):  # "python3 ..." + shlex.quote(...)
+            value = value.left
         if isinstance(value, ast.Constant):
             literal = value.value
         elif isinstance(value, ast.JoinedStr):

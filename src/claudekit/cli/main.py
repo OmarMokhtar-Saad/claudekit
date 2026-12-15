@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -219,6 +220,17 @@ def _reapply_skill_profile(target):
 # never required. Failing closed on an unprovable name would make `ck doctor`
 # fail for everyone -- strictly worse than the delivery bug this guards.
 _HOOK_REF_RE = re.compile(r"\.claude/hooks/([A-Za-z0-9._-]+)")
+# Read-only diagnostic for a settings.json that parses but is wrong-typed: prints the
+# offending types and exits 1 (it never claims a repair).
+_SETTINGS_TYPE_PROBE = (
+    "import json,sys,pathlib; "
+    "d=json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')); "
+    "print('top level:', type(d).__name__); "
+    "print('hooks:', type(d.get('hooks')).__name__ if isinstance(d, dict) else 'n/a'); "
+    "sys.exit(1)"
+)
+_FORCE_HINT = (" (ck update --force restores the shipped file after a backup; "
+               "local allowlist edits are lost)")
 _HOOK_DENY_NAMES = {"compact-counter.txt", "settings.local.json"}
 _HOOK_DENY_SUFFIXES = (".log", ".pyc", ".orig", ".rej", ".swp", "~")
 _HOOK_SCRIPT_SUFFIXES = (".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".ts", ".rb", ".pl")
@@ -801,11 +813,28 @@ def _doctor_checks(args, tally):
         settings = claude_dir / "settings.json"
         if settings.exists():
             try:
-                data = json.loads(settings.read_text())
-                hook_events = list(data.get("hooks", {}).keys())
-                check(f"settings.json valid: {len(hook_events)} hook events", True)
-            except json.JSONDecodeError as e:
-                check("settings.json", False, f"Invalid JSON: {e}")
+                data = json.loads(settings.read_text(encoding="utf-8"))
+                _probe = ("python3 -c " + shlex.quote(_SETTINGS_TYPE_PROBE) + " "
+                          + shlex.quote(str(settings.resolve())))
+                if not isinstance(data, dict):
+                    check("settings.json", False,
+                          "settings.json parses but the top level is a "
+                          f"{type(data).__name__}, expected an object; "
+                          "fix by hand, then re-run doctor", fix_cmd=_probe)
+                elif not isinstance(data.get("hooks", {}), dict):
+                    check("settings.json", False,
+                          "settings.json parses but hooks is a "
+                          f"{type(data.get('hooks')).__name__}, expected an object; "
+                          "fix by hand, then re-run doctor", fix_cmd=_probe)
+                else:
+                    hook_events = list(data.get("hooks", {}).keys())
+                    check(f"settings.json valid: {len(hook_events)} hook events", True)
+            except (ValueError, OSError) as e:
+                label = "Invalid JSON" if isinstance(e, json.JSONDecodeError) else "Unreadable"
+                check("settings.json", False,
+                      f"{label}: {e}; shows where the JSON is broken; fix it by hand "
+                      "(the file is user-owned), then re-run doctor",
+                      fix_cmd="python3 -m json.tool " + shlex.quote(str(settings.resolve())))
         else:
             check("settings.json",
                   "skip" if minimal_install else "warn",
@@ -822,7 +851,7 @@ def _doctor_checks(args, tally):
         if settings.exists():
             try:
                 settings_text = settings.read_text(encoding="utf-8")
-            except OSError:
+            except (OSError, UnicodeDecodeError):
                 settings_text = ""
             wired = _required_hook_scripts(settings_text)
             unresolved = sorted(n for n in wired if not (hooks_dir / n).is_file())
@@ -883,17 +912,28 @@ def _doctor_checks(args, tally):
         config = hooks_dir / "config.json" if hooks_dir.is_dir() else None
         if config and config.exists():
             try:
-                data = json.loads(config.read_text())
-                project = data.get("project", {})
-                for cmd_name in ["build_cmd", "test_cmd", "lint_cmd"]:
-                    val = project.get(cmd_name, "")
-                    if not val:
-                        warn(f"  config.json: {cmd_name} not configured")
-                        checks_warned += 1
-                check("Hooks config.json valid", True)
-                _check_config_schema(data, check)
-            except json.JSONDecodeError as e:
-                check("Hooks config.json", False, f"Invalid JSON: {e}")
+                data = json.loads(config.read_text(encoding="utf-8"))
+                project = data.get("project", {}) if isinstance(data, dict) else {}
+                if not isinstance(data, dict):
+                    check("Hooks config.json", False, "must be a JSON object" + _FORCE_HINT,
+                          fix_cmd="ck update --force")
+                elif not isinstance(project, dict):
+                    check("Hooks config.json", False,
+                          '"project" must be an object' + _FORCE_HINT,
+                          fix_cmd="ck update --force")
+                else:
+                    for cmd_name in ["build_cmd", "test_cmd", "lint_cmd"]:
+                        val = project.get(cmd_name, "")
+                        if not val:
+                            check(f"config.json: {cmd_name} not configured", "warn",
+                                  f"set project.{cmd_name} in .claude/hooks/config.json, "
+                                  "or run: ck adapt", fix_cmd="ck adapt")
+                    check("Hooks config.json valid", True)
+                    _check_config_schema(data, check)
+            except (ValueError, OSError) as e:
+                label = "Invalid JSON" if isinstance(e, json.JSONDecodeError) else "Unreadable"
+                check("Hooks config.json", False, f"{label}: {e}" + _FORCE_HINT,
+                      fix_cmd="ck update --force")
 
     # Profiles: is the declaration still true of the hooks that shipped with it?
     # Absent profiles is a SKIP (a pre-profile or --minimal install is not
@@ -907,7 +947,8 @@ def _doctor_checks(args, tally):
         _names = _prof.list_profiles(profiles_root)
         if not _names:
             check("Profile declarations", False,
-                  f"{claude_dir / 'profiles'} exists but holds no profile.json")
+                  f"{claude_dir / 'profiles'} exists but holds no profile.json",
+                  fix_cmd="ck update --force")
         else:
             try:
                 _problems = _prof.check_declarations(profiles_root)
@@ -915,7 +956,7 @@ def _doctor_checks(args, tally):
                 _problems = [str(exc)]
             if _problems:
                 check("Profile declarations match hook guards", False,
-                      "; ".join(_problems[:3]))
+                      "; ".join(_problems[:3]), fix_cmd="ck update --force")
             else:
                 check(f"Profile declarations match hook guards "
                       f"({len(_names)} profiles, active: {_prof.select_name(profiles_root)})",
