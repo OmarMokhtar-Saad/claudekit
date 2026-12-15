@@ -26,7 +26,8 @@ _PYTEST_LINE = re.compile(
 _SUBTEST_FAILED = re.compile(r"(\d+) subtests? failed\b")
 _PYTEST_TOKEN = re.compile(r"(\d+) (passed|failed|errors?|skipped)\b")
 _JEST_LINE = re.compile(r"^\s*Tests:?(?!\s*run\b)\s+")
-_JEST_TOKEN = re.compile(r"(\d+) (failed|passed|skipped)\b")
+_JEST_SUITES = re.compile(r"^\s*Test (?:Suites|Files):?\s+")
+_JEST_TOKEN =re.compile(r"(\d+) (failed|passed|skipped)\b")
 _UNITTEST_RAN = re.compile(r"^Ran (\d+) tests? in ")
 _UNITTEST_KV = re.compile(r"(failures|errors|skipped|expected failures|unexpected successes)=(\d+)")
 _CARGO = re.compile(r"^test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored")
@@ -78,8 +79,17 @@ def parse_jest(lines: Sequence[str]) -> Optional[Counts]:
             c = {"passed": 0, "failed": 0, "skipped": 0}
             for n, word in _JEST_TOKEN.findall(line):
                 c[word] += int(n)
-            return Counts(c["passed"], c["failed"], 0, c["skipped"])
+            errors = 0 if c["failed"] else _failed_suites(lines)
+            return Counts(c["passed"], c["failed"], errors, c["skipped"])
     return None
+
+
+def _failed_suites(lines: Sequence[str]) -> int:
+    """Suites/files that failed to run (syntax error, import crash) while tests passed."""
+    for line in reversed(lines):
+        if _JEST_SUITES.match(line):
+            return sum(int(n) for n, word in _JEST_TOKEN.findall(line) if word == "failed")
+    return 0
 
 
 def parse_go(lines: Sequence[str]) -> Optional[Counts]:
