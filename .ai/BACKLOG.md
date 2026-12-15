@@ -35,7 +35,7 @@ enforcement-runtime lane owns. Do not start either before those land.
   stdlib Python). Block session end until verification, independent review, delivery status, and
   the learning loop are complete. Closes the gap `CLAUDE.md` currently admits ("Prompt-enforced
   until task 010 makes them mechanical"). **Depends on:** durable receipts to check against.
-  *Partial: PR #154 (unmerged, unwired) checks verification-after-edit only; the review,
+  *Partial: PR #154 (merged, wired as a Stop entry) checks verification-after-edit only; the review,
   delivery-status and learning-loop parts remain.*
 - [x] **Failure-fingerprint circuit breaker** (ChaosEngine `reflection-checkpoints.md`). Two
   failures with *different* fingerprints → task reflection; two with the *same* fingerprint → deep

@@ -145,7 +145,7 @@ Unset defaults to `standard`.
 | `loop-detect.py` | PostToolUse (all) | Advisory warning on the 3rd identical call in the last 20. Wired in `settings.json` |
 | `read-dedupe.py` | PostToolUse (Read/Edit/Write/MultiEdit/NotebookEdit) | Advisory hint on the 3rd overlapping Read of a file. Wired directly in `settings.json` as a trial (timeout 5 s); `CK_NO_READ_DEDUPE=1` silences it |
 | `brief-contract-gate.py` | PreToolUse (Agent/Task, via dispatch) | Blocks only under `strict`; checks the subagent brief contract |
-| `retry-receipt-gate.py` | PreToolUse (Agent/Task, via dispatch once the owner registers it) | Blocks (exit 2) a redo/retry brief that carries no live-state receipt; ships unwired |
+| `retry-receipt-gate.py` | PreToolUse (Agent/Task, via dispatch (registry row)) | Blocks (exit 2) a redo/retry brief that carries no live-state receipt |
 
 E2 is on hold until a real Grep payload is captured: it would change the `output_filter.py`
 matcher `"Bash"` to `"Bash|Grep"`. Revert by restoring `"Bash"`.

@@ -231,7 +231,7 @@ class TheInstallIsPinnedToAnImmutableCommit(unittest.TestCase):
         """A dirty checkout does not correspond to its own commit, so claiming a
         pin would imply a reproducibility the artifact does not have."""
         source = self.project.manifest["source"]
-        dirty = subprocess.run(["git", "-C", ROOT, "status", "--porcelain"],
+        dirty = subprocess.run(["git", "--no-optional-locks", "-C", ROOT, "status", "--porcelain"],
                                capture_output=True, text=True).stdout.strip()
         if dirty:
             self.assertTrue(source.get("dirty"))

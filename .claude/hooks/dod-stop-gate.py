@@ -11,7 +11,7 @@ reviewer receipt passed; 3. the latest receipt of any kind failed -> block; 4. e
 
 FAIL OPEN by design (deliberate deviation from hard rule 2, owner decision 1): any internal
 error, unreadable transcript, deadline overrun, `stop_hook_active` or the `minimal` profile
-exits 0, so a broken gate can never trap a session at Stop. Ships UNWIRED; see README.md.
+exits 0, so a broken gate can never trap a session at Stop. Wired as a direct Stop entry in settings.json; see README.md.
 """
 import importlib.util
 import json
