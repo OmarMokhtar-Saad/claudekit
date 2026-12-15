@@ -14,12 +14,20 @@ from claudekit.security.command_validator import CommandValidator, _git_restore_
 OLD_RE = re.compile(r'\bgit\b[^;&|]*\brestore\b([^;&|]*)')
 
 
-def old_violation(command: str) -> bool:
-    match = OLD_RE.search(command)
-    if not match:
-        return False
-    args = match.group(1)
+def _args_violate(args: str) -> bool:
     return "--staged" not in args or "--worktree" in args or re.search(r'\s-[a-zA-Z]*W', args) is not None
+
+
+def old_violation(command: str) -> bool:
+    """Reference oracle: every git-restore segment is checked (the first-segment-only bug is fixed).
+
+    Old behaviour: only the first git-restore segment was inspected, so a later destructive restore
+    was allowed."""
+    for segment in re.split(r'[;&|]', command):
+        match = OLD_RE.search(segment)
+        if match and _args_violate(match.group(1)):
+            return True
+    return False
 
 
 PIECES = ["git", "restore", "--staged", "--worktree", "-W", "-SW", "-S", ".", "src/a.py",
@@ -62,7 +70,9 @@ def test_same_verdict_as_old_function():
     ("git restore --staged a restore b", True),
     ("git a\nb restore --staged x", False),
     ("restore x git restore --staged y", False),
-    ("git restore --staged x; git restore .", False),
+    ("git restore --staged x; git restore .", True),
+    ("git restore --staged f && git restore g", True),
+    ("echo x; git restore --staged a; git restore --staged b", False),
 ])
 def test_pinned_cases(command, expected):
     assert _git_restore_violation(command) is expected
