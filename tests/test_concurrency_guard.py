@@ -11,12 +11,14 @@ the adversarial review of the first (regex-based) implementation, which this fil
 predecessor passed while the hook was broken. Do not thin the lists.
 """
 
+import atexit
 import contextlib
 import io
 import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from importlib.machinery import SourceFileLoader
@@ -663,6 +665,7 @@ def _default_cwd():
         d = Path(tempfile.mkdtemp(prefix="cg-scratch-"))
         subprocess.run(["git", "init", "-q", str(d)], check=True)
         _SCRATCH.append(d)
+        atexit.register(shutil.rmtree, d, True)
     return _SCRATCH[0]
 
 
