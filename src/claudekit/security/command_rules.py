@@ -108,6 +108,11 @@ DANGEROUS_PATTERNS = [
     (_GIT + _first(r'\bpush\b')
      + r'(?=[^;&|]*(?:\s--force(?![-\w])|\s-[a-zA-Z]*f[a-zA-Z]*(?=\s|$)|\s\+\S))[^;&|]*' + _MAIN,
      "force push to main/master"),
+    # Remote delete of main/master: `--delete`, a short flag cluster holding `d`, or a `:main` refspec.
+    (_GIT + _first(r'\bpush\b')
+     + '(?:' + _first(r'\s(?:--delete(?![-\w])|-[a-zA-Z]*d[a-zA-Z]*(?=\s|$))') + r'[^;&|]*' + _MAIN
+     + '|' + _first(r'\s:(?:refs/heads/)?(?:main|master)(?=$|[\s;&|])') + ')',
+     "delete main/master on a remote"),
     # The second branch finds `>a>  ~/.ssh/x`, where a space follows the LAST `>`.
     (r'(?:(?<!\S)' + _first(_WRITE, r'\S')
      + '|' + _WRITE + r'(?:\s+(?:-a\s+)?|-a\s+))\S*\.(?:ssh|aws)/',

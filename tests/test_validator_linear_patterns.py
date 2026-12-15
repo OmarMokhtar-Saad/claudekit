@@ -144,6 +144,10 @@ HARD = [
     ("delete main/master branch", "git ", "branch ", "", 500),
     ("delete main/master branch", "git branch ", "-D ", "", 60),
     ("delete main/master branch", "git branch ", "--delete --force ", "", 60),
+    ("delete main/master on a remote", "", "git ", "", 500),
+    ("delete main/master on a remote", "git ", "push ", "", 500),
+    ("delete main/master on a remote", "git push ", "-d ", "", 500),
+    ("delete main/master on a remote", "git push ", " :", "", 500),
 ]
 
 

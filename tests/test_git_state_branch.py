@@ -55,6 +55,17 @@ def test_plain_delete_is_left_to_git(repo):
     verdict("git branch -d feat", repo["main"], 0)
 
 
+@pytest.mark.parametrize("command", [
+    "git branch -D -r feat",
+    "git branch --remotes -D feat",
+    "git branch -rD feat",
+    "git branch -dr origin/feat",
+])
+def test_remote_tracking_delete_is_allowed(repo, command):
+    """Deleting remote-tracking refs never loses local commits, so the unpushed local `feat` is safe."""
+    verdict(command, repo["main"], 0)
+
+
 def test_nonexistent_branch_is_allowed(repo):
     verdict("git branch -D nope", repo["main"], 0)
 

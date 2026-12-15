@@ -252,6 +252,8 @@ PATTERN_PROBES = [
     "git checkout .",
     "git stash drop",
     "git push --force origin main",
+    "git push origin --delete main",
+    "git push origin :main",
     "echo key >> ~/.ssh/config",
     "echo key >> authorized_keys",
     "docker run --privileged alpine",
