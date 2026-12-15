@@ -47,10 +47,13 @@ def scan_text(text: str, rules: List[dict], label: str = "<text>") -> List[Hit]:
         if _FENCE.match(line):
             in_fence = not in_fence
             continue
-        if in_fence or _PROHIBITION.search(line):
+        if in_fence:
             continue
         for rule in rules:
-            if rule["_re"].search(line):
+            m = rule["_re"].search(line)
+            # The prohibition word must sit outside the matched span: IC-06 itself
+            # matches "do not run the tests".
+            if m and not _PROHIBITION.search(line[:m.start()] + " " + line[m.end():]):
                 hits.append(Hit(label, number, rule["id"], rule["rule"], rule["fix"],
                                 line.strip()[:120]))
     return hits
@@ -62,6 +65,7 @@ def instruction_files(root: Path) -> Iterable[Path]:
             yield root / name
     yield from sorted((root / ".claude" / "skills").glob("*/SKILL.md"))
     yield from sorted((root / ".claude" / "agents").glob("*.md"))
+    yield from sorted((root / ".claude" / "commands").glob("*.md"))
 
 
 def load_allow(path: Optional[Path] = None) -> List[dict]:
@@ -82,8 +86,8 @@ def scan_project(root: Path, rules: Optional[List[dict]] = None,
     hits: List[Hit] = []
     for path in instruction_files(root):
         try:
-            text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
             continue
         hits.extend(scan_text(text, rules, str(path.relative_to(root))))
     return [h for h in hits if not is_allowed(h, allow)]
