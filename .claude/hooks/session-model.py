@@ -6,7 +6,9 @@ the session model before the transcript does. Claude Code's SessionStart payload
 model, and a headless session writes no assistant line until its first tool call is under
 way (both probed on 2.1.280). So the model is resolved here, in order:
 
-  1. `--model X` / `--model=X` on the claude process (`CLAUDE_PID`, read with `ps`);
+  1. `--model X` / `--model=X` on the claude process (`CLAUDE_PID`; argv from /proc, then
+     macOS KERN_PROCARGS2 (exact elements), then `ps -ww` (whitespace split: a single quoted
+     argument such as "--model x" can then read as a flag; only used when sysctl is refused));
   2. ANTHROPIC_MODEL;
   3. `"model"` in .claude/settings.local.json, .claude/settings.json, ~/.claude/settings.json.
 
@@ -33,6 +35,41 @@ def _args_from_proc(pid):
     return [a for a in raw.decode("utf-8", "replace").split("\0") if a]
 
 
+def _parse_procargs2(raw):
+    """argv from a KERN_PROCARGS2 buffer: argc, exec path, NUL padding, then argc strings."""
+    try:
+        argc = int.from_bytes(raw[:4], sys.byteorder)
+        rest = raw[4:]
+        end = rest.index(b"\0")
+        rest = rest[end:].lstrip(b"\0")
+        parts = rest.split(b"\0")
+        if argc < 1 or len(parts) < argc:
+            return []
+        return [a.decode("utf-8", "replace") for a in parts[:argc]]
+    except Exception:
+        return []
+
+
+def _args_from_procargs2(pid):
+    """argv via sysctl KERN_PROCARGS2 (macOS, same-uid processes); [] on any failure."""
+    if sys.platform != "darwin":
+        return []
+    try:
+        import ctypes
+        import ctypes.util
+        libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
+        mib = (ctypes.c_int * 3)(1, 49, int(pid))
+        size = ctypes.c_size_t(0)
+        if libc.sysctl(mib, 3, None, ctypes.byref(size), None, 0) != 0:
+            return []
+        buf = ctypes.create_string_buffer(size.value)
+        if libc.sysctl(mib, 3, buf, ctypes.byref(size), None, 0) != 0:
+            return []
+        return _parse_procargs2(buf.raw[:size.value])
+    except Exception:
+        return []
+
+
 def _args_from_ps(pid):
     """argv from `ps -ww` (macOS and anywhere /proc is absent); -ww stops width truncation."""
     try:
@@ -45,7 +82,7 @@ def _args_from_ps(pid):
 def _from_argv(pid):
     if not str(pid or "").isdigit():
         return None
-    args = _args_from_proc(pid) or _args_from_ps(pid)
+    args = _args_from_proc(pid) or _args_from_procargs2(pid) or _args_from_ps(pid)
     for i, arg in enumerate(args):
         if arg == "--model" and i + 1 < len(args):
             return args[i + 1]
