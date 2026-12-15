@@ -38,4 +38,5 @@ ALLOWED = {
     "review-round-cap.py": "needs a review-round counter at the cap",
     "team-edit-gate.py": "needs a two-session team lock fixture",
     "delegate-nudge.py": "exit 2 only past a delegation-count state file",
+    "dod-stop-gate.py": "needs a transcript file with an edit and no passing receipt",
 }

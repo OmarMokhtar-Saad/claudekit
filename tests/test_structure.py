@@ -235,8 +235,6 @@ class TestHookWiringIsHonest:
         # existed -- which is how that file came to contradict its own opening sentence.
         "post-implement.sh": (
             "ships unwired; invoked by workflow code-review.md:70"),
-        "dod-stop-gate.py": (
-            "ships unwired; owner wires it into settings.json Stop (see .claude/hooks/README.md)"),
     }
 
     @staticmethod

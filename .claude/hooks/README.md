@@ -163,7 +163,7 @@ Real read protection is the `permissions.deny` entries in `.claude/settings.json
 `Read(~/.ssh/**)`, `Read(~/.aws/**)`, `Read(**/.env)`. The owner applies them (agents do not edit settings files). A blocking
 file-guard-gate is a separate decision and is not part of this hook set.
 
-## dod-stop-gate (ships unwired)
+## dod-stop-gate
 
 `dod-stop-gate.py` is a Stop hook that blocks session end ONCE (exit 2) when code files were
 edited and no passing verification followed. It reads the main-session transcript tail: an
@@ -178,12 +178,10 @@ It FAILS OPEN: any internal error, unreadable transcript, missing `transcript_pa
 deadline overrun (5 s) exits 0. Only the last 8 MiB of the transcript is read, so a very old
 edit can be missed (never a false block).
 
-Owner wiring (not done by the kit): add an entry to the `Stop` array in
-`.claude/settings.json`, same shape as the `reflection-gate.py` entry, running
-`python3 "$ROOT/.claude/hooks/dod-stop-gate.py"`, placed AFTER the reflection-gate entry (no
-dispatch row). At wiring time: run a live smoke (confirm the `is_error` shape and how two
-exit-2 Stop hooks surface), and add a `"dod-stop-gate": "off"` row to
-`.claude/profiles/minimal/profile.json`.
+Wired in `.claude/settings.json` as a direct Stop entry right after `reflection-gate.py`
+(no dispatch row); its own guard turns it off under `ECC_HOOK_PROFILE=minimal` (it is not
+in `profiles.GUARDED_HOOKS`, so no profile row declares it). Both Stop gates
+honour `stop_hook_active`, so a stop is interrupted at most once.
 
 ## Configuration
 
