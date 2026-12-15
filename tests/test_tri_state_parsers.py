@@ -28,6 +28,21 @@ def test_vitest_test_files_line_not_read_as_tests():
     assert res["outcome"] == "fail" and res["failed"] == 1 and res["passed"] == 2
 
 
+@pytest.mark.parametrize("text", [
+    "Test Suites: 1 failed, 1 passed, 2 total\nTests:       3 passed, 3 total\n",
+    " Test Files  1 failed | 1 passed (2)\n      Tests  3 passed (3)\n",
+], ids=["jest", "vitest"])
+def test_jest_failed_suite_with_passing_tests_is_a_fail(text):
+    """old: unmeasured / non-test gate failed, rc 1."""
+    res = tri.classify(1, text)
+    assert res["outcome"] == "fail" and res["errors"] == 1, res
+
+
+def test_failed_tests_inside_failed_suite_are_not_double_counted():
+    res = tri.classify(1, "Test Suites: 1 failed, 1 total\nTests: 1 failed, 2 passed, 3 total\n")
+    assert res["failed"] == 1 and res["errors"] == 0 and res["outcome"] == "fail"
+
+
 def test_cargo_sums_every_binary():
     text = (
         "test result: ok. 2 passed; 0 failed; 0 ignored\n"
