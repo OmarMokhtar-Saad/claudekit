@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-15 -- profile guard declarations (#168, #169).**
+`dod-stop-gate`, `brief-contract-gate` and `loop-detect` are declared in `GUARDED_HOOKS`; the Python scanner models `get("ECC_HOOK_PROFILE", "standard") != X`. Guards no longer lowercase-normalise: `Strict`/` strict ` no longer enable the blocking brief gate (matches the resolver). ChaosEngine follow-ups closed; merged `ce/*` branches reaped. Known flake: `test_install_signals` times out under full-suite load, passes alone.
+
 **2026-12-14 -- git guard + memory budget fixes (branch `ce/fix-git-guard`).**
 Plan `plan-ce-fix-git-guard` (APPROVED 91). Payload-cwd state dir, `stash branch`, rename/copy overwrite, `update-ref -d`/`push .`/`fetch .`, remote-less rebase probe, squash deny text; memory hook `_remember` fixes. Finding 9 (cut at 199?) UNVERIFIED: protocol in the plan Risk section, `INDEX_CUT_LINES` unchanged. Follow-up 10: scan agent-memory `MEMORY.md` files and index lines over 150 chars.
 
