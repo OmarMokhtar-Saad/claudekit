@@ -10,6 +10,7 @@ Prereq specs are parsed, never executed. Tests only: CK_TASK_NOW, CK_TASK_BOOT_E
 """
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -19,6 +20,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from atomic_io import locked_update  # noqa: E402
+from task_shape import shape_ok  # noqa: E402
 from task_sysinfo import _git, git_head  # noqa: E402
 from task_sysinfo import boot_epoch as _boot_epoch
 
@@ -65,7 +67,7 @@ def parse(text: str, path: str) -> Task:
         task = json.loads(text)
     except ValueError:
         task = None
-    if not isinstance(task, dict) or task.get("schema") != 1 or "steps" not in task:
+    if not isinstance(task, dict) or task.get("schema") != 1 or not shape_ok(task):
         raise CkError(2, f"corrupt task file: {path}")
     return task
 
@@ -101,14 +103,13 @@ def apply_step(task: Task, step_id: str, head: str, ts: int, note: str = "",
                next_: Optional[str] = None, begin: bool = False) -> Task:
     if task.get("planned_stop"):
         raise CkError(3, "planned stop is set: finish or roll back the current step, start none")
+    if task.get("status") == "finished":
+        raise CkError(3, "task is finished: no further steps")
     steps = task["steps"]
-    pending = [s for s in steps if s["id"] == step_id and s["status"] == "started"]
-    status = "started" if begin else "done"
-    entry = {"id": step_id, "status": status, "head": head, "ts": ts, "note": note}
-    if pending:
-        pending[0].update(entry)
-    else:
-        steps.append(entry)
+    same = [s for s in steps if s["id"] == step_id]  # repeated ids refresh in place
+    entry = {"id": step_id, "status": "started" if begin else "done", "head": head,
+             "ts": ts, "note": note}
+    (same[-1].update(entry) if same else steps.append(entry))
     if next_ is not None:
         task["next"] = next_
     return task
@@ -139,7 +140,8 @@ def prereq_ok(spec: str, root: str) -> Optional[bool]:
     kind, _, value = spec.partition(":")
     try:
         if kind == "disk" and value:
-            return shutil.disk_usage(root).free >= float(value) * 1024 ** 3
+            gb = float(value)
+            return shutil.disk_usage(root).free >= gb * 1024 ** 3 if 0 <= gb < math.inf else None
     except ValueError:
         return None
     return (shutil.which(value) is not None) if kind == "cmd" and value else None
@@ -245,6 +247,7 @@ def cmd_list(args: argparse.Namespace, root: str) -> int:
         try:
             task = load(os.path.join(base, name)) if name.endswith(".json") else None
         except CkError:
+            print(f"WARN skipped corrupt task file: {name}", file=sys.stderr)
             task = None
         if task is not None:
             tasks.append(task)
@@ -262,13 +265,19 @@ HANDLERS: Dict[str, Callable[[argparse.Namespace, str], int]] = {
 }
 
 
+def _positive_int(value: str) -> int:
+    if int(value) < 1:
+        raise argparse.ArgumentTypeError("--max must be an integer >= 1")
+    return int(value)
+
+
 PARSER_SPEC: Dict[str, List[Tuple[Any, ...]]] = {
     "start": [("slug",), ("--workdir", {"required": True}),
               ("--prereq", {"action": "append", "default": []}), ("--plan",)],
     "step": [("slug",), ("step",), ("--note",), ("--next",),
              ("--begin", {"action": "store_true"})],
     "stop": [("slug",)], "done": [("slug",)], "resume": [("slug",)], "verify": [("slug",)],
-    "list": [("--max", {"type": int})],
+    "list": [("--max", {"type": _positive_int})],
 }
 
 
