@@ -42,8 +42,11 @@ AGENT_TOOLS = ("Agent", "Task")
 TEST_RUN = re.compile(
     r"(^|[\s;&|(])("
     r"pytest|python3?\s+-m\s+pytest|tox|nox|jest|vitest|mocha|"
-    r"(npm|pnpm|yarn|bun)\s+(run\s+)?test|go\s+test|cargo\s+test|"
-    r"\S*gradlew\S*\s+(\S+\s+)*\S*test\S*|mvn\s+(\S+\s+)*test|swift\s+test|xcodebuild\s+(\S+\s+)*test"
+    r"(npm|pnpm|yarn|bun)\s+(run\s+)?t(est)?|go\s+test|cargo\s+test|"
+    r"\S*gradlew\S*\s+(\S+\s+)*\S*test\S*|mvn\s+(\S+\s+)*test|"
+    r"swift\s+test|xcodebuild\s+(\S+\s+)*test|"
+    r"make\s+(test|tests|check)|(bundle\s+exec\s+)?rspec|phpunit|dotnet\s+test|"
+    r"deno\s+test|ctest"
     r")\b")
 BASH_SEARCH = re.compile(r"(^|[\s;&|(])(grep|egrep|rg|cat|find|sed\s+-n)\b")
 PRICE_KEYS = (("input_tokens", "input"), ("output_tokens", "output"),
