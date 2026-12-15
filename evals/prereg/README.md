@@ -8,6 +8,7 @@ A record here is a hypothesis locked before a run: `<id>.json`, written by
 Required: `id` (`[a-z0-9][a-z0-9._-]*`), `hypothesis`, `primary_metric`, `direction`
 (`gte|gt|lte|lt`), `threshold`, `sample_size` (trials per eval), `stop_rule`.
 Optional: `secondary_metrics`, `eval_ids`, `models`, `max_total_cost_usd`.
+`threshold` and `max_total_cost_usd` must be finite (no NaN or Infinity); `sample_size` is an integer from 1 to 1000.
 Metrics: `pass_at_k`, `pass_pow_k`, `pass_rate`, `flaky_fraction`, `mean_duration_s`, `total_cost_usd`.
 
 The record adds `locked_at` (UTC), a per-eval digest of what scores each eval
