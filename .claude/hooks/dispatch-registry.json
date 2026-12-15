@@ -90,6 +90,7 @@
       {"id": "web-park", "file": "web-park.py", "runner": "python3", "tier": "advisory", "matcher": "WebFetch|WebSearch"},
       {"id": "team-event-log", "file": "team-event-log.py", "runner": "python3", "tier": "advisory", "matcher": ""},
       {"id": "loop-detect", "file": "loop-detect.py", "runner": "python3", "tier": "advisory", "matcher": ""},
+      {"id": "read-dedupe", "file": "read-dedupe.py", "runner": "python3", "tier": "advisory", "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit"},
       {"id": "post-edit-diagnostics", "file": "post-edit-diagnostics.py", "runner": "python3", "tier": "advisory", "matcher": "Edit|Write"}
     ],
     "UserPromptSubmit": [

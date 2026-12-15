@@ -14,9 +14,8 @@ DELIVERY: `hookSpecificOutput.additionalContext` JSON on stdout (the only PostTo
 model sees). Run it DIRECTLY from settings.json, not via dispatch.sh (which prefixes output).
 
 Advisory: exit 0 always, nothing on stderr, fails open. `CK_NO_READ_DEDUPE=1` silences it.
-SHIPS UNWIRED (settings.json is owner-only). Owner wiring: add a PostToolUse command
-`python3 "$ROOT/.claude/hooks/read-dedupe.py"` with matcher `Read|Edit|Write|MultiEdit|
-NotebookEdit`, then remove the UNWIRED entry in tests/test_structure.py. stdlib only, py3.9.
+Wired in settings.json as a PostToolUse trial (matcher Read|Edit|Write|MultiEdit|NotebookEdit,
+timeout 5 s). stdlib only, py3.9.
 """
 
 import json

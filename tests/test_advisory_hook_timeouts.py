@@ -69,3 +69,19 @@ def test_every_post_tool_use_hook_is_advisory():
         assert not blocks, name + " can exit 2 in code but is registered PostToolUse"
         if name == "context-budget-gate.py":
             assert "--advise" in command
+
+
+def test_every_post_tool_use_hook_has_a_bounded_timeout():
+    for _matcher, command, hook in post_tool_use_entries():
+        value = hook.get("timeout")
+        assert isinstance(value, int) and not isinstance(value, bool), command
+        assert 5 <= value <= 10, command
+
+
+def test_read_dedupe_is_wired_as_a_post_tool_use_trial():
+    found = [(m, c, h) for m, c, h in post_tool_use_entries() if "read-dedupe.py" in c]
+    assert len(found) == 1
+    matcher, command, hook = found[0]
+    assert matcher == DEDUPE_MATCHER
+    assert "dispatch.sh" not in command
+    assert "timeout" in hook

@@ -235,9 +235,6 @@ class TestHookWiringIsHonest:
         # existed -- which is how that file came to contradict its own opening sentence.
         "post-implement.sh": (
             "ships unwired; invoked by workflow code-review.md:70"),
-        "read-dedupe.py": (
-            "ships unwired (settings.json is owner-only); owner wires PostToolUse matcher "
-            "Read|Edit|Write|MultiEdit|NotebookEdit"),
     }
 
     @staticmethod
