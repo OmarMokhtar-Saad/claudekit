@@ -8,7 +8,7 @@ byte-identical repeats inside a 20-call window; this sees OVERLAPPING ranges (1-
 WHAT: per session and file, `Read` records a line range (offset/limit; a bare Read is lines
 1-2000, the default page). Edit/Write/MultiEdit/NotebookEdit clear that file. The 3rd read that
 overlaps at least THRESHOLD retained ranges, then every EVERY-th such read, emits one hint.
-State is one JSON file per session in .claude/hooks/.state/ (git-ignored), written atomically.
+State is one JSON file per session in .claude/hooks/.state/ (git-ignored), written atomically (under a lock when atomic_io is installed).
 
 DELIVERY: `hookSpecificOutput.additionalContext` JSON on stdout (the only PostToolUse form the
 model sees). Run it DIRECTLY from settings.json, not via dispatch.sh (which prefixes output).
@@ -18,6 +18,7 @@ Wired in settings.json as a PostToolUse trial (matcher Read|Edit|Write|MultiEdit
 timeout 5 s). stdlib only, py3.9.
 """
 
+import importlib.util
 import json
 import os
 import sys
@@ -64,15 +65,45 @@ def _state_path(session):
     return os.path.join(root, ".claude", "hooks", ".state", "read-dedupe-%s.json" % session)
 
 
+def _state_from_text(text):
+    try:
+        data = json.loads(text)
+        if isinstance(data, dict) and isinstance(data.get("paths"), dict):
+            return data
+    except (TypeError, ValueError):
+        pass
+    return {"paths": {}}
+
+
 def _load(path):
     try:
         with open(path, encoding="utf-8") as handle:
-            data = json.load(handle)
-        if isinstance(data, dict) and isinstance(data.get("paths"), dict):
-            return data
-    except (OSError, ValueError):
-        pass
-    return {"paths": {}}
+            return _state_from_text(handle.read())
+    except OSError:
+        return {"paths": {}}
+
+LOCK_TIMEOUT = 2.0  # seconds; PostToolUse timeout is 5
+
+
+def _locked_update():
+    """atomic_io.locked_update loaded by path (no kit import), or None when absent."""
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+        spec = importlib.util.spec_from_file_location(
+            "ck_atomic_io", os.path.join(here, "..", "operations", "scripts", "atomic_io.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.locked_update
+    except (OSError, ImportError, SyntaxError, AttributeError):
+        return None
+
+
+def _lock_timeout():
+    """CK_STATE_LOCK_TIMEOUT seconds, clamped 0.1-30; any parse error -> 2.0."""
+    try:
+        return min(30.0, max(0.1, float(os.environ.get("CK_STATE_LOCK_TIMEOUT") or LOCK_TIMEOUT)))
+    except ValueError:
+        return LOCK_TIMEOUT
 
 
 def _save(path, state):
@@ -137,6 +168,17 @@ def _emit(note):
     sys.stdout.write(_envelope(note) + "\n")
 
 
+_FAILED_PREFIXES = ("File does not exist", "<tool_use_error>")
+
+
+def _failed(payload):
+    """A Read that returned an error (UNVERIFIED shape: tolerant match, see changelog)."""
+    resp = payload.get("tool_response")
+    if isinstance(resp, dict):
+        return bool(resp.get("is_error") or resp.get("error"))
+    return isinstance(resp, str) and resp.startswith(_FAILED_PREFIXES)
+
+
 def _classify(payload):
     tool = payload.get("tool_name")
     tool_input = payload.get("tool_input")
@@ -148,12 +190,39 @@ def _classify(payload):
     if tool in WRITE_TOOLS:
         return "write", key, None
     if tool in READ_TOOLS:
+        if _failed(payload):
+            return None
         return "read", key, _range(tool_input)
     return None
 
 
+def _record(path, call):
+    """Update the session state; return the hint ("" = none). Hint decided inside the lock."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    locked_update = _locked_update()
+    if locked_update is None:
+        state = _load(path)
+        note = observe(state, *call)
+        _save(path, state)
+        return note
+    box = {}
+
+    def fn(text):
+        state = _state_from_text(text)
+        box["note"] = observe(state, *call)
+        return json.dumps(state)
+
+    try:
+        locked_update(path, fn, _lock_timeout())
+    except TimeoutError:
+        return ""  # only a delayed hint
+    except OSError:
+        pass  # read-only state dir must not cost the hint
+    return box.get("note", "")
+
+
 def main():
-    if os.environ.get("CK_NO_READ_DEDUPE"):
+    if os.environ.get("CK_NO_READ_DEDUPE") == "1":
         return 0
     try:
         payload = json.loads(sys.stdin.read())
@@ -164,9 +233,7 @@ def main():
             return 0
         session = _safe(payload.get("session_id"))
         path = _state_path(session)
-        state = _load(path)
-        note = observe(state, *call)
-        _save(path, state)
+        note = _record(path, call)
         if note:
             _emit(note)
     except Exception:  # advisory: never break the session
