@@ -23,7 +23,9 @@ import re
 import sys
 
 HEADINGS = ("## Objective", "## Done when", "## Scope", "## Report")
-CAP_RE = re.compile(r"(?i)\bat most \d+ words\b|scratchpad")
+CAP_RE = re.compile(r"(?i)\bat most \d+ words\b|\bscratchpad\b")
+# Closed code fences (``` or ~~~): headings inside an example do not count as the brief's own.
+FENCE_RE = re.compile(r"(?ms)^[ \t]{0,3}(`{3,}|~{3,})[^\n]*\n.*?^[ \t]{0,3}\1[`~]*[ \t]*$")
 EXEMPT = {"plan-design-critic", "plan-readiness-critic"}
 GATED = {"Agent", "Task"}
 
@@ -40,8 +42,9 @@ def decide(payload):
     if ti.get("subagent_type") in EXEMPT:
         return 0, ""
     prompt = ti["prompt"]
+    body = FENCE_RE.sub("", prompt)
     missing = [h for h in HEADINGS
-               if not re.search(r"(?m)^" + re.escape(h) + r"\s*$", prompt)]
+               if not re.search(r"(?m)^" + re.escape(h) + r"\s*$", body)]
     if not CAP_RE.search(prompt):
         missing.append("a return-size line (at most N words, or a scratchpad file)")
     if missing:
