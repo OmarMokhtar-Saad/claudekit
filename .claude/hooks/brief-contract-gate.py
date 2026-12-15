@@ -51,7 +51,7 @@ def decide(payload):
 
 
 def main():
-    if (os.environ.get("ECC_HOOK_PROFILE") or "").strip().lower() != "strict":
+    if os.environ.get("ECC_HOOK_PROFILE", "standard") != "strict":
         return 0
     try:
         payload = json.loads(sys.stdin.read() or "")

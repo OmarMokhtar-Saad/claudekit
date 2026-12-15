@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 HOOK = REPO / ".claude" / "hooks" / "brief-contract-gate.py"
 REGISTRY = REPO / ".claude" / "hooks" / "dispatch-registry.json"
@@ -96,3 +98,10 @@ def test_standard_profile_silent_exit0():
         res = _run(_agent("no headings at all"), profile=profile)
         assert res.returncode == 0
         assert res.stderr == "" and res.stdout == ""
+
+
+@pytest.mark.parametrize("spelling", ["Strict", " STRICT "])
+def test_non_canonical_strict_spelling_stands_down(spelling):
+    res = _run(_agent("no headings at all"), profile=spelling)
+    assert res.returncode == 0
+    assert res.stderr == "" and res.stdout == ""

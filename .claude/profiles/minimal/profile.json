@@ -5,6 +5,7 @@
   "extends": null,
   "hooks": {
     "block-no-verify": "off",
+    "brief-contract-gate": "off",
     "checkpoint-gate": "on",
     "plan-gate": "on",
     "shell-write-gate": "on",
@@ -16,6 +17,7 @@
     "file-guard-gate": "off",
     "format-typecheck": "off",
     "injection-scan-gate": "off",
+    "loop-detect": "off",
     "reflection-gate": "advisory",
     "security-reminder": "off",
     "skill-fit-refresh": "off",

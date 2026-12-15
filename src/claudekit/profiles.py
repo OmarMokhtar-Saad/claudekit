@@ -57,6 +57,7 @@ TOGGLE_MODES: Tuple[str, ...] = ("on", "off")
 #: hook grows a guard without this table being updated.
 GUARDED_HOOKS: Dict[str, str] = {
     "block-no-verify": "block-no-verify.sh",
+    "brief-contract-gate": "brief-contract-gate.py",
     "checkpoint-gate": "checkpoint-gate.sh",
     "plan-gate": "plan-gate.sh",
     "shell-write-gate": "shell-write-gate.py",
@@ -68,6 +69,7 @@ GUARDED_HOOKS: Dict[str, str] = {
     "file-guard-gate": "file-guard-gate.sh",
     "format-typecheck": "format-typecheck.sh",
     "injection-scan-gate": "injection-scan-gate.sh",
+    "loop-detect": "loop-detect.py",
     "reflection-gate": "reflection-gate.py",
     "security-reminder": "security-reminder.sh",
     "skill-fit-refresh": "skill-fit-refresh.sh",
@@ -460,6 +462,10 @@ def _scan_python(text: str, known: Iterable[str], where: str) -> Tuple[Dict[str,
             # cannot block. That is `advisory`, not `off`, and the distinction is
             # the whole reason HOOK_MODES has three values.
             _apply_guard(modes, "=", target, "advisory")
+        elif (isinstance(op, ast.NotEq) and len(call.args) == 2
+              and isinstance(call.args[1], ast.Constant)
+              and call.args[1].value == DEFAULT_PROFILE):
+            _apply_guard(modes, "!=", target, "off")
         elif isinstance(op, ast.Eq):
             _apply_guard(modes, "=", target, "off")
         else:

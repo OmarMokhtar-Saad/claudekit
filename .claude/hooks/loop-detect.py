@@ -66,7 +66,7 @@ def advise(payload):
 
 
 def main():
-    if (os.environ.get("ECC_HOOK_PROFILE") or "").strip().lower() == "minimal":
+    if os.environ.get("ECC_HOOK_PROFILE") == "minimal":
         return 0
     try:
         payload = json.loads(sys.stdin.read() or "")

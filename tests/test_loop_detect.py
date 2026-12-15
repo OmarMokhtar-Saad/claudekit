@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 HOOK = Path(__file__).resolve().parent.parent / ".claude" / "hooks" / "loop-detect.py"
 
 
@@ -70,3 +72,10 @@ def test_minimal_profile_silent(tmp_path):
         res = _call(tmp_path, profile="minimal")
         assert res.returncode == 0 and res.stdout.strip() == ""
     assert not (tmp_path / ".claude" / "runtime").exists()
+
+
+@pytest.mark.parametrize("spelling", ["Minimal", " MINIMAL "])
+def test_non_canonical_minimal_spelling_still_advises(tmp_path, spelling):
+    results = [_call(tmp_path, profile=spelling) for _ in range(3)]
+    assert all(r.returncode == 0 for r in results)
+    assert "same call repeated 3 times: change approach" in _advice(results[2])

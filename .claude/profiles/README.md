@@ -23,7 +23,7 @@ repo's review guide calls a `vacuous-check`.
 |---|---|
 | `minimal` | Enforcement hooks stand down. What maintainers develop under. |
 | `standard` | The out-of-box default, and the value every hook falls back to. |
-| `strict` | Everything on, including the three strict-only gates. |
+| `strict` | Everything on, including the strict-only gates. |
 | `python` | `extends: standard` + Python stack facts and an MCP budget. |
 
 `minimal`, `standard` and `strict` are the three values `ECC_HOOK_PROFILE`
