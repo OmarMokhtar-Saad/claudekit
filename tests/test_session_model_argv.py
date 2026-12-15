@@ -25,6 +25,9 @@ def test_proc_cmdline_wins_and_ps_is_not_called(monkeypatch):
 def test_ps_is_the_fallback_when_proc_is_empty(monkeypatch):
     hook = _hook()
     monkeypatch.setattr(hook, "_args_from_proc", lambda pid: [])
+    # KERN_PROCARGS2 (macOS) sits between /proc and ps; empty it too, else on macOS it
+    # reads the real pid 123 and ps is never reached.
+    monkeypatch.setattr(hook, "_args_from_procargs2", lambda pid: [])
     monkeypatch.setattr(hook, "_args_from_ps", lambda pid: ["claude", "--model=opus"])
     assert hook._from_argv("123") == "opus"
 
