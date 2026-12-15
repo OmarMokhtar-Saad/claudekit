@@ -1,0 +1,6 @@
+### Fixed
+- `read-dedupe.py`: `CK_NO_READ_DEDUPE` now silences only on `1` (values such as `0` or `true` no longer silence). Failed Reads are no longer counted as reads (UNVERIFIED shape: the failed-Read payload was not captured, so the matcher is tolerant: `is_error`/`error` dicts and `File does not exist` / `<tool_use_error>` strings).
+- `read-dedupe.py`, `loop-detect.py` and `memory-budget.py` serialize their state update under `atomic_io.locked_update` (2 s wait, `CK_STATE_LOCK_TIMEOUT` overrides, clamped 0.1-30 s; falls back to the old write when `atomic_io` is absent; the hint is decided inside the lock). Parallel tool calls no longer lose updates.
+- `batch-reads-nudge.py` no longer runs `shlex.split` on commands over 20000 characters (they count as work and reset the streak).
+- `memory-budget.py`: `CK_MEMORY_WARN_PCT` outside 1..100 uses 80, `CK_MEMORY_BUDGET=OFF` (any case or spacing) disables the hook, `--probe --memory-dir` without a value exits 2 with usage.
+- Known gaps (owner items, unchanged): a Bash `sed -i` between two reads is not seen by `read-dedupe.py` (needs a settings matcher change, owner item). The memory-budget uid check cannot be tested without a second uid (owner item). Both unchanged.

@@ -51,6 +51,7 @@ GIT_READ = frozenset((
     "remote", "tag", "shortlog", "grep", "cat-file", "ls-tree", "check-ignore", "config",
 ))
 # Splits a compound command into segments; the operators themselves are dropped.
+MAX_COMMAND = 20000  # longer commands are never shlex-split (superlinear); count as work
 SPLIT = re.compile(r"\s*(?:\|\||&&|\||;|\n)\s*")
 # An unquoted redirect that creates or appends a file. `2>&1` and `>/dev/null` are allowed.
 WRITES_FILE = re.compile(r"(?<![0-9&])>>?\s*(?!&|/dev/null)\S")
@@ -80,6 +81,8 @@ def _first_word(segment):
 def is_read_only(command):
     """True only when every segment is a known read and nothing writes a file."""
     if not isinstance(command, str) or not command.strip():
+        return False
+    if len(command) > MAX_COMMAND:
         return False
     if WRITES_FILE.search(command):
         return False

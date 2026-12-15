@@ -26,7 +26,8 @@ HOOK_TOKEN = re.compile(r"\.claude/hooks/([A-Za-z0-9._-]+)")
 HELPER = {"lib.sh", "plan-lib.sh", "reflection.py", "dispatch.sh",
           "dispatch_resolve.py", "output_filter.py",
           "git_state.py",  # imported by concurrency-guard.py (CE-P4)
-          "git_state_args.py", "git_state_refs.py", "git_state_victims.py"}  # imported by git_state.py
+          "git_state_args.py", "git_state_refs.py", "git_state_victims.py",  # imported by git_state.py
+          "dod_cmd.py"}  # imported by dod-stop-gate.py
 DATA = {"config.json", "output-filters.json", "dispatch-registry.json", "README.md"}
 
 

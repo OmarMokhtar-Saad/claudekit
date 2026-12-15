@@ -87,6 +87,7 @@ def mutant_hook(directory, old, new):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     shutil.copy(HOOKS / "context-budget-gate.py", directory)
+    shutil.copy(HOOKS / "dod_cmd.py", directory)
     src = HOOK.read_text(encoding="utf-8")
     assert src.count(old) == 1, "mutant anchor drifted: %r" % old
     target = directory / "dod-stop-gate.py"

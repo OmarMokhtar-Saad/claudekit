@@ -21,6 +21,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dod_cmd  # noqa: E402
+
 # Tail window: a window can only LOSE an old edit (missed block, fail-open direction); it
 # cannot invent one, since every receipt for an in-window edit is also in the window.
 TAIL_BYTES = 8 * 1024 * 1024                                          # M6
@@ -29,15 +32,18 @@ EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 AGENT_TOOLS = ("Agent", "Task")
 VERIFIER_AGENTS = ("verifier", "reviewer", "code-reviewer")
 CODE_EXT = (".py", ".sh", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt",
-            ".swift", ".rb", ".c", ".cc", ".cpp", ".h", ".cs", ".gd", ".ipynb")
+            ".swift", ".rb", ".c", ".cc", ".cpp", ".h", ".cs", ".gd", ".ipynb",
+            ".php", ".kts", ".vue", ".svelte", ".dart", ".lua", ".scala", ".ex")
 IGNORED_PARTS = ("/.claude/plans/", "/changelog.d/")
 # Must equal delegation-report.py's TEST_RUN.pattern (pinned by a parity test).
 TEST_RUN = re.compile(
     r"(^|[\s;&|(])("
     r"pytest|python3?\s+-m\s+pytest|tox|nox|jest|vitest|mocha|"
-    r"(npm|pnpm|yarn|bun)\s+(run\s+)?test|go\s+test|cargo\s+test|"
+    r"(npm|pnpm|yarn|bun)\s+(run\s+)?t(est)?|go\s+test|cargo\s+test|"
     r"\S*gradlew\S*\s+(\S+\s+)*\S*test\S*|mvn\s+(\S+\s+)*test|"
-    r"swift\s+test|xcodebuild\s+(\S+\s+)*test"
+    r"swift\s+test|xcodebuild\s+(\S+\s+)*test|"
+    r"make\s+(test|tests|check)|(bundle\s+exec\s+)?rspec|phpunit|dotnet\s+test|"
+    r"deno\s+test|ctest"
     r")\b")
 LINT_RUN = re.compile(r"(^|[\s;&|(])(ruff\s+check|mypy|shellcheck|tsc|eslint)\b")
 ADVISORY = ("dod-stop-gate: context at or above CK_CONTEXT_WARN; "
@@ -75,14 +81,14 @@ def _edit_path(name, tool_input):
     if name not in EDIT_TOOLS or not isinstance(tool_input, dict):
         return None
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
-    if not isinstance(path, str) or not path.endswith(CODE_EXT):
+    if not isinstance(path, str) or not path.lower().endswith(CODE_EXT):
         return None
     if any(part in path for part in IGNORED_PARTS):
         return None
     return path
 
 
-def _receipt_kind(name, tool_input):
+def _receipt_kind(name, tool_input, test_cmds=()):
     """Receipt class: test, lint, verifier, or None (test is checked before lint)."""
     if not isinstance(tool_input, dict):
         return None
@@ -90,7 +96,7 @@ def _receipt_kind(name, tool_input):
         command = tool_input.get("command")
         if not isinstance(command, str):
             return None
-        if TEST_RUN.search(command):
+        if dod_cmd.runs_tests(command, TEST_RUN, test_cmds):
             return "test"
         return "lint" if LINT_RUN.search(command) else None
     if name in AGENT_TOOLS and tool_input.get("subagent_type") in VERIFIER_AGENTS:
@@ -104,10 +110,10 @@ def _blocks(record):
     return [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
 
 
-def _scan(lines, clock, start):
+def _scan(lines, clock, start, test_cmds=()):
     """(edits, receipts, failed ids) in record order, or None on deadline overrun.
 
-    Edits are (seq, path); receipts are (seq, id, kind).
+    Edits are (seq, path, id); receipts are (seq, id, kind).
     """
     edits, receipts, failed, seen = [], [], set(), set()
     for seq, line in enumerate(lines):
@@ -118,7 +124,7 @@ def _scan(lines, clock, start):
             continue
         try:
             record = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         for block in _blocks(record):
             kind, ident = block.get("type"), block.get("id")
@@ -127,9 +133,9 @@ def _scan(lines, clock, start):
                 name, tool_input = block.get("name"), block.get("input")
                 path = _edit_path(name, tool_input)
                 if path:
-                    edits.append((seq, path))
+                    edits.append((seq, path, ident))
                 else:
-                    receipt = _receipt_kind(name, tool_input)
+                    receipt = _receipt_kind(name, tool_input, test_cmds)
                     if receipt:
                         receipts.append((seq, ident, receipt))
             elif kind == "tool_result" and _failed(block):
@@ -138,7 +144,11 @@ def _scan(lines, clock, start):
 
 
 def decide(payload, env, read_lines, context_hot, clock):
-    """Pure verdict: (exit_code, stderr message)."""
+    """Pure verdict: (exit_code, stderr message).
+
+    Reads `project.test_cmd` from the hooks dir config.json (dod_cmd, fail open: any
+    problem means no configured command), so a project test command is a receipt.
+    """
     if not isinstance(payload, dict):
         return 0, ""
     if payload.get("stop_hook_active") or payload.get("stopHookActive"):   # M1
@@ -149,12 +159,15 @@ def decide(payload, env, read_lines, context_hot, clock):
     if not isinstance(path, str) or not path:
         return 0, ""
     try:
-        scanned = _scan(read_lines(path), clock, clock())
+        scanned = _scan(read_lines(path), clock, clock(), dod_cmd.configured_test_cmds())
     except Exception:
         return 0, ""
     if scanned is None or not scanned[0]:
         return 0, ""
     edits, receipts, failed = scanned
+    edits = [e for e in edits if e[2] is None or e[2] not in failed]
+    if not edits:
+        return 0, ""
     last_edit = edits[-1][0]
     after = [r for r in receipts if r[0] > last_edit]                      # M3 (ordering)
     latest_failed = bool(after) and after[-1][1] in failed
@@ -169,7 +182,7 @@ def decide(payload, env, read_lines, context_hot, clock):
             why = "the last verification run failed"
         else:
             why = "no verification ran after the last edit"
-        files = len({p for _, p in edits})
+        files = len({e[1] for e in edits})
         return 2, ("dod-stop-gate: code files were edited this session (%d files, last: %s) "
                    "and %s. Run the tests/lint, or say why not and stop again - this blocks "
                    "once." % (files, edits[-1][1], why))
