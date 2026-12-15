@@ -1,0 +1,2 @@
+### Changed
+- `brief-contract-gate` and `loop-detect` now declare their `ECC_HOOK_PROFILE` guard in the profile system (`GUARDED_HOOKS`, minimal/standard rows), and the Python scanner models the `get("ECC_HOOK_PROFILE", "standard") != X` form. Spelling delta: guards no longer lowercase-normalise; `Minimal` now gets loop-detect advice, and for brief-contract-gate it runs the OPPOSITE way from #168: `Strict` and ` strict ` no longer ENABLE the blocking gate (it stands down, as the profile resolver already reports).

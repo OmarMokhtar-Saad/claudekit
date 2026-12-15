@@ -1,9 +1,10 @@
 {
   "schema_version": 1,
   "name": "standard",
-  "description": "The out-of-box posture and the value every hook falls back to. Enforcement on; the three strict-only gates stand down. Rows not named here survive from the base layer.",
+  "description": "The out-of-box posture and the value every hook falls back to. Enforcement on; the strict-only gates stand down. Rows not named here survive from the base layer.",
   "extends": null,
   "hooks": {
+    "brief-contract-gate": "off",
     "file-guard-gate": "off",
     "format-typecheck": "off",
     "injection-scan-gate": "off"
