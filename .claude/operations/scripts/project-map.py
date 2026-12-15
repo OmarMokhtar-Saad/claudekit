@@ -54,12 +54,15 @@ def map_dir(root: Path) -> Path:
 
 
 def list_files(root: Path) -> List[str]:
-    try:
-        out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"],
-                             cwd=str(root), capture_output=True, timeout=60)
-        if out.returncode == 0:
-            names = out.stdout.decode("utf-8", "surrogateescape").split("\0")
-            return sorted({n for n in names if n})
+    try:  # tracked files as-is; untracked ones skip EXCLUDE_DIRS
+        names: set = set()
+        for extra, filt in (([], False), (["-o", "--exclude-standard"], True)):
+            out = subprocess.run(["git", "ls-files", *extra, "-z"],
+                                 cwd=str(root), capture_output=True, timeout=60)
+            out.check_returncode()
+            names.update(n for n in out.stdout.decode("utf-8", "surrogateescape").split("\0")
+                         if n and not (filt and EXCLUDE_DIRS.intersection(n.split("/")[:-1])))
+        return sorted(names)
     except Exception:
         pass
     found = []

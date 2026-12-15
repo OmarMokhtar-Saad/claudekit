@@ -23,6 +23,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from review_risk_input import InputError, _git, read_plan, read_range  # noqa: E402,F401
+
 LEVELS = ("low", "medium", "high")
 BUDGETS = {"low": (1, 2), "medium": (1, 3), "high": (2, 3)}
 LENS_ORDER = ("correctness", "regression", "security", "operator")
@@ -38,49 +41,8 @@ DOCS = ("*.md", "docs/*", ".ai/*", ".claude/plans/*")
 CAP_NOTE = "NOTE: rounds 4-5 only if the owner raises CK_REVIEW_ROUND_CAP."
 
 
-class InputError(Exception):
-    pass
-
-
 def _match(path, patterns):
     return any(fnmatch.fnmatch(path, p) or fnmatch.fnmatch("/" + path, p) for p in patterns)
-
-
-def _git(*args):
-    proc = subprocess.run(("git",) + args, capture_output=True, text=True)
-    if proc.returncode != 0:
-        raise InputError("git %s failed: %s" % (args[0], proc.stderr.strip()[:200]))
-    return proc.stdout
-
-
-def read_range(rng):
-    if not rng or rng.startswith("-"):
-        raise InputError("bad range %r" % rng)
-    files = []
-    for line in _git("diff", "--name-status", rng, "--").splitlines():
-        parts = line.split("\t")
-        if len(parts) >= 2:
-            files.append((parts[-1], parts[0][:1] == "D"))
-    added = [ln[1:] for ln in _git("diff", "-U0", rng, "--").splitlines()
-             if ln.startswith("+") and not ln.startswith("+++")]
-    return files, added
-
-
-def read_plan(path):
-    try:
-        text = Path(path).read_text()
-    except OSError as exc:
-        raise InputError("cannot read plan %s: %s" % (path, exc))
-    files = []
-    for line in text.splitlines():
-        if line.startswith("Files:"):
-            for item in line[len("Files:"):].split(","):
-                item = item.strip()
-                if item:
-                    deleted = item.endswith("(delete)")
-                    files.append((item.replace("(delete)", "").strip(), deleted))
-            return files, None
-    raise InputError("no Files: line in %s" % path)
 
 
 def signals_for(files, added):
@@ -130,8 +92,22 @@ def classify(files, added, owner_risk=None):
             "downgraded": LEVELS.index(risk) < LEVELS.index(computed), "computed": computed}
 
 
+def _project_dir():
+    """CLAUDE_PROJECT_DIR, else the git root (not _git: plan mode runs outside a repo), else cwd."""
+    env = os.environ.get("CLAUDE_PROJECT_DIR")
+    if env:
+        return env
+    try:
+        proc = subprocess.run(("git", "rev-parse", "--show-toplevel"), capture_output=True,
+                              text=True)
+    except OSError:
+        return os.getcwd()
+    top = proc.stdout.strip()
+    return top if proc.returncode == 0 and top else os.getcwd()
+
+
 def state_path():
-    return os.path.join(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd(), STATE_REL)
+    return os.path.join(_project_dir(), STATE_REL)
 
 
 def load_state():
@@ -155,9 +131,27 @@ def save_state(state):
         sys.stderr.write("review-risk: state not saved: %s\n" % exc)
 
 
+def _entry(state, key):
+    entry = state.get(key)
+    return entry if isinstance(entry, dict) else {}
+
+
+def _stored_max(entry):
+    budget = entry.get("budget")
+    top = budget.get("max") if isinstance(budget, dict) else None
+    return top if isinstance(top, int) and not isinstance(top, bool) and top > 0 else None
+
+
+def _lenses_used(entry):
+    used = entry.get("lenses_used")
+    if not isinstance(used, list):
+        return []
+    return [n for n in used if isinstance(n, str)]
+
+
 def record(key, result):
     state = load_state()
-    used = state.get(key, {}).get("lenses_used", [])
+    used = _lenses_used(_entry(state, key))
     state[key] = {"risk": result["risk"], "budget": result["budget"],
                   "reasons": result["reasons"], "lenses_used": used}
     save_state(state)
@@ -204,9 +198,9 @@ def cmd_classify(args):
 def cmd_lens(args):
     files, added = read_range(args.range)
     state = load_state()
-    entry = state.get(args.range) or {}
-    budget_max = entry.get("budget", {}).get("max") or BUDGETS[classify(files, added)["risk"]][1]
-    used = list(entry.get("lenses_used", []))[:max(args.round - 1, 0)]
+    entry = _entry(state, args.range)
+    budget_max = _stored_max(entry) or BUDGETS[classify(files, added)["risk"]][1]
+    used = _lenses_used(entry)[:max(args.round - 1, 0)]
     if args.round < 1 or args.round > budget_max:
         print("NO-LENS")
         return 3

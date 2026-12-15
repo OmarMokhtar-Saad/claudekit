@@ -41,6 +41,12 @@
   ],
   "allow": [
     {
+      "path": ".claude/commands/implement.md",
+      "rule": "IC-01",
+      "text": "`ck lint --update-baseline`, `--no-verify`, or any other baseline-mutating command.",
+      "reason": "item in a sentence that forbids it; the 'never' is on the previous line"
+    },
+    {
       "path": ".claude/skills/git-workflow/SKILL.md",
       "rule": "IC-02",
       "text": "- Force push to shared branches",

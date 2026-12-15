@@ -24,6 +24,7 @@ def _maybe_lock(path: str, dry: bool):
 # never touched it, so every install kitted before the setting existed was missed. The kit's
 # own settings.json is the single producer of the value.
 AUTOCOMPACT_KEY = "autoCompactWindow"
+NOT_UTF8 = ("skipped", "settings.json: not valid UTF-8 -- left alone")
 
 
 def read_autocompact_window(settings_path: str) -> Optional[int]:
@@ -41,8 +42,9 @@ def read_autocompact_window(settings_path: str) -> Optional[int]:
 def _routing_addition(body: str, stacks) -> str:
     addition = "" if "verification-gap-lens" in body else GAP_LENS_LINES
     for s in stacks:
-        if f"{s}-review-checklist" not in body:
-            addition += CHECKLIST_LINE[s]
+        line = CHECKLIST_LINE.get(s)
+        if line and f"{s}-review-checklist" not in body:
+            addition += line
     return addition
 
 
@@ -76,6 +78,8 @@ def carry_routing_lines(path: str, stacks, dry: bool) -> Tuple[str, str]:
             return "edited", f"code-reviewer.md: +{lines} routing line(s)"
     except TimeoutError:
         return "skipped", "code-reviewer.md: lock busy -- left alone"
+    except UnicodeDecodeError:
+        return "skipped", "code-reviewer.md: not valid UTF-8 -- left alone"
     except OSError as e:
         return "skipped", f"code-reviewer.md: not updated ({e.strerror or e}) -- left alone"
 
@@ -137,11 +141,15 @@ def carry_autocompact_window(project_dir: str, kit_value: int, dry: bool) -> Tup
                 compute(fh.read())
         except FileNotFoundError:
             return absent
+        except UnicodeDecodeError:
+            return NOT_UTF8
     else:
         try:
             atomic_io.locked_update(path, compute, timeout=LOCK_TIMEOUT)
         except TimeoutError:
             return "skipped", "settings.json: lock busy -- left alone"
+        except UnicodeDecodeError:
+            return NOT_UTF8
         except OSError as e:
             return "skipped", f"settings.json: not updated ({e.strerror or e}) -- left alone"
     return outcome[-1]
