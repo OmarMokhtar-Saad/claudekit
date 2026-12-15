@@ -963,7 +963,7 @@ CLAUDEKIT_SOURCE_COMMIT="$(git -C "$SCRIPT_DIR" rev-parse HEAD 2>/dev/null || ec
 # pipefail` a failing `git` upstream of `head` fails the whole pipeline, which
 # under `set -e` aborts the install. Installing from a non-git source (a tarball,
 # or the temp kit copy the delivery tests build) is a supported case, not an error.
-CLAUDEKIT_SOURCE_DIRTY="$(git -C "$SCRIPT_DIR" status --porcelain 2>/dev/null | head -1 || true)"
+CLAUDEKIT_SOURCE_DIRTY="$(git --no-optional-locks -C "$SCRIPT_DIR" status --porcelain 2>/dev/null | head -1 || true)"
 CLAUDEKIT_VERSION="$VERSION" \
 CK_SRC_COMMIT="$CLAUDEKIT_SOURCE_COMMIT" \
 CK_SRC_DIRTY="$CLAUDEKIT_SOURCE_DIRTY" \
@@ -1125,6 +1125,13 @@ ENTRIES=(
     ".claude-core.lock"
     "backups/"
     "operations/**/state.json"
+    ".claude/state/"
+    ".claude/hooks/.state/"
+    ".claude/runtime/"
+    ".claude/project-map.md"
+    ".claude/project-map.cache.json"
+    ".claude/session-receipt.json"
+    "__pycache__/"
 )
 
 if [[ -f "$GITIGNORE" ]]; then

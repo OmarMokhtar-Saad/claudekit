@@ -59,6 +59,47 @@ def test_word_inside_another_word_is_not_a_redo():
     assert _run(prompt="Document the retryable error class.").returncode == 0
 
 
+@pytest.mark.parametrize("prompt", [
+    "Retrying the failed migration.",
+    "It retried twice already, fix the loop.",
+    "Please rerun the job.",
+    "Please re-run the job.",
+    "Try again with the new flag.",
+    "It was restarted overnight; check it.",
+    "Recreating the branch from main.",
+    "Redoing the whole step.",
+    "Please re‑run the job.",
+    "Please re​try the push.",
+])
+def test_redo_forms_are_blocked(prompt):
+    """Old behaviour: rc 0 (only bare word forms were detected)."""
+    assert _run(prompt=prompt).returncode == 2
+
+
+@pytest.mark.parametrize("prompt", [
+    "Review the retry logic in http.py",
+    "Explain how restart works in systemd",
+    "Document the retryable error class",
+])
+def test_read_only_description_of_redo_code_passes(prompt):
+    assert _run(prompt=prompt).returncode == 0
+
+
+def test_receipt_still_passes_new_forms():
+    assert _run(prompt="Retrying the push.\nLive state: nothing on origin.").returncode == 0
+
+
+@pytest.mark.parametrize("prompt", [
+    "Review the retry logic, then retry the deploy.",
+    "Review the failures and retry the deploy",
+    "Find what broke, then rerun tests",
+    "List the jobs and restart config",
+])
+def test_read_only_verb_before_imperative_redo_still_blocks(prompt):
+    """A read-only verb before an imperative redo object must not exempt."""
+    assert _run(prompt=prompt).returncode == 2
+
+
 def test_other_tools_are_ignored():
     assert _run(raw=json.dumps(
         {"tool_name": "Bash", "tool_input": {"command": "retry"}})).returncode == 0

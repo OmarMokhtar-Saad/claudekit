@@ -75,3 +75,24 @@ def test_vendored_name_runs(tmp_path):
 def test_hook_mentions_vendored_rung():
     text = (REPO / ".claude" / "hooks" / "pre-commit.sh").read_text()
     assert "claudekit_security" in text and "vendor/claudekit_security/cli.py" in text
+
+
+def test_non_utf8_diff_still_scanned(monkeypatch, capsys, tmp_path):
+    """Old behaviour: UnicodeDecodeError was swallowed and nothing was printed."""
+    raw = (b"diff --git a/a.yaml b/a.yaml\n--- a/a.yaml\n+++ b/a.yaml\n@@ -0,0 +1,2 @@\n+caf\xe9\n"
+           + f"+client_secret: {VALUE}\n".encode())
+    stdin = io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", errors="strict")
+    monkeypatch.setattr(sys, "stdin", stdin)
+    rc = security_cli.main(["scan-entropy", "--root", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert rc == 0 and out.startswith("entropy-advisory: a.yaml:2 name=client_secret")
+
+
+def test_scan_failure_is_reported_on_stdout(monkeypatch, capsys, tmp_path):
+    """Old behaviour: any exception was swallowed silently, so a failed scan looked clean."""
+    def boom(*_a, **_k):
+        raise ValueError(VALUE)
+    monkeypatch.setattr(security_cli, "scan_diff", boom)
+    rc, cap = _run(monkeypatch, capsys, _diff("a.yaml"), tmp_path)
+    assert rc == 0 and cap.out.startswith("entropy-advisory: scan aborted (ValueError)")
+    assert VALUE not in cap.out + cap.err

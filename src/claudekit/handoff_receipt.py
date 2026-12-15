@@ -34,7 +34,7 @@ def receipt_path(root: Path) -> Path:
     return Path(root) / ".claude" / RECEIPT_NAME
 
 
-def _git(root: Path, *args: str) -> str:
+def _git(root: Path, *args: str, raw: bool = False) -> str:
     try:
         done = subprocess.run(
             ["git", "-C", str(root), *args],
@@ -42,13 +42,16 @@ def _git(root: Path, *args: str) -> str:
         )
     except (OSError, subprocess.SubprocessError):
         return ""
-    return done.stdout.strip() if done.returncode == 0 else ""
+    if done.returncode != 0:
+        return ""
+    # porcelain lines start with significant spaces: keep them, drop only the final newline
+    return done.stdout.rstrip("\n") if raw else done.stdout.strip()
 
 
 def git_facts(root: Path) -> Dict[str, Any]:
     """Branch, head and pending paths from git; empty values when git has no answer."""
     pending: List[str] = []
-    for line in _git(root, "status", "--porcelain").splitlines():
+    for line in _git(root, "status", "--porcelain", raw=True).splitlines():
         path = line[3:].split(" -> ")[-1].strip().strip('"')
         if path:
             pending.append(path)

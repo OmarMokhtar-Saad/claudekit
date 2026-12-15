@@ -142,6 +142,16 @@ def _failure_evidence(path: Optional[str], test: str) -> Optional[str]:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _resolve_day(args: argparse.Namespace, today: Optional[date]) -> date:
+    given = getattr(args, "today", None)
+    if not given:
+        return today or date.today()
+    try:
+        return date.fromisoformat(given)
+    except ValueError:
+        raise ValueError("--today must be YYYY-MM-DD, got %r" % given)
+
+
 def main(argv: Optional[List[str]] = None, *, run: Run = default_run,
          today: Optional[date] = None, randomly: Optional[bool] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
@@ -160,8 +170,8 @@ def main(argv: Optional[List[str]] = None, *, run: Run = default_run,
     for p in (add, lst):
         p.add_argument("--store")
     args = ap.parse_args(argv)
-    day = date.fromisoformat(args.today) if getattr(args, "today", None) else (today or date.today())
     try:
+        day = _resolve_day(args, today)
         if args.cmd_name == "triage":
             res = _run_triage(args, run, randomly)
             print(json.dumps(res))

@@ -34,9 +34,6 @@ ALLOWED = {
     "dispatch.sh": "dispatcher; blocks only through the hooks it runs, which are proven above",
     "panel-guard.py": "needs a review-panel state fixture",
     "read-window-guard.py": "needs a file larger than the read window",
-    "reflection-gate.py": "needs a session ledger with open findings",
     "review-round-cap.py": "needs a review-round counter at the cap",
     "team-edit-gate.py": "needs a two-session team lock fixture",
-    "delegate-nudge.py": "exit 2 only past a delegation-count state file",
-    "dod-stop-gate.py": "needs a transcript file with an edit and no passing receipt",
 }

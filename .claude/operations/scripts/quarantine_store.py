@@ -46,10 +46,19 @@ def make_row(test: str, owner: str, ticket: str, today: date, runs: Sequence[str
     return row
 
 
+def _ends_without_newline(fh: Any) -> bool:
+    fh.seek(0, 2)
+    if fh.tell() == 0:
+        return False
+    fh.seek(-1, 2)
+    return bool(fh.read(1) != b"\n")
+
+
 def append_row(path: Path, row: Dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(row) + "\n")
+    with path.open("a+b") as fh:
+        lead = "\n" if _ends_without_newline(fh) else ""
+        fh.write((lead + json.dumps(row) + "\n").encode("utf-8"))
 
 
 def read_rows(path: Path) -> Tuple[List[Dict[str, Any]], int]:
