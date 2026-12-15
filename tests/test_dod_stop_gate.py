@@ -1,4 +1,5 @@
 """Behaviour of dod-stop-gate.py: red transcripts block, verified ones do not."""
+import pytest
 from _dod_stop_fixtures import (
     HOOKS,
     bash,
@@ -106,6 +107,11 @@ def test_c7_profile_gates_the_block(tmp_path):
     assert _verdict(tmp_path, [edit()], profile="minimal")[0] == 0
     assert _verdict(tmp_path, [edit()], profile="standard")[0] == 2
     assert _verdict(tmp_path, [edit()], profile="strict")[0] == 2
+
+
+@pytest.mark.parametrize("profile", ["Minimal", " MINIMAL "])
+def test_c7b_non_canonical_minimal_spelling_does_not_turn_the_gate_off(tmp_path, profile):
+    assert _verdict(tmp_path, [edit()], profile=profile)[0] == 2
 
 
 def test_c8_fail_open_on_bad_input(tmp_path):

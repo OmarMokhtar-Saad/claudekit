@@ -38,7 +38,7 @@ SCENARIOS = {
 MUTANTS = {
     "M1": ('if payload.get("stop_hook_active") or payload.get("stopHookActive"):',
            "if False:", "stop_active", 0, 2),
-    "M2": ('if (env.get("ECC_HOOK_PROFILE") or "").strip().lower() == "minimal":',
+    "M2": ('if env.get("ECC_HOOK_PROFILE") == "minimal":',
            "if False:", "minimal", 0, 2),
     "M3": ("after = [r for r in receipts if r[0] > last_edit]",
            "after = [r for r in receipts if r[0] > -1]", "ordering", 2, 0),

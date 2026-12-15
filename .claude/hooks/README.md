@@ -171,7 +171,7 @@ Edit/Write/MultiEdit/NotebookEdit on a code-extension path. After the last edit 
 test run must have passed: a later passing lint or reviewer call does not clear a failed
 test. With no test run after the edit, a passing lint or verifier call still satisfies the
 gate; no receipt at all, or a failed latest receipt, blocks. Off under the `minimal`
-profile; `stop_hook_active` allows the retry; at or above `CK_CONTEXT_WARN` it downgrades to
+profile (declared in `.claude/profiles/minimal` as `off`, `profiles.GUARDED_HOOKS`); `stop_hook_active` allows the retry; at or above `CK_CONTEXT_WARN` it downgrades to
 an advisory (G-010).
 
 It FAILS OPEN: any internal error, unreadable transcript, missing `transcript_path` or
@@ -179,8 +179,8 @@ deadline overrun (5 s) exits 0. Only the last 8 MiB of the transcript is read, s
 edit can be missed (never a false block).
 
 Wired in `.claude/settings.json` as a direct Stop entry right after `reflection-gate.py`
-(no dispatch row); its own guard turns it off under `ECC_HOOK_PROFILE=minimal` (it is not
-in `profiles.GUARDED_HOOKS`, so no profile row declares it). Both Stop gates
+(no dispatch row); its own guard turns it off under `ECC_HOOK_PROFILE=minimal` (declared in
+`.claude/profiles/minimal` as `off`; listed in `profiles.GUARDED_HOOKS`). Both Stop gates
 honour `stop_hook_active`, so a stop is interrupted at most once.
 
 ## Configuration
