@@ -21,6 +21,7 @@ def repo(tmp_path):
     shutil.copy(str(HOOK), str(hooks / "pre-push.sh"))
     shutil.copy(str(SCRIPT), str(scripts / "src-no-test.py"))
     shutil.copy(str(RISK), str(scripts / "review-risk.py"))
+    shutil.copy(str(RISK.with_name("review_risk_input.py")), str(scripts / "review_risk_input.py"))
     commit(work, {}, "add hook files")
     git(work, "push", "-q", "origin", "main")
     git(work, "checkout", "-q", "-b", "feat")

@@ -21,6 +21,7 @@ def _mutant(tmp_path, anchor, replacement):
     mut.mkdir()
     (mut / "src-no-test.py").write_text(text.replace(anchor, replacement))
     shutil.copy(str(RISK), str(mut / "review-risk.py"))
+    shutil.copy(str(RISK.with_name("review_risk_input.py")), str(mut / "review_risk_input.py"))
     return mut / "src-no-test.py"
 
 
