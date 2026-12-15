@@ -1125,6 +1125,13 @@ ENTRIES=(
     ".claude-core.lock"
     "backups/"
     "operations/**/state.json"
+    ".claude/state/"
+    ".claude/hooks/.state/"
+    ".claude/runtime/"
+    ".claude/project-map.md"
+    ".claude/project-map.cache.json"
+    ".claude/session-receipt.json"
+    "__pycache__/"
 )
 
 if [[ -f "$GITIGNORE" ]]; then
