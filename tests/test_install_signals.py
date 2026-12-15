@@ -41,6 +41,12 @@ def _shim(bin_dir, name, trigger, marker):
     path.chmod(0o755)
 
 
+def _restore_sigint():
+    """Child-side: a backgrounded runner ignores SIGINT, and bash cannot trap a signal that
+    was ignored on entry."""
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
 def _env(tmp_path, bin_dir=None):
     tmpdir = tmp_path / "tmpdir"
     tmpdir.mkdir(exist_ok=True)
@@ -71,6 +77,7 @@ def _signalled_install(tmp_path, target, shim_name, trigger, sig):
         proc = subprocess.Popen(
             [BASH, str(INSTALL), str(target), "--minimal", "--yes"],
             env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+            preexec_fn=_restore_sigint,
         )
         try:
             deadline = time.time() + 60
@@ -118,3 +125,22 @@ def test_sigint_after_swap_keeps_new_install_and_cleans_temp_files(tmp_path):
     assert (target / ".claude" / "agents").is_dir()
     assert len(list(target.glob(".claude.bak-*"))) == 1
     assert not [p.name for p in tmpdir.iterdir() if p.name.startswith(("ck-skip.", "ck-keep."))]
+
+
+@pytest.mark.skipif(BASH is None, reason="bash required")
+def test_sigint_reaches_install_even_when_the_runner_ignores_it(tmp_path):
+    """Old behaviour: under a backgrounded runner SIGINT was inherited as SIG_IGN, install.sh
+    never saw the INT and the case failed."""
+    old = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        target = tmp_path / "proj"
+        target.mkdir()
+        _first_install(tmp_path, target)
+        rc, out, _listing, tmpdir = _signalled_install(
+            tmp_path, target, "ls", ".claude.bak-", signal.SIGINT)
+        assert rc == 130, (rc, out)
+        assert "Interrupted after the swap" in out
+        assert len(list(target.glob(".claude.bak-*"))) == 1
+        assert not [p.name for p in tmpdir.iterdir() if p.name.startswith(("ck-skip.", "ck-keep."))]
+    finally:
+        signal.signal(signal.SIGINT, old)
