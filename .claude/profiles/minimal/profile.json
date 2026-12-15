@@ -12,6 +12,7 @@
     "commit-quality": "off",
     "concurrency-guard": "advisory",
     "config-protection": "off",
+    "dod-stop-gate": "off",
     "file-guard-gate": "off",
     "format-typecheck": "off",
     "injection-scan-gate": "off",

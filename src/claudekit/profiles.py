@@ -64,6 +64,7 @@ GUARDED_HOOKS: Dict[str, str] = {
     "commit-quality": "commit-quality.sh",
     "concurrency-guard": "concurrency-guard.py",
     "config-protection": "config-protection.sh",
+    "dod-stop-gate": "dod-stop-gate.py",
     "file-guard-gate": "file-guard-gate.sh",
     "format-typecheck": "format-typecheck.sh",
     "injection-scan-gate": "injection-scan-gate.sh",

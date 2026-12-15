@@ -143,7 +143,7 @@ def decide(payload, env, read_lines, context_hot, clock):
         return 0, ""
     if payload.get("stop_hook_active") or payload.get("stopHookActive"):   # M1
         return 0, ""
-    if (env.get("ECC_HOOK_PROFILE") or "").strip().lower() == "minimal":  # M2
+    if env.get("ECC_HOOK_PROFILE") == "minimal":  # M2
         return 0, ""
     path = payload.get("transcript_path")
     if not isinstance(path, str) or not path:
