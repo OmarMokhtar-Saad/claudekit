@@ -52,9 +52,10 @@ import sys
 import time
 from pathlib import Path
 
+from _dispatch_sandbox import sandbox
+
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / ".claude" / "hooks" / "context-budget-gate.py"
-DISPATCH = ROOT / ".claude" / "hooks" / "dispatch.sh"
 REGISTRY = ROOT / ".claude" / "hooks" / "dispatch-registry.json"
 
 HATCHES = ("CK_RAW_CONTEXT", "CK_ALLOW_GENERAL_PURPOSE", "CK_CONTEXT_WARN", "CK_CONTEXT_BLOCK",
@@ -814,22 +815,21 @@ def test_dispatch_refuses_a_planner_edit_end_to_end(tmp_path):
     own_dir = tmp_path / "parent" / "subagents"
     own_dir.mkdir(parents=True)
     (own_dir / "agent-e2e.jsonl").write_text(usage_line(5000) + "\n")
+    proj, dispatch, env = sandbox(tmp_path)
     payload = json.dumps({
         "session_id": "pytest-contract-dispatch",
         "transcript_path": str(parent),
         "agent_id": "e2e",
         "agent_type": "planner",
         "tool_name": "Edit",
-        "tool_input": {"file_path": str(ROOT / "src" / "claudekit" / "x.py"),
+        "tool_input": {"file_path": str(proj / "src" / "claudekit" / "x.py"),
                        "old_string": "a", "new_string": "b"},
     })
-    env = dict(os.environ)
     for key in HATCHES:
         env.pop(key, None)
-    env["CLAUDE_PROJECT_DIR"] = str(ROOT)
     env["ECC_HOOK_PROFILE"] = "full"
-    result = subprocess.run(["bash", str(DISPATCH), "PreToolUse"], input=payload,
-                            capture_output=True, text=True, env=env, cwd=str(ROOT))
+    result = subprocess.run(["bash", str(dispatch), "PreToolUse"], input=payload,
+                            capture_output=True, text=True, env=env, cwd=str(proj))
     assert result.returncode == 2, (
         "dispatch.sh let a planner Edit through (rc=%s, stderr=%r)"
         % (result.returncode, result.stderr))
@@ -1019,20 +1019,19 @@ def run_dispatch(tmp_path, subagent_type=None, context_tokens=1000):
         "tool_input": tool_input,
     })
 
-    env = dict(os.environ)
+    proj, dispatch, env = sandbox(tmp_path)
     for key in HATCHES:
         env.pop(key, None)
     env["ECC_HOOK_PROFILE"] = "standard"
-    env["CLAUDE_PROJECT_DIR"] = str(ROOT)
     env["CLAUDEKIT_SESSION_ID"] = "pytest-context-budget-gate"
 
     return subprocess.run(
-        ["bash", str(DISPATCH), "PreToolUse"],
+        ["bash", str(dispatch), "PreToolUse"],
         input=payload,
         capture_output=True,
         text=True,
         env=env,
-        cwd=str(ROOT),
+        cwd=str(proj),
     )
 
 
