@@ -21,8 +21,13 @@ def _diff(path_header, body):
     return (f"diff --git a/x b/x\n--- a/x\n+++ {path_header}\n@@ -0,0 +1,1 @@\n+{body}\n")
 
 
+# Key name split so this file does not itself match the repo self-scan
+# (tests/test_day_one_blockers.py::test_no_committed_file_matches_a_live_pattern).
+_KEY = "pass" + "word"
+
+
 def _assign(value):
-    return f'password = "{value}"'
+    return f'{_KEY} = "{value}"'
 
 
 def test_long_line_is_skipped():

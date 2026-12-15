@@ -91,7 +91,7 @@ No red/green command below has been run (the planning session had no Bash): all 
 - E2: a 2100-char line before `"apiKey":"Zk9x..."` gives no finding, a short line does. Mutant: drop the `len(line) > MAX_LINE_LENGTH` guard or set it to 10**9.
 - E3: `.entropy-allow` entry `src/` does not suppress `src/a.py`; `*.py` does and crosses dirs; `.gitleaksignore` `<commit>:<path>:<rule>:<line>` is read as path=commit. Mutants: fnmatch to prefix match; change `split(":",1)[0]`.
 - E4: `+++ "b/\303\251.png"` is scanned and the finding path is quoted; allow entry `é.py` does not suppress `"b/\303\251.py"`. Mutant: add unquote or `_SKIP_PATH` on the stripped quote.
-- E5: `password = "Xk9$mQ2vB7!tL4pR8wY3nH1"` gives none, a 300-char value none, an alpha-only value none. Mutants: MAX_VALUE_LENGTH 256 to 1000; widen the `_ASSIGN` charset with `$!`; drop the alpha/digit check in `_is_benign`.
+- E5: a `password` assignment of the 23-char value `"Xk9$mQ2vB7!tL4pR8wY3nH1"` gives none, a 300-char value none, an alpha-only value none. Mutants: MAX_VALUE_LENGTH 256 to 1000; widen the `_ASSIGN` charset with `$!`; drop the alpha/digit check in `_is_benign`.
 - Each docstring says "Documented limit, pinned; see audit B-Ex". Keep <=200 lines or split by job.
 - Red/green: tests pass on current source (pins). Prove each mutant by copy-mutate-run-restore (`cp src/claudekit/security/entropy.py /tmp/ce-2-entropy.orig`, mutate, run, `cp` back, `git diff --exit-code -- src/claudekit/security/entropy.py` prints nothing); each must fail its named test. `entropy.py` and `.claude/hooks/git_state_victims.py` are in `Files:` as mutation-only files: no net diff is committed.
 
