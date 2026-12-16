@@ -70,6 +70,18 @@ MSG="ck-checkpoint $NOW"
 untracked at checkpoint (not in the snapshot):
 $UNTRACKED"
 if ! ck_git tag -a -m "$MSG" "ck-checkpoint/$NOW" "$SNAP" >/dev/null 2>&1; then
+    # The tag name is epoch seconds: a tag of this second is a restore point taken a
+    # moment ago by a concurrent run. Poll briefly (the winner may still hold the
+    # ref lock); any other failure still denies.
+    _try=0
+    while [ "$_try" -lt 5 ]; do
+        if git -C "$ABS_ROOT" rev-parse -q --verify "refs/tags/ck-checkpoint/$NOW" >/dev/null 2>&1; then
+            hlog "INFO" "checkpoint ck-checkpoint/$NOW already created by a concurrent run (before $REL)"
+            exit 0
+        fi
+        _try=$((_try + 1))
+        sleep 0.1
+    done
     deny "CHECKPOINT GATE -- could not tag the checkpoint ck-checkpoint/$NOW.
 Refusing a Tier-3 edit without a restore point."
 fi
