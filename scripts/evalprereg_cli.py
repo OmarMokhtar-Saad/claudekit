@@ -44,7 +44,7 @@ def _prereg_lock(argv, defs):
     try:
         spec_path = _flag_value(argv, "--prereg-lock", str, None)
         with open(spec_path, encoding="utf-8") as fh:
-            spec = json.load(fh)
+            spec = evalprereg.load_spec(fh)
     except (ValueError, OSError) as exc:
         _eprint(f"prereg spec unreadable: {exc}")
         return 2

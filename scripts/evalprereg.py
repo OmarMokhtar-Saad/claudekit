@@ -5,6 +5,7 @@ read_record/write_record. See evals/prereg/README.md for the record format.
 """
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -42,8 +43,30 @@ def utc_now():
     return time.strftime(TIME_FORMAT, time.gmtime())
 
 
+MAX_SAMPLE_SIZE = 1000
+
+
 def _is_number(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    """int or finite float (bool excluded); isfinite on floats only: 10**400 overflows it."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return not isinstance(value, float) or math.isfinite(value)
+
+
+def _reject_constant(name):
+    raise ValueError(f"non-finite number {name} is not allowed")
+
+
+def _finite_float(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f"non-finite number {text} is not allowed")
+    return value
+
+
+def load_spec(fh):
+    """json.load that refuses NaN, Infinity and overflowing floats such as 1e999."""
+    return json.load(fh, parse_constant=_reject_constant, parse_float=_finite_float)
 
 
 def _is_str_list(value):
@@ -70,11 +93,11 @@ def validate_spec(spec, known_eval_ids):
     if "direction" in spec and spec["direction"] not in DIRECTIONS:
         problems.append(f"direction: must be one of {', '.join(DIRECTIONS)}")
     if "threshold" in spec and not _is_number(spec["threshold"]):
-        problems.append("threshold: must be a number")
+        problems.append("threshold: must be a finite number")
     size = spec.get("sample_size")
     if "sample_size" in spec and not (isinstance(size, int) and not isinstance(size, bool)
-                                      and size >= 1):
-        problems.append("sample_size: must be an integer >= 1")
+                                      and 1 <= size <= MAX_SAMPLE_SIZE):
+        problems.append(f"sample_size: must be an integer from 1 to {MAX_SAMPLE_SIZE}")
     problems += _validate_optional(spec, known_eval_ids)
     return problems
 
@@ -101,7 +124,7 @@ def _validate_optional(spec, known_eval_ids):
         problems.append("models: must be a list of model names")
     if "max_total_cost_usd" in spec and not (
             _is_number(spec["max_total_cost_usd"]) and spec["max_total_cost_usd"] > 0):
-        problems.append("max_total_cost_usd: must be a number > 0")
+        problems.append("max_total_cost_usd: must be a finite number > 0")
     return problems
 
 
@@ -153,9 +176,9 @@ def read_record(path):
 
 def write_record(path, record):
     """Exclusive create: an existing record is never overwritten."""
+    text = json.dumps(record, indent=2, sort_keys=True, allow_nan=False)
     with open(path, "x", encoding="utf-8") as fh:
-        json.dump(record, fh, indent=2, sort_keys=True)
-        fh.write("\n")
+        fh.write(text + "\n")
 
 
 def verify_report(report, record, now):

@@ -123,8 +123,8 @@ def _verdict_mismatches(report, block):
             continue
         value = METRICS[spec["primary_metric"]](grouped[model],
                                                 block.get("total_cost_usd", 0.0))
-        if entry.get("verdict") != _verdict(spec, value) or abs(
-                entry.get("value", 0.0) - value) > 1e-9:
+        if entry.get("verdict") != _verdict(spec, value) or not (
+                abs(entry.get("value", 0.0) - value) <= 1e-9):
             flags.append(f"VERDICT_MISMATCH {model} {spec['primary_metric']}")
     return flags
 

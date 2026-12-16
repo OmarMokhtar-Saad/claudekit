@@ -135,7 +135,11 @@ def main(argv):
     if "--prereg-lock" in argv or "--prereg-verify" in argv:
         return _prereg_standalone(argv, defs)
     if "--only" in argv:
-        wanted = argv[argv.index("--only") + 1]
+        try:
+            wanted = _flag_value(argv, "--only", str, None)
+        except ValueError as exc:
+            print(f"bad flag value: {exc}", file=sys.stderr)
+            return 2
         defs = [d for d in defs if d["id"] == wanted]
         if not defs:
             print(f"no eval named {wanted!r}", file=sys.stderr)
@@ -157,6 +161,9 @@ def main(argv):
         print("--trials/--k must be >= 1 and --idle-timeout > 0", file=sys.stderr)
         return 2
     k = k_arg if k_arg is not None else trials
+    if k > trials:
+        print(f"--k ({k}) cannot exceed --trials ({trials})", file=sys.stderr)
+        return 2
     prereg_rec, prereg_path = None, None
     if "--prereg" in argv:
         prereg_rec, prereg_path, code = _prereg_preflight(argv, defs)
@@ -186,7 +193,15 @@ def main(argv):
 
     replay = "--replay" in argv
     record = "--record" in argv
-    fault = argv[argv.index("--inject") + 1] if "--inject" in argv else None
+    try:
+        fault = _flag_value(argv, "--inject", str, None)
+    except ValueError as exc:
+        print(f"bad flag value: {exc}", file=sys.stderr)
+        return 2
+    if replay and any(flag in argv for flag in ("--trials", "--k", "--json")):
+        print("--replay serves recorded responses and takes no --trials/--k/--json",
+              file=sys.stderr)
+        return 2
     if replay and record:
         print("--replay and --record are mutually exclusive", file=sys.stderr)
         return 2
