@@ -9,7 +9,7 @@ from typing import Callable, Dict
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VALIDATOR_DIR = REPO_ROOT / "src" / "claudekit" / "security"
 _CANDIDATES = ["command_validator.py", "command_rules.py", "git_checks.py",
-               "shell_parse.py", "heredoc.py"]
+               "shell_parse.py", "heredoc.py", "heredoc_ask.py"]
 VALIDATOR_MODULES = [name for name in _CANDIDATES if (VALIDATOR_DIR / name).exists()]
 ENTRY = "command_validator.py"
 

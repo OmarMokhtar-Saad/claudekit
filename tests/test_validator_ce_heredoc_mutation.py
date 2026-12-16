@@ -69,4 +69,5 @@ def test_m2_stripping_unquoted_bodies_flips_a_refuse_row(tmp_path):
     mutant = _verdicts(mutated_validator(_sub(tmp_path, "m2"), edit), "cv_ce_m2")
     flipped = _flipped(mutant, base, "R", "A")
     assert len(flipped) >= 1, "M2 flipped no refuse row: the table cannot see unquoted stripping"
-    assert flipped >= {("H13", "safe"), ("H13", "unsafe"), ("H09", "unsafe")}, sorted(flipped)
+    # H09 (`sh <<EOF`) is now refused by the ask tier, so stripping its body no longer flips it.
+    assert flipped >= {("H13", "safe"), ("H13", "unsafe")}, sorted(flipped)
