@@ -21,6 +21,7 @@ from .command_rules import (  # noqa: F401
 from .git_checks import (  # noqa: F401
     _git_restore_args, _git_restore_violation, credential_url_violation)
 from .heredoc import _quoted_heredoc_delimiters, _strip_quoted_heredoc_bodies  # noqa: F401
+from .heredoc_ask import ASK_PREFIX, heredoc_ask_reason
 from .shell_parse import (  # noqa: F401
     _expansion_stripped_base, _split_unquoted_newlines, _strip_adjacent_fds,
     command_substitutions, split_segments)
@@ -157,7 +158,8 @@ class CommandValidator:
             if not ok:
                 return ok, reason
 
-        return True, "OK"
+        ask = heredoc_ask_reason(command)  # AFTER every deny, so a refusal keeps its own reason
+        return (False, f"{ASK_PREFIX} ({ask})") if ask else (True, "OK")
 
     def _validate_line(self, command: str) -> Tuple[bool, str]:
         """Substitution scan + segmentation for a single newline-free line."""
