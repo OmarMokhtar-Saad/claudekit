@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dod_checks  # noqa: E402
 import dod_cmd  # noqa: E402
 
 # Tail window: a window can only LOSE an old edit (missed block, fail-open direction); it
@@ -30,7 +31,7 @@ import dod_cmd  # noqa: E402
 TAIL_BYTES = 8 * 1024 * 1024                                          # M6
 DEADLINE_S = 5.0
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
-AGENT_TOOLS = ("Agent", "Task")
+AGENT_TOOLS = ("Agent", "Task")  # keep in sync with AGENT_TOOLS in dod_checks.py
 VERIFIER_AGENTS = ("verifier", "reviewer", "code-reviewer")
 CODE_EXT = (".py", ".sh", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt",
             ".swift", ".rb", ".c", ".cc", ".cpp", ".h", ".cs", ".gd", ".ipynb",
@@ -145,11 +146,12 @@ def _blocks(record):
 
 
 def _scan(lines, clock, start, test_cmds=()):
-    """(edits, receipts, failed ids) in record order, or None on deadline overrun.
+    """(edits, receipts, failed ids, events) in record order, or None on deadline overrun.
 
-    Edits are (seq, path, id); receipts are (seq, id, kind).
+    Edits are (seq, path, id); receipts are (seq, id, kind); events (review/push/commit,
+    see dod_checks) are (seq, kind, id).
     """
-    edits, receipts, failed, seen = [], [], set(), set()
+    edits, receipts, failed, seen, events = [], [], set(), set(), []
     for seq, line in enumerate(lines):
         if clock() - start > DEADLINE_S:
             return None
@@ -175,9 +177,12 @@ def _scan(lines, clock, start, test_cmds=()):
                         edits.append((seq, wp, None if receipt else ident))
                     if receipt:
                         receipts.append((seq + 0.5 if wp else seq, ident, receipt))
+                    event = dod_checks.event_kind(name, tool_input)
+                    if event:
+                        events.append((seq + 0.5 if wp else seq, event, ident))
             elif kind == "tool_result" and _failed(block):
                 failed.add(block.get("tool_use_id"))
-    return edits, receipts, failed
+    return edits, receipts, failed, events
 
 
 def decide(payload, env, read_lines, context_hot, clock):
@@ -201,7 +206,7 @@ def decide(payload, env, read_lines, context_hot, clock):
         return 0, ""
     if scanned is None or not scanned[0]:
         return 0, ""
-    edits, receipts, failed = scanned
+    edits, receipts, failed, events = scanned
     edits = [e for e in edits if e[2] is None or e[2] not in failed]
     if not edits:
         return 0, ""
@@ -210,9 +215,8 @@ def decide(payload, env, read_lines, context_hot, clock):
     latest_failed = bool(after) and after[-1][1] in failed
     tests = [r for r in after if r[2] == "test"]
     test_failed = bool(tests) and tests[-1][1] in failed                   # M9, M10 (latest test)
+    verify_msg = None
     if not after or latest_failed or test_failed:                          # M8 (block verdict)
-        if context_hot(path):                                              # M7
-            return 0, ADVISORY
         if test_failed:
             why = "the latest test run failed (a later lint or reviewer pass does not clear it)"
         elif after:
@@ -220,9 +224,30 @@ def decide(payload, env, read_lines, context_hot, clock):
         else:
             why = "no verification ran after the last edit"
         files = len({e[1] for e in edits})
-        return 2, ("dod-stop-gate: code files were edited this session (%d files, last: %s) "
-                   "and %s. Run the tests/lint, or say why not and stop again - this blocks "
-                   "once." % (files, edits[-1][1], why))
+        verify_msg = ("dod-stop-gate: code files were edited this session (%d files, last: %s) "
+                      "and %s. Run the tests/lint, or say why not and stop again - this blocks "
+                      "once." % (files, edits[-1][1], why))
+    try:
+        blocks, warns = dod_checks.evaluate(edits, events, failed, env,
+                                            payload.get("session_id"), _load_reflection)
+    except Exception:
+        blocks, warns = [], []
+    if verify_msg or blocks:
+        if context_hot(path):                                              # M7
+            return 0, ADVISORY + "".join("; " + f for f in blocks + warns)
+    return _compose(verify_msg, blocks, warns)
+
+
+def _compose(verify_msg, blocks, warns):
+    """(exit_code, message) from the verification sentence and the new check findings."""
+    tail = "\nAlso (warning): " + "; ".join(warns) if warns else ""
+    if verify_msg:
+        return 2, verify_msg + "".join("\n- " + b for b in blocks) + tail
+    if blocks:
+        return 2, ("dod-stop-gate: " + "; ".join(blocks)
+                   + ". Fix it, or say why not and stop again - this blocks once." + tail)
+    if warns:
+        return 0, "dod-stop-gate (advisory): " + "; ".join(warns)
     return 0, ""
 
 
@@ -241,13 +266,30 @@ def _context_at_warn_line(path):
         return False
 
 
+def _load_reflection():
+    """The sibling reflection.py module (learning check only), or None. Never raises."""
+    try:
+        script = Path(__file__).resolve().parent / "reflection.py"
+        spec = importlib.util.spec_from_file_location("_ck_reflection", script)
+        if spec is None or spec.loader is None:
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["_ck_reflection"] = mod
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception:
+        return None
+
+
 def main():
     try:
         payload = json.loads(sys.stdin.read())
         code, message = decide(payload, os.environ, read_tail, _context_at_warn_line,
                                time.monotonic)
-        if message:
+        if message and code == 2:
             sys.stderr.write(message + "\n")
+        elif message:  # exit-0 stderr is never shown; systemMessage on stdout is
+            sys.stdout.write(json.dumps({"systemMessage": message}) + "\n")
         return code
     except Exception:
         return 0

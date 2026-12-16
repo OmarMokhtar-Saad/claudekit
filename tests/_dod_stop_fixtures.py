@@ -65,16 +65,46 @@ def write_transcript(directory, lines):
     return str(path)
 
 
-def run_hook(payload=None, profile="standard", hook_path=HOOK, warn=None, raw=None):
-    """Run the hook as a subprocess; returns (returncode, stderr). Env is pinned."""
+_CK_VARS = ("CK_DOD_REVIEW", "CK_DOD_DELIVERY", "CK_DOD_LEARNING", "CLAUDEKIT_REFLECTION_DIR")
+
+
+def run_hook_io(payload=None, profile="standard", hook_path=None, warn=None, raw=None,
+                extra_env=None):
+    """Run the hook as a subprocess; returns (returncode, stdout, stderr). Env is pinned.
+
+    `CK_DOD_TEST_HOOK` (unset by default) points the default hook at another copy.
+    """
+    hook_path = hook_path or os.environ.get("CK_DOD_TEST_HOOK") or HOOK
     env = dict(os.environ, ECC_HOOK_PROFILE=profile)
-    env.pop("CK_CONTEXT_WARN", None)
+    for key in ("CK_CONTEXT_WARN",) + _CK_VARS:
+        env.pop(key, None)
     if warn is not None:
         env["CK_CONTEXT_WARN"] = str(warn)
+    env.update(extra_env or {})
     stdin = raw if raw is not None else json.dumps(payload)
     proc = subprocess.run([sys.executable, str(hook_path)], input=stdin, env=env,
                           capture_output=True, text=True, timeout=60)
-    return proc.returncode, proc.stderr
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def run_hook(payload=None, profile="standard", hook_path=None, warn=None, raw=None,
+             extra_env=None):
+    """Like run_hook_io but returns (returncode, stderr)."""
+    code, _, err = run_hook_io(payload, profile, hook_path, warn, raw, extra_env)
+    return code, err
+
+
+def system_message(stdout):
+    """The `systemMessage` of the hook's stdout JSON, or "" when stdout is empty."""
+    return json.loads(stdout)["systemMessage"] if stdout.strip() else ""
+
+
+def agent(tool_id="a1", subagent_type="code-reviewer", name="Agent"):
+    return use(tool_id, name, subagent_type=subagent_type, description="d", prompt="p")
+
+
+def stop_payload(path, **kw):
+    return dict({"transcript_path": path}, **kw)
 
 
 def red(directory, extra=()):
@@ -88,6 +118,8 @@ def mutant_hook(directory, old, new):
     directory.mkdir(parents=True, exist_ok=True)
     shutil.copy(HOOKS / "context-budget-gate.py", directory)
     shutil.copy(HOOKS / "dod_cmd.py", directory)
+    shutil.copy(HOOKS / "dod_checks.py", directory)
+    shutil.copy(HOOKS / "reflection.py", directory)
     src = HOOK.read_text(encoding="utf-8")
     assert src.count(old) == 1, "mutant anchor drifted: %r" % old
     target = directory / "dod-stop-gate.py"
