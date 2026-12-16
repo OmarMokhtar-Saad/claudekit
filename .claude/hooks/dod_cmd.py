@@ -116,7 +116,7 @@ def _tokenise(text):
     """Token list of the whole text, else per physical line; unparsable lines give nothing."""
     try:
         return _tokens(text.replace("\n", " ; "))
-    except ValueError:
+    except ValueError:  # silent-ok: falls back to per-line tokenising below
         pass
     out = []
     for line in text.split("\n"):

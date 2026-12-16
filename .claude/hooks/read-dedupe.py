@@ -64,7 +64,7 @@ def _prune(state_dir, keep):
                     removed += 1
             except OSError:
                 continue
-    except OSError:
+    except OSError:  # silent-ok: pruning old state is best effort; the read check still runs
         pass
 
 
