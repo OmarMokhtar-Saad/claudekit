@@ -142,8 +142,8 @@ Unset defaults to `standard`.
 | `command-log-audit.sh` | PostToolUse (Bash) | Appends an audit log of executed commands (background) |
 | `output_filter.py` (`.claude/hooks/output_filter.py`) | PostToolUse (Bash) | Rewrites noisy command **stdout** before Claude sees it (see below) |
 | `post-edit-diagnostics.py` | PostToolUse (Edit/Write/MultiEdit) | Advisory ruff diagnostics on the edited file. Wired in `settings.json` (matcher `Edit\|Write`) |
-| `loop-detect.py` | PostToolUse (all) | Advisory warning on the 3rd identical call in the last 20. Wired in `settings.json` |
-| `read-dedupe.py` | PostToolUse (Read/Edit/Write/MultiEdit/NotebookEdit) | Advisory hint on the 3rd overlapping Read of a file. Wired directly in `settings.json` as a trial (timeout 5 s); `CK_NO_READ_DEDUPE=1` silences it |
+| `loop-detect.py` | PostToolUse (all) | Advisory warning on the 3rd identical call in the last 20, then again every 6 calls while the loop persists, at most 3 times per call. Wired in `settings.json` |
+| `read-dedupe.py` | PostToolUse (Read/Edit/Write/MultiEdit/NotebookEdit) | Advisory hint on the 3rd overlapping Read of a file. Wired directly in `settings.json` as a trial (timeout 5 s); `CK_NO_READ_DEDUPE=1` and `ECC_HOOK_PROFILE=minimal` silence it; a file changed on disk since its last Read resets that file's count |
 | `brief-contract-gate.py` | PreToolUse (Agent/Task, via dispatch) | Blocks only under `strict`; checks the subagent brief contract |
 | `retry-receipt-gate.py` | PreToolUse (Agent/Task, via dispatch (registry row)) | Blocks (exit 2) a redo/retry brief that carries no live-state receipt |
 

@@ -61,9 +61,9 @@ sequenceDiagram
 | `command-log-audit.sh` | Appends executed Bash commands to the audit log (async). |
 | `.claude/hooks/output_filter.py` | The one PostToolUse hook that **rewrites** rather than observes: returns `hookSpecificOutput.updatedToolOutput` with a filtered `stdout`. Wired in the PostToolUse block of `settings.json`. |
 | `post-edit-diagnostics.py` | PostToolUse `Edit\|Write\|MultiEdit`, advisory: runs ruff (concise) on the edited file, at most 2000 chars of `additionalContext`, fail-open. Wired in `settings.json` (matcher `"Edit|Write"`). |
-| `loop-detect.py` | PostToolUse (all tools), advisory: warns on the 3rd identical call within the last 20; state in `.claude/runtime/loop-detect-<session>.json`. Wired in `settings.json`. |
+| `loop-detect.py` | PostToolUse (all tools), advisory: advises on the 3rd identical call within the last 20, then again every 6 calls while it persists, at most 3 times per key; state in `.claude/runtime/loop-detect-<session>.json`. Wired in `settings.json`. |
 | `brief-contract-gate.py` | PreToolUse `Agent\|Task` via the dispatch registry (`dispatch-registry.json:61`); blocks only under the `strict` profile; exempts `plan-design-critic` and `plan-readiness-critic`. |
-| `retry-receipt-gate.py` | PreToolUse `Agent\|Task`; ships UNWIRED (owner adds the dispatch-registry row); blocks under every profile a redo/retry brief with no `Live state:` receipt. Ported from ChaosEngine VERIFY-DROPPED. |
+| `retry-receipt-gate.py` | PreToolUse `Agent\|Task`; dispatched via the `dispatch-registry.json` row (tier blocking); blocks under every profile a redo/retry brief with no `Live state:` receipt. Ported from ChaosEngine VERIFY-DROPPED. |
 
 **Pointer-then-read (E5).** The memory store is capped (`MAX_STORE_BYTES=262144`); older entries move to
 `entries.archive.jsonl`. Keep pointers (ids, titles) in context and read the full entry on demand instead of loading
