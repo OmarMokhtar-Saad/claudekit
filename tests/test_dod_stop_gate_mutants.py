@@ -36,7 +36,7 @@ SCENARIOS = {
 
 # id -> (anchor, replacement, scenario, baseline exit, mutant exit)
 MUTANTS = {
-    "M1": ('if payload.get("stop_hook_active") or payload.get("stopHookActive"):',
+    "M1": ('if _stop_active(payload):',
            "if False:", "stop_active", 0, 2),
     "M2": ('if env.get("ECC_HOOK_PROFILE") == "minimal":',
            "if False:", "minimal", 0, 2),

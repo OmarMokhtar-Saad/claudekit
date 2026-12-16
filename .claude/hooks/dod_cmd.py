@@ -6,6 +6,7 @@ command (the pipeline then reports the last command's exit status, not the runne
 """
 import json
 import re
+import shlex
 from pathlib import Path
 
 _QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
@@ -75,3 +76,152 @@ def configured_test_cmds(config_dir=None):
         return (text,)
     except Exception:
         return ()
+
+# --- Bash writes to named files (A-F6) -------------------------------------------------
+_HEREDOC = re.compile(r"(?<!<)<<-?\s*(['\"]?)(\w+)\1")
+_WRITE_HINT = re.compile(r">|\btee\b|\bsed\b|\bperl\b|\bcp\b|\bmv\b|\binstall\b|\bln\b|"
+                         r"\brsync\b|\bopen\(|write_")
+_SEPARATORS = frozenset((";", "&&", "||", "|", "&", "|&", ";;", "(", ")", ";&"))
+_WRAPPERS = frozenset(("sudo", "env", "command", "time", "nohup", "exec", "nice", "builtin"))
+_COPY_CMDS = frozenset(("cp", "mv", "install", "ln", "rsync"))
+_INLINE_FLAG = {"python": "-c", "node": "-e", "ruby": "-e", "perl": "-e"}
+_OPEN_W = re.compile(r"open\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"][wa]")
+_PATH_WRITE = re.compile(r"Path\(['\"]([^'\"]+)['\"]\)\.write_(?:text|bytes)\(")
+_MAX_COMMAND = 20000
+
+
+def strip_heredocs(command):
+    """Command text without heredoc bodies (the `<<EOF` line stays, the body is data)."""
+    out, delim = [], None
+    for line in command.split("\n"):
+        if delim is not None:
+            if line.strip() == delim:
+                delim = None
+            continue
+        out.append(line)
+        match = _HEREDOC.search(line)
+        if match:
+            delim = match.group(2)
+    return "\n".join(out)
+
+
+def _tokens(text):
+    lex = shlex.shlex(text, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    lex.commenters = ""
+    return list(lex)
+
+
+def _tokenise(text):
+    """Token list of the whole text, else per physical line; unparsable lines give nothing."""
+    try:
+        return _tokens(text.replace("\n", " ; "))
+    except ValueError:
+        pass
+    out = []
+    for line in text.split("\n"):
+        try:
+            out += _tokens(line) + [";"]
+        except ValueError:
+            out.append(";")
+    return out
+
+
+def _split_segments(tokens):
+    segs, cur = [], []
+    for tok in tokens:
+        if tok in _SEPARATORS:
+            segs.append(cur)
+            cur = []
+        else:
+            cur.append(tok)
+    segs.append(cur)
+    return segs
+
+
+def _redirects(seg):
+    """(operands without redirections, written redirect targets) for one segment."""
+    operands, targets, i = [], [], 0
+    while i < len(seg):
+        tok = seg[i]
+        if set(tok) <= set("<>&|") and ("<" in tok or ">" in tok):
+            target = seg[i + 1] if i + 1 < len(seg) else ""
+            if operands and operands[-1].isdigit():
+                operands.pop()  # fd number: 2>/dev/null
+            if ">" in tok and not (tok.endswith("&") and (target.isdigit() or target == "-")):
+                if target and not target.startswith("/dev/") and not target.startswith("&"):
+                    targets.append(target)
+            i += 2
+            continue
+        operands.append(tok)
+        i += 1
+    return operands, targets
+
+
+def _command_word(operands):
+    for idx, tok in enumerate(operands):
+        if "=" in tok and tok.split("=")[0].replace("_", "a").isalnum() or tok in _WRAPPERS:
+            continue
+        return idx, tok.rsplit("/", 1)[-1]
+    return None, ""
+
+
+def _path_like(tok):
+    return bool(tok) and not tok.startswith("-") and ("." in tok or "/" in tok)
+
+
+def _inplace_targets(word, args):
+    """sed -i / perl -i operands that look like paths, after the script argument."""
+    if not any(a.startswith("--in-place") or (a.startswith("-") and not a.startswith("--")
+                                              and "i" in a) for a in args):
+        return []
+    args = [a for a in args if a]
+    rest, script, skip = [], False, False
+    for a in args:
+        if skip:
+            skip, script = False, True
+        elif a.startswith("-"):
+            skip = a == "-e" or a == "-f" or (word == "perl" and not a.startswith("--")
+                                              and a.endswith("e"))
+        else:
+            rest.append(a)
+    if not script and rest:
+        rest = rest[1:]  # first operand is the script
+    return [a for a in rest if _path_like(a)]
+
+
+def _segment_writes(seg):
+    operands, targets = _redirects(seg)
+    idx, word = _command_word(operands)
+    if idx is None:
+        return targets
+    args = operands[idx + 1:]
+    plain = [a for a in args if not a.startswith("-") and a]
+    if word == "tee":
+        targets += plain
+    elif word in ("sed", "perl"):
+        targets += _inplace_targets(word, args)
+    elif word in _COPY_CMDS and len(plain) >= 2:
+        targets.append(plain[-1])
+    base = re.sub(r"[\d.]+$", "", word)
+    flag = _INLINE_FLAG.get(base)
+    if flag and flag in args and args.index(flag) + 1 < len(args):
+        body = args[args.index(flag) + 1]
+        targets += _OPEN_W.findall(body) + _PATH_WRITE.findall(body)
+    return targets
+
+
+def shell_written_paths(command):
+    """Paths a Bash command visibly writes (named paths only; anything unparsable -> [])."""
+    if not isinstance(command, str) or len(command) > _MAX_COMMAND:
+        return []
+    text = strip_heredocs(command)
+    if not _WRITE_HINT.search(text):
+        return []
+    try:
+        paths = []
+        for seg in _split_segments(_tokenise(text)):
+            paths += _segment_writes(seg)
+        return paths
+    except Exception:
+        return []
