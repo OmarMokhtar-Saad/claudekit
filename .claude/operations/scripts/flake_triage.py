@@ -18,8 +18,10 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
+import threading
 from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
@@ -32,18 +34,69 @@ from tri_state_outcome import classify  # noqa: E402
 Run = Callable[[List[str], Dict[str, str], float], Tuple[Optional[int], str]]
 
 
+def _group_kill(p: "subprocess.Popen[str]") -> None:
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, AttributeError):
+        p.kill()
+
+
+def _install_handlers(p: "subprocess.Popen[str]", fired: List[int]) -> Dict[int, Any]:
+    """Temporary SIGTERM/SIGHUP handlers (main thread only): the runner owns its own session,
+    so a signal sent to the caller's group would not reach it. A signal that is ignored
+    (nohup) or was not set from Python keeps its disposition: no handler is installed."""
+    saved: Dict[int, Any] = {}
+    if not hasattr(os, "killpg") or threading.current_thread() is not threading.main_thread():
+        return saved
+
+    def on_signal(signum: int, _frame: Any) -> None:
+        fired.append(signum)
+        _group_kill(p)
+        signal.signal(signum, saved[signum])
+        os.kill(os.getpid(), signum)
+
+    for signum in (signal.SIGTERM, signal.SIGHUP):
+        prev = signal.getsignal(signum)
+        if prev in (signal.SIG_IGN, None):
+            continue
+        saved[signum] = prev
+        signal.signal(signum, on_signal)
+    return saved
+
+
+def _text(*parts: Any) -> str:
+    return "".join(x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "")
+                   for x in parts)
+
+
 def default_run(argv: List[str], env: Dict[str, str], timeout: float) -> Tuple[Optional[int], str]:
     try:
-        p = subprocess.run(argv, env=env, capture_output=True, text=True,
-                           errors="replace", timeout=timeout)
-    except subprocess.TimeoutExpired as exc:
-        out = exc.stdout or b""
-        err = exc.stderr or b""
-        join = [x.decode("utf-8", "replace") if isinstance(x, bytes) else x for x in (out, err)]
-        return None, "".join(join)
+        p = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True, errors="replace", start_new_session=True)
     except OSError as exc:
         return None, str(exc)
-    return p.returncode, (p.stdout or "") + (p.stderr or "")
+    fired: List[int] = []
+    saved = _install_handlers(p, fired)
+    try:
+        try:
+            out, err = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired as exc:
+            _group_kill(p)
+            try:
+                out, err = p.communicate(timeout=5)
+            except subprocess.TimeoutExpired as exc2:
+                return None, _text(exc2.stdout or exc.stdout, exc2.stderr or exc.stderr)
+            return None, _text(out, err)
+        if fired:  # the handler ran and the caller survived the re-delivered signal
+            return None, _text(out, err)
+        return p.returncode, _text(out, err)
+    except BaseException:
+        _group_kill(p)
+        p.wait()
+        raise
+    finally:
+        for signum, prev in saved.items():
+            signal.signal(signum, prev)
 
 
 def detect_kind(argv_base: List[str]) -> str:
