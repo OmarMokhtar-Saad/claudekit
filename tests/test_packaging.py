@@ -116,6 +116,8 @@ def test_setup_bundles_runtime_assets():
 
     flat = [f for _dest, files in data for f in files]
     assert any(f.endswith("install.sh") for f in flat)
+    assert any(f.replace(os.sep, "/").endswith("scripts/gen-docs.py") for f in flat)
+    assert os.path.join("share", "claudekit", "scripts") in {d for d, _ in data}
     assert any(os.path.join(".claude", "agents") in f for f in flat)
     assert any(f.endswith(".sh") and "hooks" in f for f in flat)
     # No local overrides / logs bundled.

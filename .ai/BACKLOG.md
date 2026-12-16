@@ -684,6 +684,16 @@ asset changes, so they are recorded as options with trade-offs.
 
 ## P2 — important, larger
 
+- [ ] **Eval pre-registration is tamper-evident, not tamper-proof** (CE audit 2026-12-15 §4;
+  owner deferred the design 2026-12-16). `scripts/evalprereg.py` checks that `spec_hash` matches
+  the record's own contents and that `locked_at` is not in the future, so `--prereg-verify`
+  catches an edit that forgets to rehash, but anyone who edits the spec and recomputes the hash
+  (and back-dates `locked_at`) passes every check. The only real anchor today is the commit that
+  holds the record (`ck eval --prereg-lock spec.json  # then commit the record`). Design options
+  to weigh: bind the record to the commit that added it (`git log --diff-filter=A`) and flag
+  records whose `locked_at` predates that commit or that changed after it; or a signed/timestamped
+  lock. Needs an owner decision before any code.
+
 - [x] **Corpus-wide `disable-model-invocation` vs loader-instruction contradiction — RESOLVED
   2026-08-21** (`plan-skill-loading-contract`). Measured, not estimated: 15 of the 33 flagged
   skills were declared loads (8 mandatory, 7 on-demand), all un-flagged after a per-skill decision;

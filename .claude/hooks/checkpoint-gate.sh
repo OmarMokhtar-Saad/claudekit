@@ -57,19 +57,30 @@ fi
 # Bounded git call (macOS has no `timeout`; perl's alarm is always present).
 ck_git() { perl -e 'alarm 5; exec @ARGV' git -C "$ABS_ROOT" "$@"; }
 
+# `git stash create` and `git tag -a` both need a committer identity; a fresh machine
+# or CI runner has none and git's error never reaches the deny. Empty when fine.
+# A failing `git var` suggests, not proves, the cause: hence "Likely".
+ck_identity_hint() {
+    ck_git var GIT_COMMITTER_IDENT >/dev/null 2>&1 && return 0
+    printf '\n%s\n%s\n%s' \
+        "Likely cause: no git identity on this machine ('git var GIT_COMMITTER_IDENT' fails)." \
+        "Fix:   git config user.name \"Your Name\" && git config user.email \"you@example.com\"" \
+        "       (add --global to set it for every repository), then retry the edit."
+}
+
 SNAP=$(ck_git stash create "ck-checkpoint $NOW" 2>/dev/null)
 if [ -z "$SNAP" ]; then
     SNAP=$(ck_git rev-parse HEAD 2>/dev/null)   # clean tree: HEAD is the checkpoint
 fi
 [ -n "$SNAP" ] || deny "CHECKPOINT GATE -- could not create a checkpoint (git stash create failed
-or timed out after 5 s). Refusing a Tier-3 edit without a restore point."
+or timed out after 5 s). Refusing a Tier-3 edit without a restore point.$(ck_identity_hint)"
 
 UNTRACKED=$(ck_git ls-files --others --exclude-standard 2>/dev/null | head -200)
 MSG="ck-checkpoint $NOW"
 [ -n "$UNTRACKED" ] && MSG="$MSG
 untracked at checkpoint (not in the snapshot):
 $UNTRACKED"
-if ! ck_git tag -a -m "$MSG" "ck-checkpoint/$NOW" "$SNAP" >/dev/null 2>&1; then
+if ! TAG_ERR=$(ck_git tag -a -m "$MSG" "ck-checkpoint/$NOW" "$SNAP" 2>&1 >/dev/null); then
     # The tag name is epoch seconds: a tag of this second is a restore point taken a
     # moment ago by a concurrent run. Poll briefly (the winner may still hold the
     # ref lock); any other failure still denies.
@@ -82,8 +93,12 @@ if ! ck_git tag -a -m "$MSG" "ck-checkpoint/$NOW" "$SNAP" >/dev/null 2>&1; then
         _try=$((_try + 1))
         sleep 0.1
     done
+    GIT_SAID=$(printf '%s' "$TAG_ERR" | head -n 1)
+    GIT_SAID_LINE=""
+    [ -n "$GIT_SAID" ] && GIT_SAID_LINE="
+git said: $GIT_SAID"
     deny "CHECKPOINT GATE -- could not tag the checkpoint ck-checkpoint/$NOW.
-Refusing a Tier-3 edit without a restore point."
+Refusing a Tier-3 edit without a restore point.${GIT_SAID_LINE}$(ck_identity_hint)"
 fi
 hlog "INFO" "checkpoint ck-checkpoint/$NOW ($SNAP) before $REL"
 

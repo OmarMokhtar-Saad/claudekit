@@ -13,6 +13,7 @@ The filesystem is authoritative. This script:
 Usage:
     python3 scripts/gen-docs.py            # rewrite generated blocks in place
     python3 scripts/gen-docs.py --check    # exit 1 if anything is stale
+    python3 scripts/gen-docs.py --count-hooks [DIR]  # print the hook count for DIR (default .claude/hooks)
 """
 
 import json
@@ -83,8 +84,8 @@ def count_skills() -> int:
 HOOK_GLOBS = ("*.sh", "*.py")
 
 
-def _hook_files() -> list:
-    d = ROOT / ".claude" / "hooks"
+def _hook_files(hooks_dir=None) -> list:
+    d = Path(hooks_dir) if hooks_dir else ROOT / ".claude" / "hooks"
     return sorted({p for pat in HOOK_GLOBS for p in d.glob(pat)})
 
 
@@ -152,8 +153,8 @@ def _is_helper_module(path, siblings) -> bool:
     return False
 
 
-def count_hooks() -> int:
-    files = _hook_files()
+def count_hooks(hooks_dir=None) -> int:
+    files = _hook_files(hooks_dir)
     return len([p for p in files if not _is_helper_module(p, files)])
 
 
@@ -293,8 +294,19 @@ def fix_drift(c: dict) -> list:
     return changed
 
 
+def _print_hook_count(rest) -> int:
+    d = rest[0] if rest else None
+    if d is not None and not Path(d).is_dir():
+        print(f"gen-docs: not a directory: {d}", file=sys.stderr)
+        return 2
+    print(count_hooks(d))
+    return 0
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["--count-hooks"]:
+        return _print_hook_count(argv[1:])
     check = "--check" in argv
     c = counts()
 

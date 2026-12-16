@@ -549,10 +549,24 @@ if [[ "$MODE" == "full" ]]; then
             "#!"*) chmod +x "$_hook_f"; HOOK_COUNT=$((HOOK_COUNT + 1)) ;;
         esac
     done
-    # Counts executables, which legitimately differs from the "wired hooks"
-    # count in the docs: shared libraries (reflection.py, lib.sh) and template
-    # hooks are installed and executable but are not themselves wired.
-    print_ok "$HOOK_COUNT hook scripts installed (executables, including shared libraries)"
+    # The published count (AGENTS.md, README) is gen-docs.py's count_hooks(): hooks
+    # only, shared libraries excluded by its structural helper detection. Ask that
+    # one implementation; never re-derive it here. It is missing from a wheel built
+    # before setup.py bundled it and from a hand-trimmed kit: then report what the
+    # loop above counted -- executables, libraries included -- and say so.
+    HOOK_LABEL="hook scripts"
+    HOOK_REAL=""
+    if [[ -f "$SCRIPT_DIR/scripts/gen-docs.py" ]]; then
+        HOOK_REAL="$(python3 -I "$SCRIPT_DIR/scripts/gen-docs.py" \
+            --count-hooks "$DEST/hooks" 2>/dev/null || true)"
+    fi
+    case "$HOOK_REAL" in
+        ''|*[!0-9]*)
+            print_ok "$HOOK_COUNT hook scripts installed (executables, including shared libraries)" ;;
+        *)
+            HOOK_COUNT="$HOOK_REAL"; HOOK_LABEL="hooks"
+            print_ok "$HOOK_COUNT hooks installed (shared libraries not counted)" ;;
+    esac
 
     # Install settings.json — WITHOUT it, none of the hooks above ever fire.
     # (For years this was omitted, so every install shipped dead hooks.)
@@ -1209,7 +1223,7 @@ echo "    - ${CMD_COUNT} commands"
 echo "    - ${MODE_COUNT:-0} behavioral modes"
 if [[ "$MODE" == "full" ]]; then
     echo "    - ${SKILL_COUNT} skills"
-    echo "    - ${HOOK_COUNT} hooks"
+    echo "    - ${HOOK_COUNT} ${HOOK_LABEL:-hook scripts}"
     [[ -f "$DEST/settings.json" ]] && echo "    - settings.json (hooks wired)"
 fi
 echo "    - Operations scripts (validate, execute, restore)"
@@ -1236,8 +1250,10 @@ if [[ "$MODE" == "full" ]] && { [[ -z "$BUILD_CMD$TEST_CMD$LINT_CMD" ]] || \
     echo ""
     echo "  NOTE: .claude/hooks/config.json has no build/test/lint command configured,"
     echo "  so the pre-commit and pre-push hooks will SKIP those steps and say so -"
-    echo "  they will never report a pass for a step they did not run - and"
-    echo "  'ck doctor --strict' will exit 1 until you fill them in. That is deliberate."
+    echo "  they will never report a pass for a step they did not run. Until you fill"
+    echo "  them in, 'ck doctor --strict' will exit 1 and warn about each unset command."
+    echo "  That is deliberate. (It also warns, and exits 1, while the optional jsonschema"
+    echo "  package is not installed: pip install 'claudekit-agents[validation]'.)"
 fi
 echo ""
 echo "  Start using ClaudeKit in Claude Code:"
