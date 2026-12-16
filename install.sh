@@ -1251,7 +1251,7 @@ if [[ "$MODE" == "full" ]] && { [[ -z "$BUILD_CMD$TEST_CMD$LINT_CMD" ]] || \
     echo "  NOTE: .claude/hooks/config.json has no build/test/lint command configured,"
     echo "  so the pre-commit and pre-push hooks will SKIP those steps and say so -"
     echo "  they will never report a pass for a step they did not run. Until you fill"
-    echo "  them in, 'ck doctor --strict' will warn about each unset command and exit 1."
+    echo "  them in, 'ck doctor --strict' will exit 1 and warn about each unset command."
     echo "  That is deliberate. (It also warns, and exits 1, while the optional jsonschema"
     echo "  package is not installed: pip install 'claudekit-agents[validation]'.)"
 fi
