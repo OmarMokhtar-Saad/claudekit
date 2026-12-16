@@ -39,7 +39,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 RECORDS_DIR = Path(".claude/reports/reviews")
 # `write` refuses a bare approving --decision (no parsed review, no --owner-approved).
@@ -120,7 +120,8 @@ def loop_advisory(rounds, decision, score):
         return []
 
     recent = trail[-streak:]
-    scores = [e.get("score") for e in recent if isinstance(e.get("score"), int)]
+    scores: List[int] = [
+        s for s in (e.get("score") for e in recent) if isinstance(s, int)]
     lines = [
         "LOOP TRIPWIRE: %d consecutive non-approving rounds on this plan." % streak,
         "  trail: %s" % " -> ".join(
