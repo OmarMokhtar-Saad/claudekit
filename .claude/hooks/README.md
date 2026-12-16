@@ -134,8 +134,8 @@ fail open by design (exit 0), each for a stated reason:
 - `review-round-cap`: returns 0 without a parsable payload (review-round-cap.py:84-86).
 
 Stop/SubagentStop reflection-gate fails open on a malformed payload by design
-(reflection-gate.py, so the operator can always end a turn). `panel-guard` and
-`team-edit-gate` currently exit 0 on malformed stdin; they are tracked in the
+(reflection-gate.py, so the operator can always end a turn). `panel-guard`
+currently exits 0 on malformed stdin; it is tracked in the
 shrink-only `UNRESOLVED_FAIL_OPEN` baseline in `tests/test_failure_policy.py`.
 
 By event (pinned by `tests/test_fail_closed_events.py`):

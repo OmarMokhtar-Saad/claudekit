@@ -10,6 +10,10 @@
 # no `mapfile`, no GNU-only date/stat.
 # =============================================================================
 
+# Directory of this file: the default hook log lives beside the hooks, never in
+# whatever repo the caller's cwd happens to be in.
+CK_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # Resolve the project root. Prefer git; fall back to PWD. Never returns empty.
 resolve_root() {
     local root
@@ -26,7 +30,7 @@ resolve_root() {
 hlog() {
     local level="$1"; shift
     local name="${HOOK_NAME:-hook}"
-    local logf="${LOG_FILE:-$(resolve_root)/.claude/hooks/hooks.log}"
+    local logf="${LOG_FILE:-$CK_LIB_DIR/hooks.log}"
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] [$name] [$level] $*" >> "$logf" 2>/dev/null
 }
 

@@ -4,7 +4,8 @@ Refuses an edit when a live peer holds the path (lease or claimed task files),
 a hotspot lacks my lease, or the path is outside my claimed task. The decision
 lives in team.gate_decision. Silent no-op (exit 0) unless `.team/config.json`
 exists. Fails CLOSED once the repo opted in: lock timeout, corrupt state and
-any unexpected error all block (exit 2, at most 3 stderr lines)."""
+any unexpected error all block (exit 2, at most 3 stderr lines). A malformed
+payload (unparsable JSON, non-object, non-object tool_input) blocks too."""
 import json
 import os
 import sys
@@ -49,8 +50,14 @@ def main() -> int:
     try:
         payload = json.loads(sys.stdin.read() or "{}")
     except ValueError:
-        return 0  # unreadable payload: nothing to gate
-    ti = payload.get("tool_input") or {}
+        return block("unreadable tool payload: refusing an unverified edit", "-")
+    if not isinstance(payload, dict):
+        return block("tool payload is not a JSON object: refusing an unverified edit", "-")
+    ti = payload.get("tool_input")
+    if ti is None:
+        ti = {}
+    if not isinstance(ti, dict):
+        return block("tool_input is not an object: refusing an unverified edit", "-")
     path = str(ti.get("file_path") or ti.get("notebook_path") or "")
     if not path:
         return 0

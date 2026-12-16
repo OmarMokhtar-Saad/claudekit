@@ -1,0 +1,2 @@
+### Fixed
+- `team-edit-gate` now blocks (exit 2) on a malformed payload instead of crashing with exit 1 or allowing the edit; `ck adapt` ignores (with a warning) a CI/Makefile source that is not valid UTF-8 instead of writing a corrupted command into hooks/config.json; `checkpoint-gate` no longer blocks parallel Tier-3 edits that start in the same second; hook logs are written next to the hooks, not into the cwd's repo; new tests pin the CI workflows' permissions, action pins, triggers, bandit and pip-audit settings.

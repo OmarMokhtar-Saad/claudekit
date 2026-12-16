@@ -29,7 +29,7 @@ FAIL_OPEN_BY_DESIGN = {
 }
 
 # Shrink-only: blocking hooks found open in discovery and NOT fixed by this plan.
-UNRESOLVED_FAIL_OPEN: set = {"panel-guard", "team-edit-gate"}
+UNRESOLVED_FAIL_OPEN: set = {"panel-guard"}
 
 # Hooks that are inert outside the strict profile; fail-closed is asserted where they run.
 STRICT_ONLY = {"brief-contract-gate"}
@@ -83,7 +83,7 @@ def test_baseline_only_shrinks():
     by_id = {r["id"] for r in _blocking_rows()}
     assert UNRESOLVED_FAIL_OPEN <= by_id
     assert not (UNRESOLVED_FAIL_OPEN & set(FAIL_OPEN_BY_DESIGN))
-    assert len(UNRESOLVED_FAIL_OPEN) <= 2, "baseline may only shrink; fix the hook instead"
+    assert len(UNRESOLVED_FAIL_OPEN) <= 1, "baseline may only shrink; fix the hook instead"
 
 
 def test_readme_documents_failure_policy():
