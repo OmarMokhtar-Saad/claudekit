@@ -15,7 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [ -f "$SCRIPT_DIR/lib.sh" ] && . "$SCRIPT_DIR/lib.sh"
 
 ROOT="$(resolve_root)"
-LOG_FILE="${LOG_FILE:-$ROOT/.claude/hooks/hooks.log}"
+LOG_FILE="${LOG_FILE:-$SCRIPT_DIR/hooks.log}"
 
 [ "${ECC_HOOK_PROFILE:-standard}" != "strict" ] && exit 0
 
