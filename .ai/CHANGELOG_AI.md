@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-16 -- dod-stop checks (branch `feat/ce-dod-stop`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-dod-stop-checks.md`. New `dod_checks.py` helper, `dod_cmd.command_words`, gate composes verification + review/delivery/learning findings; tests `test_dod_stop_gate_{review,delivery,aggregate,learning}.py`. Deviation: review and delivery cannot both fire (push after the last edit vs none after it), so ordering tests use review + learning.
 ## 2026-12-15 -- profile guard declarations (#168, #169)
 Claude Opus 5.5, via plan-implementer. Plans `plan-ce-dod-guarded` (APPROVED 94) and `plan-ce-guard-brief-loop` (APPROVED 92). Declared `dod-stop-gate`, `brief-contract-gate`, `loop-detect` in `GUARDED_HOOKS` and the profile rows; new scanner branch for the 2-arg `"standard"` default `!=` form (`tests/test_profiles_python_guards.py`). Behaviour delta: exact-spelling guards, so `Strict` no longer enables brief-contract-gate.
 ## 2026-12-14 -- CE follow-ups (branch `ce/followups`)
