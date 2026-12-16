@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 
 import pytest
 from hook_latency_probe import (
     CEILING_ENV,
     REPO_ROOT,
+    _ceiling_from_baseline,
     ceiling_ms,
     median_dispatch_ms,
     time_dispatch_once,
@@ -65,3 +67,36 @@ def test_a_broken_dispatcher_does_not_pass_as_fast(tmp_path):
     hooks = _copied_hooks(tmp_path, body="#!/usr/bin/env bash\nexit 7\n")
     with pytest.raises(RuntimeError):
         time_dispatch_once(hooks_dir=hooks)
+
+
+@pytest.mark.parametrize("tool", ["Bash", "Edit"])
+def test_bash_and_edit_probe_exit_zero(tool):
+    assert time_dispatch_once(tool=tool) > 0
+
+
+@pytest.mark.serial
+def test_per_tool_slow_handler_is_measured(tmp_path):
+    hooks = _copied_hooks(tmp_path)
+    (hooks / "slow-probe.sh").write_text("#!/usr/bin/env bash\nsleep 0.3\nexit 0\n")
+    registry = hooks / "dispatch-registry.json"
+    data = json.loads(registry.read_text())
+    data["events"]["PreToolUse"].append(
+        {"id": "slow-probe", "file": "slow-probe.sh", "runner": "bash",
+         "tier": "advisory", "matcher": "Bash"})
+    registry.write_text(json.dumps(data))
+    bash_ms = median_dispatch_ms(runs=3, warmups=1, hooks_dir=hooks, tool="Bash")
+    noop_ms = median_dispatch_ms(runs=3, warmups=1, hooks_dir=hooks, tool="NoSuchTool")
+    assert bash_ms - noop_ms >= 200.0
+
+
+@pytest.mark.serial
+@pytest.mark.parametrize("tool", ["Bash", "Edit"])
+def test_tool_dispatch_median_is_under_the_ceiling(tool):
+    median = median_dispatch_ms(tool=tool)
+    assert verdict(median, ceiling_ms(tool=tool)) is None, (tool, median, ceiling_ms(tool=tool))
+
+
+def test_ceiling_rounds_three_times_up_to_50ms():
+    assert _ceiling_from_baseline(300) == 900
+    assert _ceiling_from_baseline(301) == 950
+    assert _ceiling_from_baseline(0.4) == 50
