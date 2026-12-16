@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-16 -- heredoc ask tier (ChaosEngine #855 P1-P4)
+Claude Sonnet 5.5, via plan-implementer. Plan `plan-ce-heredoc-ask`. New `security/heredoc_ask.py` (`heredoc_ask_reason`), `_quoted_heredoc_bodies` in `heredoc.py`, one call at the end of `validate()` (after every deny). The 23 pinned xfails flipped to refusals; new `test_validator_heredoc_ask.py`. Hook-level ask (D1) is a later plan; known misses are listed in the module docstring.
 ## 2026-12-15 -- profile guard declarations (#168, #169)
 Claude Opus 5.5, via plan-implementer. Plans `plan-ce-dod-guarded` (APPROVED 94) and `plan-ce-guard-brief-loop` (APPROVED 92). Declared `dod-stop-gate`, `brief-contract-gate`, `loop-detect` in `GUARDED_HOOKS` and the profile rows; new scanner branch for the 2-arg `"standard"` default `!=` form (`tests/test_profiles_python_guards.py`). Behaviour delta: exact-spelling guards, so `Strict` no longer enables brief-contract-gate.
 ## 2026-12-14 -- CE follow-ups (branch `ce/followups`)
