@@ -14,7 +14,6 @@ Lenses are defined once in .claude/agents/_shared/reviewer-reference.md (`- lens
 State: .claude/hooks/.state/review-risk.json (temp file + rename). stdlib only, py3.9.
 """
 import argparse
-import fnmatch
 import json
 import os
 import re
@@ -24,7 +23,14 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from review_risk_input import InputError, _git, read_plan, read_range  # noqa: E402,F401
+from review_risk_input import (  # noqa: E402,F401
+    DOCS,
+    InputError,
+    _git,
+    _match,
+    read_plan,
+    read_range,
+)
 
 LEVELS = ("low", "medium", "high")
 BUDGETS = {"low": (1, 2), "medium": (1, 3), "high": (2, 3)}
@@ -37,12 +43,7 @@ HARD = ("*/migrations/*", "install.sh", "*/install.sh", "*schema*.json")
 SENSITIVE = (".claude/hooks/*", ".claude/settings*", ".claude/agents/*", "src/claudekit/security/*")
 CONTRACT = ("src/claudekit/cli/*", "pyproject.toml", ".claude/skills-registry.json",
             ".claude/model-policy.json")
-DOCS = ("*.md", "docs/*", ".ai/*", ".claude/plans/*")
 CAP_NOTE = "NOTE: rounds 4-5 only if the owner raises CK_REVIEW_ROUND_CAP."
-
-
-def _match(path, patterns):
-    return any(fnmatch.fnmatch(path, p) or fnmatch.fnmatch("/" + path, p) for p in patterns)
 
 
 def signals_for(files, added):
