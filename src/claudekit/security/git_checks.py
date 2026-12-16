@@ -48,8 +48,10 @@ def _git_restore_violation(command: str) -> bool:
 # word and a credential URL. Quotes are not parsed. Each regex runs once per piece and the URL
 # regexes start with the literal `://`, so the cost is linear. A secret in a variable or a bare
 # user name with no known token prefix is not seen (speed bump, not a sandbox). The reason is
-# a fixed string: nothing from the command is ever echoed. Kept in this file, not a sibling
-# module, because the differential gate and the vendored copy load this file on its own.
+# a fixed string: nothing from the command is ever echoed. It lives in this module because it
+# is a git-command check about command text, not file content. Nothing requires one file: the
+# fail-open gates load the module with its siblings and the vendored copy ships the whole
+# package (tests/test_validator_loaders.py).
 _CRED_SEPARATORS = re.compile(r"[;&|\n]")
 _CRED_CONTINUATION = re.compile(r"\\\r?\n")  # shell line continuation: backslash + newline
 _CRED_GIT_WORD = re.compile(r"(?:^|[\s/('\"])git(?=\s)")
