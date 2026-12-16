@@ -3,8 +3,10 @@
 
 Counts calls keyed by (tool_name, sha256 of the normalised tool_input) over the last 20
 calls of the session. The 3rd identical call in the window emits one additionalContext
-line ("same call repeated 3 times: change approach"); at most one advisory per key.
-State: .claude/runtime/loop-detect-<session>.json (<=20 calls, <=50 advised keys),
+line ("same call repeated 3 times: change approach"); while the loop persists it is advised
+again every 6 calls, at most 3 times per key.
+State: .claude/runtime/loop-detect-<session>.json (<=20 calls, <=50 advised keys, `n` total
+calls, `adv` {key: [n at last advice, times advised]}),
 updated under atomic_io.locked_update when installed (2 s wait, then skipped).
 Never blocks (always exit 0), fail-open on any error, silent under ECC_HOOK_PROFILE=minimal.
 Owner wiring: a PostToolUse row, matcher "", running this file.
@@ -20,6 +22,8 @@ import sys
 WINDOW = 20
 THRESHOLD = 3
 MAX_ADVISED = 50
+MAX_ADVICES = 3
+REPEAT_GAP = 6
 ADVICE = "loop-detect: same call repeated 3 times: change approach."
 
 
@@ -40,10 +44,25 @@ def _state_from_text(text):
         calls, advised = state.get("calls"), state.get("advised")
         if isinstance(calls, list) and isinstance(advised, list):
             return {"calls": [str(c) for c in calls][-WINDOW:],
-                    "advised": [str(a) for a in advised][-MAX_ADVISED:]}
+                    "advised": [str(a) for a in advised][-MAX_ADVISED:],
+                    "n": _int(state.get("n")), "adv": _adv(state.get("adv"))}
     except (TypeError, ValueError, AttributeError):
         pass
-    return {"calls": [], "advised": []}
+    return {"calls": [], "advised": [], "n": 0, "adv": {}}
+
+
+def _int(value):
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def _adv(value):
+    out = {}
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if (isinstance(item, list) and len(item) == 2
+                    and all(isinstance(x, int) and not isinstance(x, bool) for x in item)):
+                out[str(key)] = item
+    return out
 
 
 def _load(path):
@@ -80,10 +99,28 @@ def _lock_timeout():
 def _step(state, key):
     """Record `key` in `state`; return the advice or None."""
     state["calls"] = (state["calls"] + [key])[-WINDOW:]
-    if state["calls"].count(key) >= THRESHOLD and key not in state["advised"]:
+    state["n"] = n = state.get("n", 0) + 1
+    adv = state.setdefault("adv", {})
+    count = state["calls"].count(key)
+    if count < THRESHOLD:
+        return None  # the loop must be live; a broken loop is never advised
+    if key not in adv:
+        adv[key] = [n, 1]
+        if key in state["advised"]:
+            return None  # migrated from an old state file: already advised once
         state["advised"] = (state["advised"] + [key])[-MAX_ADVISED:]
-        return ADVICE
-    return None
+        note = ADVICE
+    else:
+        last, times = adv[key]
+        if times >= MAX_ADVICES or n - last < REPEAT_GAP:
+            return None
+        adv[key] = [n, times + 1]
+        note = ("loop-detect: same call repeated %d times in the last %d calls (reminder %d "
+                "of 2): stop repeating it and change approach." % (count, WINDOW, times))
+    if len(adv) > MAX_ADVISED:
+        for old in sorted(adv, key=lambda k: adv[k][0])[:len(adv) - MAX_ADVISED]:
+            del adv[old]
+    return note
 
 
 def advise(payload):
