@@ -168,6 +168,11 @@ file-guard-gate is a separate decision and is not part of this hook set.
 `dod-stop-gate.py` is a Stop hook. Four checks run over the main-session transcript tail; their
 findings are joined into ONE combined message.
 
+Modules: the gate holds the verdict and the transcript scan; `dod_cmd` command text;
+`dod_paths` edit paths; `dod_report` message wording; `dod_loaders` sibling loads;
+`dod_checks` extra checks. Verdict-bearing code stays in the gate because the mutant
+tests anchor on it.
+
 **Verification (always on).** Blocks session end ONCE (exit 2) when code files were edited and
 no passing verification followed. An edit is an Edit/Write/MultiEdit/NotebookEdit on a code-extension
 path, or a Bash call that visibly writes a named code file (redirect, `tee`, `sed -i`, `cp`/`mv`,

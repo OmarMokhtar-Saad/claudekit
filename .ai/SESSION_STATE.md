@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-16 -- dod-stop-gate split (branch `refactor/dod-gate-split`).**
+Plan `plan-dod-gate-split`: gate 299 -> 220 lines via `dod_paths`, `dod_report`, `dod_loaders`; no behaviour change; copy lists glob `dod_*.py`.
+
 **2026-12-16 -- dod-stop checks (branch `feat/ce-dod-stop`).**
 Plan `plan-ce-dod-stop-checks` (APPROVED 92). `dod_checks.py` adds review/delivery/learning checks to `dod-stop-gate.py`; one message for all findings; warn/advisory output is now a stdout `systemMessage`. Env modes `CK_DOD_REVIEW|DELIVERY` (warn), `CK_DOD_LEARNING` (off). PostToolUse reflection-gate wiring (D4) still open.
 

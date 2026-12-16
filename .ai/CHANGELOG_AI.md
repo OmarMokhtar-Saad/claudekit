@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-16 -- dod-stop-gate split (branch `refactor/dod-gate-split`)
+Claude Sonnet 5.5, via plan-implementer. Plan `plan-dod-gate-split`. Edit-path detection, message wording and sibling loading moved byte-for-byte into `dod_paths.py`, `dod_report.py`, `dod_loaders.py`; gate 299 -> 220 lines, no behaviour change (golden outputs identical), mutant anchors preserved. Mutant/config copy lists now glob `dod_*.py`; `tests/test_dod_gate_split.py` pins it.
 ## 2026-12-16 -- dod-stop checks (branch `feat/ce-dod-stop`)
 Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-dod-stop-checks.md`. New `dod_checks.py` helper, `dod_cmd.command_words`, gate composes verification + review/delivery/learning findings; tests `test_dod_stop_gate_{review,delivery,aggregate,learning}.py`. Deviation: review and delivery cannot both fire (push after the last edit vs none after it), so ordering tests use review + learning.
 ## 2026-12-16 -- heredoc ask tier (ChaosEngine #855 P1-P4)

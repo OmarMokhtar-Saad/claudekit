@@ -13,8 +13,8 @@ reviewer receipt passed; 3. the latest receipt of any kind failed -> block; 4. e
 FAIL OPEN by design (deliberate deviation from hard rule 2, owner decision 1): any internal
 error, unreadable transcript, deadline overrun, `stop_hook_active` or the `minimal` profile
 exits 0, so a broken gate can never trap a session at Stop. Wired as a direct Stop entry in settings.json; see README.md.
+Helper modules (imported): dod_cmd, dod_checks, dod_paths, dod_report, dod_loaders.
 """
-import importlib.util
 import json
 import os
 import re
@@ -25,18 +25,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dod_checks  # noqa: E402
 import dod_cmd  # noqa: E402
+import dod_loaders  # noqa: E402
+import dod_paths  # noqa: E402
+import dod_report  # noqa: E402
 
 # Tail window: a window can only LOSE an old edit (missed block, fail-open direction); it
 # cannot invent one, since every receipt for an in-window edit is also in the window.
 TAIL_BYTES = 8 * 1024 * 1024                                          # M6
 DEADLINE_S = 5.0
-EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 AGENT_TOOLS = ("Agent", "Task")  # keep in sync with AGENT_TOOLS in dod_checks.py
 VERIFIER_AGENTS = ("verifier", "reviewer", "code-reviewer")
-CODE_EXT = (".py", ".sh", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt",
-            ".swift", ".rb", ".c", ".cc", ".cpp", ".h", ".cs", ".gd", ".ipynb",
-            ".php", ".kts", ".vue", ".svelte", ".dart", ".lua", ".scala", ".ex")
-IGNORED_PARTS = ("/.claude/plans/", "/changelog.d/")
 # Must equal delegation-report.py's TEST_RUN.pattern (pinned by a parity test).
 TEST_RUN = re.compile(
     r"(^|[\s;&|(])("
@@ -48,8 +46,6 @@ TEST_RUN = re.compile(
     r"deno\s+test|ctest"
     r")\b")
 LINT_RUN = re.compile(r"(^|[\s;&|(])(ruff\s+check|mypy|shellcheck|tsc|eslint)\b")
-ADVISORY = ("dod-stop-gate: context at or above CK_CONTEXT_WARN; "
-            "Stop block downgraded to advisory")
 
 
 def read_tail(path, tail_bytes=TAIL_BYTES):
@@ -92,29 +88,6 @@ def _stop_active(payload):
             continue
         return True
     return False
-
-
-def _code_path(path):
-    """`path` when it is a code file outside the ignored trees (relative paths included)."""
-    if not isinstance(path, str) or not path.lower().endswith(CODE_EXT):
-        return None
-    if any(part in "/" + path for part in IGNORED_PARTS):
-        return None
-    return path
-
-
-def _edit_path(name, tool_input):
-    if name not in EDIT_TOOLS or not isinstance(tool_input, dict):
-        return None
-    return _code_path(tool_input.get("file_path") or tool_input.get("notebook_path"))
-
-
-def _bash_edit_path(name, tool_input):
-    """Last code path a Bash command visibly writes (sed -i, redirect, tee, cp...), or None."""
-    if name != "Bash" or not isinstance(tool_input, dict):
-        return None
-    paths = [p for p in dod_cmd.shell_written_paths(tool_input.get("command")) if _code_path(p)]
-    return paths[-1] if paths else None
 
 
 def _receipt_kind(name, tool_input, test_cmds=(), writes=False):
@@ -167,11 +140,11 @@ def _scan(lines, clock, start, test_cmds=()):
             if kind == "tool_use" and ident not in seen:
                 seen.add(ident)
                 name, tool_input = block.get("name"), block.get("input")
-                path = _edit_path(name, tool_input)
+                path = dod_paths.edit_path(name, tool_input)
                 if path:
                     edits.append((seq, path, ident))
                 else:
-                    wp = _bash_edit_path(name, tool_input)
+                    wp = dod_paths.bash_edit_path(name, tool_input)
                     receipt = _receipt_kind(name, tool_input, test_cmds, bool(wp))
                     if wp:  # a failed receipt must not hide the edit that really happened
                         edits.append((seq, wp, None if receipt else ident))
@@ -217,74 +190,22 @@ def decide(payload, env, read_lines, context_hot, clock):
     test_failed = bool(tests) and tests[-1][1] in failed                   # M9, M10 (latest test)
     verify_msg = None
     if not after or latest_failed or test_failed:                          # M8 (block verdict)
-        if test_failed:
-            why = "the latest test run failed (a later lint or reviewer pass does not clear it)"
-        elif after:
-            why = "the last verification run failed"
-        else:
-            why = "no verification ran after the last edit"
-        files = len({e[1] for e in edits})
-        verify_msg = ("dod-stop-gate: code files were edited this session (%d files, last: %s) "
-                      "and %s. Run the tests/lint, or say why not and stop again - this blocks "
-                      "once." % (files, edits[-1][1], why))
+        verify_msg = dod_report.verify_message(edits, bool(after), test_failed)
     try:
         blocks, warns = dod_checks.evaluate(edits, events, failed, env,
-                                            payload.get("session_id"), _load_reflection)
+                                            payload.get("session_id"), dod_loaders.load_reflection)
     except Exception:
         blocks, warns = [], []
     if verify_msg or blocks:
         if context_hot(path):                                              # M7
-            return 0, ADVISORY + "".join("; " + f for f in blocks + warns)
-    return _compose(verify_msg, blocks, warns)
-
-
-def _compose(verify_msg, blocks, warns):
-    """(exit_code, message) from the verification sentence and the new check findings."""
-    tail = "\nAlso (warning): " + "; ".join(warns) if warns else ""
-    if verify_msg:
-        return 2, verify_msg + "".join("\n- " + b for b in blocks) + tail
-    if blocks:
-        return 2, ("dod-stop-gate: " + "; ".join(blocks)
-                   + ". Fix it, or say why not and stop again - this blocks once." + tail)
-    if warns:
-        return 0, "dod-stop-gate (advisory): " + "; ".join(warns)
-    return 0, ""
-
-
-def _context_at_warn_line(path):
-    """True when context is at/above CK_CONTEXT_WARN (G-010). Never raises."""
-    try:
-        script = Path(__file__).resolve().parent / "context-budget-gate.py"
-        spec = importlib.util.spec_from_file_location("_ck_context_budget", script)
-        if spec is None or spec.loader is None:
-            return False
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        size = mod._context_size(path)
-        return size is not None and size >= mod._threshold("CK_CONTEXT_WARN", mod.DEFAULT_WARN)
-    except Exception:
-        return False
-
-
-def _load_reflection():
-    """The sibling reflection.py module (learning check only), or None. Never raises."""
-    try:
-        script = Path(__file__).resolve().parent / "reflection.py"
-        spec = importlib.util.spec_from_file_location("_ck_reflection", script)
-        if spec is None or spec.loader is None:
-            return None
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules["_ck_reflection"] = mod
-        spec.loader.exec_module(mod)
-        return mod
-    except Exception:
-        return None
+            return 0, dod_report.advisory(blocks, warns)
+    return dod_report.compose(verify_msg, blocks, warns)
 
 
 def main():
     try:
         payload = json.loads(sys.stdin.read())
-        code, message = decide(payload, os.environ, read_tail, _context_at_warn_line,
+        code, message = decide(payload, os.environ, read_tail, dod_loaders.context_at_warn_line,
                                time.monotonic)
         if message and code == 2:
             sys.stderr.write(message + "\n")

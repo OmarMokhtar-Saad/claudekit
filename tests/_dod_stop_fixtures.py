@@ -113,12 +113,12 @@ def red(directory, extra=()):
 
 
 def mutant_hook(directory, old, new):
-    """Copy the hook (and its sibling context-budget-gate.py) with `old` -> `new` applied."""
+    """Copy the hook (and its sibling modules) with `old` -> `new` applied."""
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     shutil.copy(HOOKS / "context-budget-gate.py", directory)
-    shutil.copy(HOOKS / "dod_cmd.py", directory)
-    shutil.copy(HOOKS / "dod_checks.py", directory)
+    for sibling in HOOKS.glob("dod_*.py"):
+        shutil.copy(sibling, directory)
     shutil.copy(HOOKS / "reflection.py", directory)
     src = HOOK.read_text(encoding="utf-8")
     assert src.count(old) == 1, "mutant anchor drifted: %r" % old
