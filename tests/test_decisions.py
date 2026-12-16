@@ -159,3 +159,32 @@ def test_cli_match_flag_text_unchanged(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr("sys.argv", ["ck", *base, "match", "--text", "merge main"])
     assert m.main() == 0
     assert "D-001" in capsys.readouterr().out
+
+
+def test_cli_match_takes_several_unquoted_words(tmp_path, capsys, monkeypatch):
+    m, base = _cli_store(tmp_path, monkeypatch)
+    capsys.readouterr()
+    monkeypatch.setattr("sys.argv", ["ck", *base, "match", "main", "merge"])
+    assert m.main() == 0
+    assert "D-001" in capsys.readouterr().out
+
+
+def test_cli_match_words_then_json_flag(tmp_path, capsys, monkeypatch):
+    import json
+
+    m, base = _cli_store(tmp_path, monkeypatch)
+    capsys.readouterr()
+    monkeypatch.setattr("sys.argv", ["ck", *base, "match", "main", "merge", "--json"])
+    assert m.main() == 0
+    assert json.loads(capsys.readouterr().out)[0]["id"] == "D-001"
+
+
+def test_cli_extra_words_are_refused_for_other_actions(tmp_path, capsys, monkeypatch):
+    m, base = _cli_store(tmp_path, monkeypatch)
+    capsys.readouterr()
+    monkeypatch.setattr("sys.argv", ["ck", *base, "drop", "D-001", "stray", "--reason", "x"])
+    assert m.main() == 1
+    assert "unexpected extra argument" in capsys.readouterr().err
+    monkeypatch.setattr("sys.argv", ["ck", *base, "list"])
+    assert m.main() == 0
+    assert "D-001\tactive" in capsys.readouterr().out

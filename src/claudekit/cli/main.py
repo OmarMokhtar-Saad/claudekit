@@ -2512,6 +2512,9 @@ def cmd_decide(args):
     extra = dict(why=args.why or "", not_allowed=args.not_allowed or "",
                  applies=csv(args.applies) or None, guard_paths=csv(args.paths),
                  guard_keywords=csv(args.keywords))
+    if args.words and args.action != "match":
+        err(f"decide {args.action}: unexpected extra argument(s): {' '.join(args.words)}")
+        return 1
     try:
         if args.action == "add":
             base = gstore if args.scope == "global" else store
@@ -2533,7 +2536,7 @@ def cmd_decide(args):
                 for r in dec.load_store(st):
                     print(f"{r['id']}\t{r['status']}\t{r['title']}")
         elif args.action == "match":
-            text = args.text or args.id or ""
+            text = args.text or " ".join(w for w in [args.id, *args.words] if w)
             if not (args.path or text):
                 err("decide match: give --text/<text> or --path")
                 return 1
@@ -3340,6 +3343,7 @@ def main():
     p.add_argument("action", choices=["add", "supersede", "drop", "note", "list", "match",
                                       "index", "check", "backfill"])
     p.add_argument("id", nargs="?", help="Rule id (supersede, drop, note)")
+    p.add_argument("words", nargs="*", help="match: more text words (joined with the first)")
     p.add_argument("--store", help="Project store (default .ai/decisions)")
     p.add_argument("--global-store", dest="global_store", help="Global store dir")
     p.add_argument("--scope", choices=["global", "project"],

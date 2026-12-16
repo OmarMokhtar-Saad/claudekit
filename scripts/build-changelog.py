@@ -5,12 +5,13 @@
     build-changelog.py --release    move every file into CHANGELOG.md [Unreleased], then delete it
     build-changelog.py --released   fail while any file is left in changelog.d/ (used by release.yml)
 
-Stdlib only. Exit 0 ok, 1 failure (ERROR lines on stderr), 2 usage error.
+Stdlib only. --root must be an existing directory (exit 2 otherwise). Exit 0 ok, 1 failure (ERROR lines on stderr), 2 usage error.
 """
 
 import argparse
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 from typing import List, NamedTuple, Optional, Sequence, Tuple
@@ -18,6 +19,7 @@ from typing import List, NamedTuple, Optional, Sequence, Tuple
 FOLDER = "changelog.d"
 README = "README.md"
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*\.md")
+CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 FENCE = "```"
 UNRELEASED = "## [Unreleased]"
 TEMP_NAME = ".CHANGELOG.md.tmp"
@@ -42,22 +44,24 @@ def _body_errors(body: List[str]) -> List[str]:
     errors: List[str] = []
     if not body:
         return ["no bullet after the title"]
-    fences = 0
+    in_fence = False
     for index, line in enumerate(body):
         number = index + 2
         if line.startswith("- "):
             continue
         if line.strip() == "":
-            errors.append(f"line {number}: blank line inside the body")
+            if not in_fence:
+                errors.append(f"line {number}: blank line inside the body")
         elif line.startswith("  ") and index > 0:
-            fences += _is_fence(line)
+            if _is_fence(line):
+                in_fence = not in_fence
         elif line.startswith("#"):
             errors.append(f"line {number}: extra heading")
         else:
             errors.append(f"line {number}: text must be a '- ' bullet or indented two spaces")
     if body[0].startswith("- ") is False:
         errors.append("the body must start with a '- ' bullet")
-    if fences % 2:
+    if in_fence:
         errors.append("unbalanced code fence")
     return errors
 
@@ -71,6 +75,10 @@ def parse(name: str, raw: bytes) -> Tuple[Optional[Fragment], List[str]]:
     text = text.replace("\r\n", "\n")
     if "\r" in text:
         return None, ["stray carriage return"]
+    found = CONTROL_RE.search(text)
+    if found:
+        line_no = text.count("\n", 0, found.start()) + 1
+        return None, [f"control character U+{ord(found.group()):04X} on line {line_no}"]
     lines = text.split("\n")
     while lines and lines[-1].strip() == "":
         lines.pop()
@@ -161,7 +169,7 @@ def _contains(lines: List[str], needle: List[str]) -> bool:
 def _place(lines: List[str], frag: Fragment, msgs: List[Tuple[str, str]]) -> None:
     """Insert one fragment into [Unreleased] of `lines` (in place), or skip or warn."""
     start, end, sections = _unreleased(lines)
-    same = [s for s in sections if s[0] == frag.title]
+    same = [s for s in sections if s[0].casefold() == frag.title.casefold()]
     pool = [line for _, a, b in same for line in lines[a + 1:b]]
     if any(_contains(lines[a + 1:b], frag.body) for _, a, b in same):
         msgs.append(("out", f"SKIP {frag.name}: already in [Unreleased]"))
@@ -203,6 +211,8 @@ def write_atomic(path: Path, text: str) -> None:
     tmp = path.with_name(TEMP_NAME)
     try:
         tmp.write_bytes(text.encode("utf-8"))
+        if path.exists():
+            shutil.copymode(path, tmp)
         os.replace(tmp, path)
     except OSError:
         tmp.unlink(missing_ok=True)
@@ -225,12 +235,26 @@ def _released(folder: Path) -> int:
     return _fail(errors)
 
 
+def _refuse_unsafe_target(target: Path) -> None:
+    """Never replace a CHANGELOG.md that a swap of the directory entry would damage."""
+    if target.is_symlink():
+        raise ChangelogError("CHANGELOG.md is a symlink; refusing to replace it")
+    if not target.exists():
+        return
+    info = target.stat()
+    if not info.st_mode & 0o200:
+        raise ChangelogError("CHANGELOG.md is read-only; refusing to replace it")
+    if info.st_nlink > 1:
+        raise ChangelogError("CHANGELOG.md has several hard links; refusing to replace it")
+
+
 def _release(root: Path, fragments: List[Fragment]) -> int:
     if not fragments:
         print("Nothing to release.")
         return 0
     target = root / "CHANGELOG.md"
     try:
+        _refuse_unsafe_target(target)
         new_text, msgs = merge(target.read_bytes().decode("utf-8", "strict"), fragments)
         write_atomic(target, new_text)
     except (ChangelogError, OSError, UnicodeDecodeError) as exc:
@@ -256,6 +280,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for flag in ("check", "release", "released"):
         mode.add_argument(f"--{flag}", dest="mode", action="store_const", const=flag)
     args = parser.parse_args(argv)
+    if not args.root.is_dir():
+        parser.error(f"--root {args.root} is not a directory")
     folder = args.root / FOLDER
     if args.mode == "released":
         return _released(folder)
