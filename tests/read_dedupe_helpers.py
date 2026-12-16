@@ -16,6 +16,7 @@ def run_hook(tmp_path, tool, tool_input, session="s1", hook=None, env=None, raw=
         {"session_id": session, "tool_name": tool, "tool_input": tool_input})
     full_env = dict(os.environ)
     full_env.pop("CK_NO_READ_DEDUPE", None)
+    full_env["ECC_HOOK_PROFILE"] = "standard"
     full_env["CLAUDE_PROJECT_DIR"] = str(tmp_path)
     full_env.update(env or {})
     return subprocess.run([sys.executable, str(hook or HOOK)], input=payload,
@@ -57,6 +58,11 @@ def state_rows(tmp_path, path, session="s1"):
     state_file = tmp_path / ".claude" / "hooks" / ".state" / ("read-dedupe-%s.json" % session)
     data = json.loads(state_file.read_text(encoding="utf-8"))
     return data["paths"][os.path.normpath(path)]["rows"]
+
+
+def state_json(tmp_path, session="s1"):
+    state_file = tmp_path / ".claude" / "hooks" / ".state" / ("read-dedupe-%s.json" % session)
+    return json.loads(state_file.read_text(encoding="utf-8"))
 
 
 def hints(tmp_path, calls, session="s1", hook=None):

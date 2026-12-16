@@ -13,15 +13,19 @@ State is one JSON file per session in .claude/hooks/.state/ (git-ignored), writt
 DELIVERY: `hookSpecificOutput.additionalContext` JSON on stdout (the only PostToolUse form the
 model sees). Run it DIRECTLY from settings.json, not via dispatch.sh (which prefixes output).
 
-Advisory: exit 0 always, nothing on stderr, fails open. `CK_NO_READ_DEDUPE=1` silences it.
+Each Read stores a file signature (mtime, size); a changed signature resets that file's
+count (Bash edits, git checkout). Advisory: exit 0 always, nothing on stderr, fails open.
+`CK_NO_READ_DEDUPE=1` and `ECC_HOOK_PROFILE=minimal` silence it.
 Wired in settings.json as a PostToolUse trial (matcher Read|Edit|Write|MultiEdit|NotebookEdit,
 timeout 5 s). stdlib only, py3.9.
 """
 
+import hashlib
 import importlib.util
 import json
 import os
 import sys
+import time
 
 THRESHOLD = 2
 EVERY = 3
@@ -30,11 +34,38 @@ DEFAULT_LIMIT = 2000
 MAX_PATHS = 200
 READ_TOOLS = frozenset(("Read",))
 WRITE_TOOLS = frozenset(("Edit", "Write", "MultiEdit", "NotebookEdit"))
+PRUNE_DAYS = 14
+PRUNE_MAX = 100
 
 
 def _safe(value):
-    text = "".join(ch for ch in str(value or "") if ch.isalnum() or ch in "-_.")[:64]
+    raw = str(value or "")
+    text = "".join(ch for ch in raw if ch.isalnum() or ch in "-_.")[:64]
+    if raw and text != raw:  # a character was dropped or the id was cut: keep ids distinct
+        digest = hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest()[:8]
+        return (text or "nosession") + "-" + digest
     return text or "nosession"
+
+
+def _prune(state_dir, keep):
+    """Delete read-dedupe state files older than PRUNE_DAYS (max PRUNE_MAX); fail open."""
+    try:
+        cutoff = time.time() - PRUNE_DAYS * 86400
+        removed = 0
+        for name in os.listdir(state_dir):
+            if removed >= PRUNE_MAX:
+                break
+            full = os.path.join(state_dir, name)
+            if not name.startswith("read-dedupe-") or full == keep:
+                continue
+            try:
+                if os.stat(full).st_mtime < cutoff:
+                    os.unlink(full)
+                    removed += 1
+            except OSError:
+                continue
+    except OSError:
+        pass
 
 
 def _norm(tool_input):
@@ -136,7 +167,7 @@ def _count_overlaps(rows, start, end):
     return total
 
 
-def observe(state, kind, key, rng):
+def observe(state, kind, key, rng, sig=None):
     """Update `state` in place for one call; return the hint text, or "" for none."""
     paths = state["paths"]
     if kind == "write":
@@ -144,6 +175,11 @@ def observe(state, kind, key, rng):
         return ""
     start, end = rng
     entry = _entry(paths, key)
+    old_sig = entry.get("sig")
+    if sig is not None and isinstance(old_sig, list) and old_sig != sig:
+        entry.update({"reads": 0, "q": 0, "rows": []})  # file changed on disk since last Read
+    if sig is not None:
+        entry["sig"] = sig
     entry["reads"] += 1
     if _count_overlaps(entry["rows"], start, end) >= THRESHOLD:
         entry["q"] += 1
@@ -179,6 +215,17 @@ def _failed(payload):
     return isinstance(resp, str) and resp.startswith(_FAILED_PREFIXES)
 
 
+def _signature(payload, key):
+    """[st_mtime_ns, st_size] of the file, or None on any error (never clears)."""
+    try:
+        cwd = payload.get("cwd")
+        base = cwd if isinstance(cwd, str) and cwd else os.getcwd()
+        st = os.stat(os.path.join(base, key))
+        return [st.st_mtime_ns, st.st_size]
+    except (OSError, ValueError):
+        return None
+
+
 def _classify(payload):
     tool = payload.get("tool_name")
     tool_input = payload.get("tool_input")
@@ -192,7 +239,7 @@ def _classify(payload):
     if tool in READ_TOOLS:
         if _failed(payload):
             return None
-        return "read", key, _range(tool_input)
+        return "read", key, _range(tool_input), _signature(payload, key)
     return None
 
 
@@ -224,6 +271,8 @@ def _record(path, call):
 def main():
     if os.environ.get("CK_NO_READ_DEDUPE") == "1":
         return 0
+    if os.environ.get("ECC_HOOK_PROFILE") == "minimal":
+        return 0
     try:
         payload = json.loads(sys.stdin.read())
         if not isinstance(payload, dict):
@@ -233,6 +282,8 @@ def main():
             return 0
         session = _safe(payload.get("session_id"))
         path = _state_path(session)
+        if not os.path.exists(path):
+            _prune(os.path.dirname(path), path)
         note = _record(path, call)
         if note:
             _emit(note)
