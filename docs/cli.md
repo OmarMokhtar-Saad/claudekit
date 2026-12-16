@@ -29,7 +29,9 @@ claudekit init . --force                  # Overwrite existing installation
 | `--force` | Overwrite existing installation |
 
 `install.sh` takes a per-project lock (`.claude.install.lock`) and refuses a second
-concurrent install. If it names a pid that is gone, run `rm -rf .claude.install.lock`
+concurrent install. A lock whose pid is gone, or now belongs to a different process
+(a reused pid), is taken over automatically on Linux and macOS. For a lock written by an
+older installer that names a pid that is gone, run `rm -rf .claude.install.lock`
 (and `.claude.install.lock.takeover` if present) in the project.
 
 ### `claudekit doctor`
