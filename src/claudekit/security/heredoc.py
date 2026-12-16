@@ -88,3 +88,33 @@ def _strip_quoted_heredoc_bodies(command: str) -> str:
     if pending:
         return command
     return "\n".join(out)
+
+
+def _quoted_heredoc_bodies(command: str) -> List[Tuple[str, str]]:
+    """`(opener_line, body_text)` per QUOTED heredoc, in order, for the ask analyzer.
+
+    Same loop shape as `_strip_quoted_heredoc_bodies`. An unterminated heredoc returns
+    `[]`: the command is malformed and the existing parser already fails it closed.
+    """
+    if "<<" not in command:
+        return []
+    out: List[Tuple[str, str]] = []
+    pending: List[Tuple[str, bool]] = []
+    opener = ""
+    body: List[str] = []
+    for line in command.split("\n"):
+        if pending:
+            delim, strip_tabs = pending[0]
+            candidate = line.lstrip("\t") if strip_tabs else line
+            if candidate.rstrip("\r") == delim:
+                pending.pop(0)
+                out.append((opener, "\n".join(body)))
+                body = []
+            else:
+                body.append(line)
+            continue
+        opener = line
+        pending = _quoted_heredoc_delimiters(line)
+    if pending:
+        return []
+    return out

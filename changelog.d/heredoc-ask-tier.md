@@ -1,0 +1,2 @@
+### Changed
+- Command validator: a heredoc or here-string that feeds an interpreter is now refused with `Needs confirmation (...)`: shells (`bash <<'EOF'`, `cat <<'EOF' | sh`), `source`/`.` reading stdin, and python/node/ruby/perl heredocs whose body names a destructive call. Benign `python3 - <<'PY'` is unaffected. Denylist speed bump, not a sandbox: `xargs bash`, `eval "$(cat <<'EOF'...)"` and unquoted interpreter heredocs are not covered.

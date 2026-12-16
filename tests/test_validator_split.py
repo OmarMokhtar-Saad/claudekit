@@ -19,7 +19,7 @@ HOMES = {
     "_split_unquoted_newlines": shell_parse, "_strip_adjacent_fds": shell_parse,
     "_expansion_stripped_base": shell_parse,
 }
-SIBLINGS = ["command_rules", "git_checks", "shell_parse", "heredoc"]
+SIBLINGS = ["command_rules", "git_checks", "shell_parse", "heredoc", "heredoc_ask"]
 
 
 @pytest.mark.parametrize("name", sorted(HOMES))
