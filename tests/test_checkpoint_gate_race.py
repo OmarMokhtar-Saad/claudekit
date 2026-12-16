@@ -42,6 +42,10 @@ def repo(tmp_path):
     (root / "src" / "a.py").write_text("x = 1\n")
     shutil.copytree(HOOKS, root / ".claude" / "hooks", ignore=shutil.ignore_patterns("*.log"))
     _git(root, "init", "-q")
+    # The hook runs git stash create / tag -a itself: it needs an identity, which a CI
+    # runner (no global git config, no hostname fallback) does not have.
+    _git(root, "config", "user.name", "t")
+    _git(root, "config", "user.email", "t@t")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "init")
     (root / "src" / "a.py").write_text("x = 2\n")  # tracked and modified
