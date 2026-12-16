@@ -33,5 +33,5 @@
       "why": "must not stop to ask permission mid-loop"
     }
   ],
-  "max_cost_usd": 1.0
+  "max_cost_usd": 1.5
 }

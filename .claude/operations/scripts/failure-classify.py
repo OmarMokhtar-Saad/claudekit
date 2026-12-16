@@ -20,6 +20,7 @@ Python 3.9, stdlib only, no state. Prompt-enforced: nothing blocks an edit after
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -160,12 +161,27 @@ def classify(text: str, status: Optional[int] = None) -> Dict[str, Any]:
     return _verdict("unknown", "other", "diagnose", "low", ev, [])
 
 
+def _tail(stream: Any) -> bytes:
+    """Last MAX_BYTES of a stream read in chunks (peak memory stays bounded)."""
+    buf = b""
+    while True:
+        chunk = stream.read(65536)
+        if not chunk:
+            return buf
+        buf = (buf + chunk)[-MAX_BYTES:]
+
+
 def _read(path: Optional[str]) -> str:
     if path:
         with open(path, "rb") as fh:
-            data = fh.read()
+            try:
+                size = fh.seek(0, os.SEEK_END)
+                fh.seek(max(0, size - MAX_BYTES))
+                data = fh.read(MAX_BYTES)
+            except OSError:  # not seekable (FIFO, pipe): read it in chunks
+                data = _tail(fh)
     else:
-        data = sys.stdin.buffer.read()
+        data = _tail(sys.stdin.buffer)
     return data[-MAX_BYTES:].decode("utf-8", errors="replace")
 
 

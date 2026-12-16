@@ -2,13 +2,21 @@
 
 Sibling of review-risk.py (which re-exports these names). stdlib only, py3.9.
 """
+import fnmatch
 import re
 import subprocess
 from pathlib import Path
 
+DOCS = ("*.md", "docs/*", ".ai/*", ".claude/plans/*")
+MAX_PATHSPECS = 2000  # one git call keeps rename pairs together and argv far under ARG_MAX
+
 
 class InputError(Exception):
     pass
+
+
+def _match(path, patterns):
+    return any(fnmatch.fnmatch(path, p) or fnmatch.fnmatch("/" + path, p) for p in patterns)
 
 
 def _git(*args):
@@ -32,12 +40,22 @@ def _name_status(raw):
     return files
 
 
+def _added(out):
+    return [ln[1:] for ln in out.splitlines() if ln.startswith("+") and not ln.startswith("+++")]
+
+
 def read_range(rng):
+    """Changed paths and the added lines of non-docs paths (docs prose is no keyword hit)."""
     if not rng or rng.startswith("-"):
         raise InputError("bad range %r" % rng)
     files = _name_status(_git("diff", "--name-status", "-z", rng, "--"))
-    added = [ln[1:] for ln in _git("diff", "-U0", rng, "--").splitlines()
-             if ln.startswith("+") and not ln.startswith("+++")]
+    code = [p for p, _ in files if not _match(p, DOCS)]
+    added: list = []
+    if 0 < len(code) <= MAX_PATHSPECS:
+        # :(top,literal): --name-status prints repo-root paths, a plain pathspec is cwd-relative
+        added = _added(_git("diff", "-U0", rng, "--", *[":(top,literal)" + p for p in code]))
+    elif code:  # too many paths for one call: keep the unfiltered diff (more keyword hits)
+        added = _added(_git("diff", "-U0", rng, "--"))
     return files, added
 
 

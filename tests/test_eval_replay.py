@@ -339,9 +339,13 @@ class OracleAndCiWiring(unittest.TestCase):
 
     def test_new_definitions_load_and_dry_run(self):
         defs = {d["id"]: d for d in RE.load_definitions()}
-        for eid in ("multi-step-refactor", "long-horizon-loop", "oracle-solution-check"):
+        # long-horizon-loop costs ~$1.05 on plain main (2026-12-16 baseline), so the
+        # owner raised its budget to 1.5; the others stay capped at 1.0.
+        caps = {"multi-step-refactor": 1.0, "long-horizon-loop": 1.5,
+                "oracle-solution-check": 1.0}
+        for eid, cap in caps.items():
             self.assertIn(eid, defs)
-            self.assertLessEqual(defs[eid]["max_cost_usd"], 1.0)
+            self.assertLessEqual(defs[eid]["max_cost_usd"], cap)
         result = subprocess.run([sys.executable, RUNNER, "--dry-run"],
                                 capture_output=True, text=True, cwd=ROOT, timeout=300)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
