@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import warnings
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -135,13 +136,30 @@ def classify_command(line: str) -> Optional[str]:
     return None
 
 
+def _read_source(path: Path, rel: str) -> Optional[str]:
+    """Strictly decoded text of a command-evidence source, else None.
+
+    A source with any non-UTF-8 byte contributes no commands: a replacement
+    character inside a command would be a guess, and this module never guesses."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        warnings.warn("%s: not valid UTF-8; its commands were ignored" % rel,
+                      UserWarning, stacklevel=2)
+        return None
+
+
 def _workflow_commands(path: Path) -> Dict[str, str]:
     """Commands CI actually runs, read out of one workflow file. Executes nothing."""
     found: Dict[str, str] = {}
-    try:
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
+    text = _read_source(path, ".github/workflows/" + path.name)
+    if text is None:
         return found
+    lines = text.splitlines()
     index = 0
     while index < len(lines):
         block = _RUN_BLOCK.match(lines[index])
@@ -199,10 +217,12 @@ def _commands_from(target: Path, rel: str) -> Dict[str, str]:
             for key, value in _workflow_commands(child).items():
                 found.setdefault(key, value)
         return found
-    try:
-        text = path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return found
+    text = ""
+    if rel in ("Makefile", "package.json", "pyproject.toml"):
+        read = _read_source(path, rel)
+        if read is None:
+            return found
+        text = read
     if rel == "Makefile":
         targets = {m.group("name") for m in
                    (_MAKE_TARGET.match(line) for line in text.splitlines())
