@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-16 -- dod-stop checks (branch `feat/ce-dod-stop`)
+Claude Sonnet 5.5, via plan-implementer. Plan `.claude/plans/plan-ce-dod-stop-checks.md`. New `dod_checks.py` helper, `dod_cmd.command_words`, gate composes verification + review/delivery/learning findings; tests `test_dod_stop_gate_{review,delivery,aggregate,learning}.py`. Deviation: review and delivery cannot both fire (push after the last edit vs none after it), so ordering tests use review + learning.
 ## 2026-12-16 -- heredoc ask tier (ChaosEngine #855 P1-P4)
 Claude Sonnet 5.5, via plan-implementer. Plan `plan-ce-heredoc-ask`. New `security/heredoc_ask.py` (`heredoc_ask_reason`), `_quoted_heredoc_bodies` in `heredoc.py`, one call at the end of `validate()` (after every deny). The 23 pinned xfails flipped to refusals; new `test_validator_heredoc_ask.py`. Hook-level ask (D1) is a later plan; known misses are listed in the module docstring.
 ## 2026-12-15 -- profile guard declarations (#168, #169)

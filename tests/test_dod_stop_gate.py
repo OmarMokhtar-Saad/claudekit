@@ -8,6 +8,8 @@ from _dod_stop_fixtures import (
     red,
     result,
     run_hook,
+    run_hook_io,
+    system_message,
     usage_record,
     use,
     write_transcript,
@@ -130,7 +132,8 @@ def test_c9_test_run_pattern_matches_delegation_report():
 
 def test_c12_high_context_downgrades_to_advisory(tmp_path):
     hot = red(tmp_path, [usage_record(130000)])
-    code, err = run_hook({"transcript_path": hot}, warn=120000)
-    assert code == 0 and "downgraded to advisory" in err
+    code, out, err = run_hook_io({"transcript_path": hot}, warn=120000)
+    assert code == 0 and err == ""
+    assert "downgraded to advisory" in system_message(out)
     cool = red(tmp_path, [usage_record(1000)])
     assert run_hook({"transcript_path": cool}, warn=120000)[0] == 2

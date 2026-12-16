@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-16 -- dod-stop checks (branch `feat/ce-dod-stop`).**
+Plan `plan-ce-dod-stop-checks` (APPROVED 92). `dod_checks.py` adds review/delivery/learning checks to `dod-stop-gate.py`; one message for all findings; warn/advisory output is now a stdout `systemMessage`. Env modes `CK_DOD_REVIEW|DELIVERY` (warn), `CK_DOD_LEARNING` (off). PostToolUse reflection-gate wiring (D4) still open.
+
 **2026-12-16 -- heredoc ask tier.**
 Plan `plan-ce-heredoc-ask`. Validator refuses interpreter-fed heredocs/here-strings as `Needs confirmation (...)` (block semantics; real hook-level ask = separate Tier 3 plan). Denylist speed bump, not a sandbox.
 

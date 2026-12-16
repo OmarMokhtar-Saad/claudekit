@@ -32,6 +32,11 @@ def _segments(command):
             for i in range(0, len(parts), 2)]
 
 
+def command_words(command):
+    """Each shell segment of `command` with wrappers stripped (quoted text is blanked)."""
+    return [command_word_rest(seg) for seg, _ in _segments(command)]
+
+
 def command_word_rest(segment):
     """The segment with env assignments, wrappers and shell keywords stripped."""
     rest = segment.strip()

@@ -12,7 +12,8 @@ def _copy(tmp_path, config):
     """Hook + helpers in tmp_path/hooks with `config` (dict, str or None) as config.json."""
     hooks = tmp_path / "hooks"
     hooks.mkdir()
-    for name in ("dod-stop-gate.py", "dod_cmd.py", "context-budget-gate.py"):
+    for name in ("dod-stop-gate.py", "dod_cmd.py", "dod_checks.py", "reflection.py",
+                 "context-budget-gate.py"):
         shutil.copy(HOOKS / name, hooks)
     if isinstance(config, dict):
         (hooks / "config.json").write_text(json.dumps(config), encoding="utf-8")

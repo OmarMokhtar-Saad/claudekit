@@ -165,25 +165,47 @@ file-guard-gate is a separate decision and is not part of this hook set.
 
 ## dod-stop-gate
 
-`dod-stop-gate.py` is a Stop hook that blocks session end ONCE (exit 2) when code files were
-edited and no passing verification followed. It reads the main-session transcript tail: an
-Edit/Write/MultiEdit/NotebookEdit on a code-extension path, or a Bash call that visibly
-writes a named code file (redirect, `tee`, `sed -i`, `cp`/`mv`, inline script). After the last edit the latest
-test run must have passed: a later passing lint or reviewer call does not clear a failed
-test. With no test run after the edit, a passing lint or verifier call still satisfies the
-gate; no receipt at all, or a failed latest receipt, blocks. Off under the `minimal`
-profile (declared in `.claude/profiles/minimal` as `off`, `profiles.GUARDED_HOOKS`); `stop_hook_active` allows the retry (a false value, including the string "false", does not count); at or above `CK_CONTEXT_WARN` it downgrades to
-an advisory (G-010).
+`dod-stop-gate.py` is a Stop hook. Four checks run over the main-session transcript tail; their
+findings are joined into ONE combined message.
+
+**Verification (always on).** Blocks session end ONCE (exit 2) when code files were edited and
+no passing verification followed. An edit is an Edit/Write/MultiEdit/NotebookEdit on a code-extension
+path, or a Bash call that visibly writes a named code file (redirect, `tee`, `sed -i`, `cp`/`mv`,
+inline script). After the last edit the latest test run must have passed: a later passing lint or
+reviewer call does not clear a failed test. With no test run after the edit, a passing lint or
+verifier call still satisfies the gate; no receipt at all, or a failed latest receipt, blocks.
+
+**Review, delivery-status, learning-loop** (`.claude/hooks/dod_checks.py`). Each reads an env mode
+`off|warn|block`; an unknown value (a typo) falls back to the default. They apply only when code was
+edited, and ignore commands whose tool result failed.
+
+| Check | Env | Default | Finding |
+|---|---|---|---|
+| review | `CK_DOD_REVIEW` | `warn` | a `git push` or `gh pr create` ran after the last edit and no `code-reviewer`/`reviewer` subagent ran after that edit (a verifier is not a review) |
+| delivery-status | `CK_DOD_DELIVERY` | `warn` | code was edited after the last `git commit`/`push`/PR, so the delivered state is stale (needs an earlier delivery in the tail) |
+| learning-loop | `CK_DOD_LEARNING` | `off` | the session's reflection ledger has no `reflection-receipt` with a `durableDisposition` |
+
+Output: blocks (the verification gate, or any check set to `block`) go to stderr with exit 2.
+Warnings and the context-warn downgrade go to stdout as a `systemMessage` JSON line with exit 0
+(exit-0 stderr is never shown to the user). Blocks and warnings appear in the single combined message.
+
+**Limits of reading only the transcript.** Only the last 8 MiB is read, so a very old edit or
+delivery can be missed (never a false block). Commands are matched textually: a commit made by a
+script, an alias, or outside the session is invisible, and edits made through an unrecognised
+shell path are not seen. The learning check is silent ("unknown") for a missing session id, an
+untrusted, symlinked or foreign-owned ledger, or a loader failure.
+
+Off under the `minimal` profile (declared in `.claude/profiles/minimal` as `off`,
+`profiles.GUARDED_HOOKS`); `stop_hook_active` allows the retry (a false value, including the
+string "false", does not count); at or above `CK_CONTEXT_WARN` it downgrades to an advisory (G-010).
 
 It FAILS OPEN: any internal error, unreadable transcript, missing `transcript_path` or
-deadline overrun (5 s) exits 0. Only the last 8 MiB of the transcript is read, so a very old
-edit can be missed (never a false block).
+deadline overrun (5 s) exits 0.
 
 Wired in `.claude/settings.json` as a direct Stop entry right after `reflection-gate.py`
 (it also has a dispatch row under Stop, advisory, and a direct Stop entry at
-`settings.json:386`); its own guard turns it off under `ECC_HOOK_PROFILE=minimal` (declared in
-`.claude/profiles/minimal` as `off`; listed in `profiles.GUARDED_HOOKS`). Both Stop gates
-honour `stop_hook_active`, so a stop is interrupted at most once.
+`settings.json:386`); its own guard turns it off under `ECC_HOOK_PROFILE=minimal`. Both Stop
+gates honour `stop_hook_active`, so a stop is interrupted at most once.
 
 ## Configuration
 
