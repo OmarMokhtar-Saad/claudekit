@@ -70,6 +70,7 @@ GUARDED_HOOKS: Dict[str, str] = {
     "format-typecheck": "format-typecheck.sh",
     "injection-scan-gate": "injection-scan-gate.sh",
     "loop-detect": "loop-detect.py",
+    "read-dedupe": "read-dedupe.py",
     "reflection-gate": "reflection-gate.py",
     "security-reminder": "security-reminder.sh",
     "skill-fit-refresh": "skill-fit-refresh.sh",

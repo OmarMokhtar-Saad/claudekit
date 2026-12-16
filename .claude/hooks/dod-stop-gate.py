@@ -2,12 +2,13 @@
 """dod-stop-gate: block Stop once when code was edited and no passing verification followed.
 
 Reads the main-session transcript (`transcript_path`) tail. "Edited code" is an assistant
-Edit/Write/MultiEdit/NotebookEdit tool_use on a code-extension path; a "receipt" is a LATER
+Edit/Write/MultiEdit/NotebookEdit tool_use on a code-extension path, or a Bash call that
+visibly writes one (redirect, tee, sed -i, cp/mv, inline script; named paths only); a "receipt" is a LATER
 Bash test/lint run or a verifier/reviewer subagent call. Rules, after the last edit:
 1. no receipt -> block; 2. the latest TEST receipt failed -> block, even if a later lint or
 reviewer receipt passed; 3. the latest receipt of any kind failed -> block; 4. else allow
 (a passing lint/verifier with no test run still satisfies the gate). A block happens once:
-`stop_hook_active` allows the retry.
+`stop_hook_active` allows the retry (a false value, incl. the string "false", does not count).
 
 FAIL OPEN by design (deliberate deviation from hard rule 2, owner decision 1): any internal
 error, unreadable transcript, deadline overrun, `stop_hook_active` or the `minimal` profile
@@ -77,25 +78,58 @@ def _failed(block):
     return False
 
 
-def _edit_path(name, tool_input):
-    if name not in EDIT_TOOLS or not isinstance(tool_input, dict):
-        return None
-    path = tool_input.get("file_path") or tool_input.get("notebook_path")
+_FALSE_WORDS = ("false", "0", "no", "off")
+
+
+def _stop_active(payload):
+    """True when a stop-hook-active key holds an active value ("false"/"0" do not count)."""
+    for key in ("stop_hook_active", "stopHookActive"):
+        value = payload.get(key)
+        if not value:
+            continue
+        if isinstance(value, str) and value.strip().lower() in _FALSE_WORDS:
+            continue
+        return True
+    return False
+
+
+def _code_path(path):
+    """`path` when it is a code file outside the ignored trees (relative paths included)."""
     if not isinstance(path, str) or not path.lower().endswith(CODE_EXT):
         return None
-    if any(part in path for part in IGNORED_PARTS):
+    if any(part in "/" + path for part in IGNORED_PARTS):
         return None
     return path
 
 
-def _receipt_kind(name, tool_input, test_cmds=()):
-    """Receipt class: test, lint, verifier, or None (test is checked before lint)."""
+def _edit_path(name, tool_input):
+    if name not in EDIT_TOOLS or not isinstance(tool_input, dict):
+        return None
+    return _code_path(tool_input.get("file_path") or tool_input.get("notebook_path"))
+
+
+def _bash_edit_path(name, tool_input):
+    """Last code path a Bash command visibly writes (sed -i, redirect, tee, cp...), or None."""
+    if name != "Bash" or not isinstance(tool_input, dict):
+        return None
+    paths = [p for p in dod_cmd.shell_written_paths(tool_input.get("command")) if _code_path(p)]
+    return paths[-1] if paths else None
+
+
+def _receipt_kind(name, tool_input, test_cmds=(), writes=False):
+    """Receipt class: test, lint, verifier, or None (test is checked before lint).
+
+    `writes`: the command also writes a code file; heredoc bodies and quoted text are then
+    data, so the write cannot verify itself (`echo "import mypy" > a.py`).
+    """
     if not isinstance(tool_input, dict):
         return None
     if name == "Bash":
         command = tool_input.get("command")
         if not isinstance(command, str):
             return None
+        if writes:
+            command = dod_cmd.blank_quotes(dod_cmd.strip_heredocs(command))
         if dod_cmd.runs_tests(command, TEST_RUN, test_cmds):
             return "test"
         return "lint" if LINT_RUN.search(command) else None
@@ -135,9 +169,12 @@ def _scan(lines, clock, start, test_cmds=()):
                 if path:
                     edits.append((seq, path, ident))
                 else:
-                    receipt = _receipt_kind(name, tool_input, test_cmds)
+                    wp = _bash_edit_path(name, tool_input)
+                    receipt = _receipt_kind(name, tool_input, test_cmds, bool(wp))
+                    if wp:  # a failed receipt must not hide the edit that really happened
+                        edits.append((seq, wp, None if receipt else ident))
                     if receipt:
-                        receipts.append((seq, ident, receipt))
+                        receipts.append((seq + 0.5 if wp else seq, ident, receipt))
             elif kind == "tool_result" and _failed(block):
                 failed.add(block.get("tool_use_id"))
     return edits, receipts, failed
@@ -151,7 +188,7 @@ def decide(payload, env, read_lines, context_hot, clock):
     """
     if not isinstance(payload, dict):
         return 0, ""
-    if payload.get("stop_hook_active") or payload.get("stopHookActive"):   # M1
+    if _stop_active(payload):                                              # M1
         return 0, ""
     if env.get("ECC_HOOK_PROFILE") == "minimal":  # M2
         return 0, ""
