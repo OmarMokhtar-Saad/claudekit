@@ -192,7 +192,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install linters
-        run: pip install ruff==0.16.5 mypy
+        run: pip install ruff==0.16.5 mypy==2.4.1
       - name: Install shellcheck
         run: command -v shellcheck || (sudo apt-get update && sudo apt-get install -y shellcheck)
       - name: ruff
