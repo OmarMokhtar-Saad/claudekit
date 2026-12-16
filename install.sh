@@ -155,6 +155,8 @@ trap '_cleanup_on_failure' ERR
 # A trap on INT/TERM does not stop the script by itself, hence the explicit exit.
 trap '_cleanup_on_failure; exit 130' INT
 trap '_cleanup_on_failure; exit 143' TERM
+trap '_cleanup_on_failure; exit 131' QUIT
+trap '_cleanup_on_failure; exit 129' HUP
 
 # Per-project install lock (mkdir is the atomic primitive: no flock on macOS, bash 3.2).
 LOCK_DIR="$TARGET_DIR/.claude.install.lock"
@@ -179,6 +181,45 @@ _pid_alive() {
     kill -0 "$1" 2>/dev/null && return 0
     ps -p "$1" >/dev/null 2>&1
 }
+# Start-time identity of a pid ("proc:<ticks>" on Linux, "ps:<lstart>" on macOS/BSD); prints
+# nothing when unavailable. The comm field of /proc/<pid>/stat may hold spaces and parens, so
+# strip through the LAST ") " before counting fields.
+_proc_start() {
+    local st=""
+    if [[ -r "/proc/$1/stat" ]]; then
+        if st=$(awk '{ sub(/^.*\) /, ""); print $20 }' "/proc/$1/stat" 2>/dev/null) && [[ -n "$st" ]]; then
+            echo "proc:$st"
+            return 0
+        fi
+    fi
+    if st=$(TZ=UTC LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null); then
+        st=$(echo "$st" | awk '{ $1 = $1; print }')
+        if [[ -n "$st" ]]; then
+            echo "ps:$st"
+        fi
+    fi
+    return 0
+}
+# Returns 0 only when the lock's recorded start time and the live pid's both exist, are of
+# the same kind and differ (a reused pid). Anything unknown returns 1: keep refusing.
+_pid_reused() {
+    local rec cur
+    rec=$(cat "$LOCK_DIR/start" 2>/dev/null || true)
+    if [[ -z "$rec" ]]; then
+        return 1
+    fi
+    cur=$(_proc_start "$1")
+    if [[ -z "$cur" || "${rec%%:*}" != "${cur%%:*}" ]]; then
+        return 1
+    fi
+    [[ "$rec" != "$cur" ]]
+}
+# Records the holder: start first, then pid, so a visible pid always has its start file.
+_write_lock_record() {
+    _proc_start "$$" > "$LOCK_DIR/start" 2>/dev/null || true
+    echo "$$" > "$LOCK_DIR/pid"
+    LOCK_HELD=true
+}
 # True when the directory was last modified more than a minute ago (an age floor, not 60 s).
 _old() {
     [ -n "$(find "$1" -maxdepth 0 -mmin +1 2>/dev/null)" ]
@@ -191,8 +232,7 @@ _acquire_lock() {
     local pid now stale take tpid
     local blank=false
     if mkdir "$LOCK_DIR" 2>/dev/null; then
-        echo "$$" > "$LOCK_DIR/pid"
-        LOCK_HELD=true
+        _write_lock_record
         return 0
     fi
     pid=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
@@ -202,7 +242,7 @@ _acquire_lock() {
             _refuse_lock "$pid"
         fi
         blank=true
-    elif _pid_alive "$pid"; then
+    elif _pid_alive "$pid" && ! _pid_reused "$pid"; then
         _refuse_lock "$pid"
     fi
     # Stale holder: serialize takers with a second mkdir mutex, then re-check under it.
@@ -211,10 +251,10 @@ _acquire_lock() {
         tpid=$(cat "$take/pid" 2>/dev/null || true)
         if [[ "$tpid" =~ ^[0-9]+$ ]]; then
             if _pid_alive "$tpid"; then
-                _refuse_lock "$pid"
+                _refuse_lock "$tpid"
             fi
         elif ! _old "$take"; then
-            _refuse_lock "$pid"
+            _refuse_lock "$tpid"
         fi
         # Dead (or old pid-less) taker: break its mutex once and retry once. Two takers
         # can both win this mkdir (B moves A's fresh mutex away), so each one verifies
@@ -245,8 +285,7 @@ _acquire_lock() {
         rm -rf "$stale"
     fi
     if mkdir "$LOCK_DIR" 2>/dev/null; then
-        echo "$$" > "$LOCK_DIR/pid"
-        LOCK_HELD=true
+        _write_lock_record
     fi
     rm -rf "$take" 2>/dev/null || true
     if [[ "$LOCK_HELD" != true ]]; then
@@ -899,7 +938,7 @@ fi
 # ---- Atomic swap: back up any existing .claude, move staging into place ----
 # Swap window: a signal here would delete staging after .claude moved to .bak. Ignored
 # until the traps are re-set below.
-trap '' INT TERM
+trap '' INT TERM QUIT HUP
 if [[ -d "$FINAL_DEST" ]]; then
     BACKUP="$TARGET_DIR/.claude.bak-$(date +%Y%m%d-%H%M%S)"
     mv "$FINAL_DEST" "$BACKUP"
@@ -927,6 +966,8 @@ trap - ERR   # past the destructive phase: never touch the live .claude or print
 # Post-swap: the ERR trap stays cleared (the manifest step still reads the temp files).
 trap '_cleanup_temp_files; echo "Interrupted after the swap: the new .claude is live; the previous copy is kept in .claude.bak-*" >&2; exit 130' INT
 trap '_cleanup_temp_files; echo "Terminated after the swap: the new .claude is live; the previous copy is kept in .claude.bak-*" >&2; exit 143' TERM
+trap '_cleanup_temp_files; echo "Interrupted after the swap: the new .claude is live; the previous copy is kept in .claude.bak-*" >&2; exit 131' QUIT
+trap '_cleanup_temp_files; echo "Interrupted after the swap: the new .claude is live; the previous copy is kept in .claude.bak-*" >&2; exit 129' HUP
 
 # ---- Backup retention: every install/update leaves a .claude.bak-<ts>; keep the newest N ----
 # Measured 2026-09-17: fleet projects carried 11-27 untracked backup dirs each (2.8 MB+ per
@@ -1146,7 +1187,10 @@ fi
 print_ok ".gitignore updated"
 
 # Disable failure traps on success; the EXIT trap stays armed to release the lock
-trap - ERR INT TERM
+trap - ERR INT TERM HUP
+# Untrapped QUIT/HUP skip the EXIT trap on bash 3.2; `exit` in the handler re-arms the lock release.
+trap 'exit 131' QUIT
+trap 'exit 129' HUP
 
 # Summary
 echo ""
