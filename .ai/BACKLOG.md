@@ -41,7 +41,7 @@ enforcement-runtime lane owns. Do not start either before those land.
   failures with *different* fingerprints → task reflection; two with the *same* fingerprint → deep
   reflection. Today `loop-operator` does this by prompt judgement, which is neither deterministic
   nor testable. **Depends on:** the hook dispatcher.
-  *Done: `.claude/hooks/reflection.py:964-977` (`pending_checkpoint`: different fingerprints ->
+  *Done: `.claude/hooks/reflection.py:982-990` (`pending_checkpoint`: different fingerprints ->
   task, same -> deep), enforced by `reflection-gate.py:382-399` (ChaosEngine round 2, Q3).*
 - [ ] **Record the first eval cassettes — BLOCKED ON QUOTA, not on a decision.** Attempted
   2026-08-21; the `claude` CLI here routes through `xpipe` and the available account had hit its
