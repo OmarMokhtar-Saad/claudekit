@@ -1,7 +1,7 @@
 """Per-subcommand victim logic: which local branches a git command would destroy."""
 from __future__ import annotations
 
-from typing import List, Optional, Sequence
+from typing import List, Optional, Sequence, Tuple
 
 from git_state_args import _flags
 
@@ -16,7 +16,7 @@ def _head_name(ref: str) -> Optional[str]:
 
 
 def _update_ref_victims(args: Sequence[str]) -> List[str]:
-    # Plain moves (`update-ref <ref> <sha>`) stay a documented residual.
+    # Plain moves (`update-ref <ref> <sha>`) are judged by `moved_branches`.
     shorts, longs, operands = _flags(args, "update-ref")
     if "--stdin" in longs:
         # The batch commands arrive on stdin, which the hook cannot see: judge every branch.
@@ -26,6 +26,52 @@ def _update_ref_victims(args: Sequence[str]) -> List[str]:
     if not operands or not (operands[0] == "HEAD" or operands[0].startswith("refs/heads/")):
         return []
     return [n for n in [_head_name(operands[0])] if n]
+
+
+def _long_prefix(longs: Sequence[str], name: str, floor: int = 3) -> bool:
+    """True when a long flag is `name` or git's unambiguous abbreviation of it (`--del`)."""
+    for tok in longs:
+        base = tok.split("=", 1)[0]
+        if len(base) >= floor and name.startswith(base):
+            return True
+    return False
+
+
+def moved_branches(sub: str, args: Sequence[str]) -> List[Tuple[str, str]]:
+    """(branch, new value) pairs a plain `update-ref <ref> <new>` moves; deletes are elsewhere."""
+    if sub != "update-ref":
+        return []
+    shorts, longs, operands = _flags(args, "update-ref")
+    if "--stdin" in longs or "d" in shorts or "--delete" in longs or len(operands) < 2:
+        return []
+    ref = operands[0]
+    if ref == "HEAD" and "--no-deref" in longs:
+        return []                     # only HEAD detaches; the branch keeps its commits
+    if not (ref == "HEAD" or ref.startswith("refs/heads/")):
+        return []
+    name = _head_name(ref)
+    return [(name, operands[1])] if name else []
+
+
+def remote_deleted_branches(sub: str, args: Sequence[str]) -> List[Tuple[str, str]]:
+    """(remote, branch) pairs `push <remote> --delete X` or `push <remote> :X` removes."""
+    if sub != "push":
+        return []
+    shorts, longs, operands = _flags(args, "push")
+    if "n" in shorts or "--dry-run" in longs or not operands:
+        return []
+    if operands[0] == ".":
+        return []                     # local targets are `_refspec_victims`' job
+    delete = "d" in shorts or _long_prefix(longs, "--delete")
+    names: List[str] = []
+    for spec in operands[1:]:
+        if delete:
+            names.append(spec)
+            continue
+        src, colon, dst = spec.lstrip("+").partition(":")
+        if colon and not src:
+            names.append(dst)
+    return [(operands[0], n) for n in (_head_name(x) for x in names) if n]
 
 
 def _refspec_victims(sub: str, args: Sequence[str]) -> List[str]:

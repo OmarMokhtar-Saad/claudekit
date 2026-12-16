@@ -132,6 +132,29 @@ def only_on_branch(cwd: str, name: str) -> bool:
     return bool(out.strip())
 
 
+def branch_move_loses(cwd: str, name: str, newrev: str) -> bool:
+    """True when moving `refs/heads/<name>` to `newrev` drops commits held nowhere else."""
+    if not newrev or newrev.startswith("-"):
+        raise StateUnreadable("unusable update-ref value")
+    out = _git(cwd, "rev-list", "-1", "refs/heads/" + name, "--not", newrev,
+               "--exclude=" + name, "--branches", "--remotes")
+    return bool(out.strip())
+
+
+def remote_names(cwd: str) -> List[str]:
+    return _git(cwd, "remote").split()
+
+
+def only_on_remote_branch(cwd: str, remote: str, name: str) -> bool:
+    """True when `<remote>/<name>` exists and holds commits no local branch or other remote has."""
+    ref = "refs/remotes/%s/%s" % (remote, name)
+    if not _git(cwd, "rev-parse", "--verify", "--quiet", ref, ok_codes=(0, 1)).strip():
+        return False
+    out = _git(cwd, "rev-list", "-1", ref, "--not", "--branches",
+               "--exclude=%s/%s" % (remote, name), "--remotes")
+    return bool(out.strip())
+
+
 def base_dir(payload_cwd: object) -> Optional[str]:
     """The hook payload's `cwd` when it is an absolute directory inside a git repository.
 

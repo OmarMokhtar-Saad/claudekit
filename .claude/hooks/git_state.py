@@ -7,7 +7,7 @@ repository" raises `StateUnreadable`, which the guard turns into a fail-closed d
 from __future__ import annotations
 
 import fnmatch
-from typing import List, Optional, Sequence
+from typing import List, Optional, Sequence, Tuple
 
 from git_state_args import (  # noqa: F401  re-exported public names
     REBASE_CONTROL,
@@ -29,10 +29,13 @@ from git_state_refs import (  # noqa: F401  re-exported public names
     _rev_list,
     base_dir,
     branch_exists,
+    branch_move_loses,
     current_branch,
     has_remote_refs,
     only_on_branch,
+    only_on_remote_branch,
     other_heads,
+    remote_names,
     stash_entries,
     stash_owner,
     toplevel,
@@ -45,6 +48,8 @@ from git_state_victims import (  # noqa: F401  re-exported public names
     _refspec_victims,
     _update_ref_victims,
     destroyed_branches,
+    moved_branches,
+    remote_deleted_branches,
 )
 
 
@@ -82,3 +87,20 @@ def _expand(cwd: str, names: Sequence[str]) -> List[str]:
 
 def any_only_on_branch(cwd: str, names: Sequence[str]) -> bool:
     return any(branch_exists(cwd, n) and only_on_branch(cwd, n) for n in _expand(cwd, names))
+
+
+def any_move_loses(cwd: str, moves: Sequence[Tuple[str, str]]) -> bool:
+    """True when `update-ref <branch> <new>` would drop commits held nowhere else."""
+    for name, newrev in moves:
+        for n in _expand(cwd, [name]):
+            # Unique commits first: a pushed or merged branch never needs `newrev` resolved.
+            if branch_exists(cwd, n) and only_on_branch(cwd, n):
+                if branch_move_loses(cwd, n, newrev):
+                    return True
+    return False
+
+
+def any_remote_delete_loses(cwd: str, deletes: Sequence[Tuple[str, str]]) -> bool:
+    """True when `push <remote> --delete X` would remove the only copy of some commits."""
+    known = remote_names(cwd) if deletes else []
+    return any(r in known and only_on_remote_branch(cwd, r, n) for r, n in deletes)

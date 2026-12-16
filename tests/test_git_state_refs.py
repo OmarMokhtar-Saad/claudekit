@@ -1,4 +1,4 @@
-"""P4 finding 4: `update-ref -d`, `push .` and `fetch .` can delete a local branch."""
+"""P4 finding 4: `update-ref` (delete, move), `push .`, `fetch .` can destroy a branch."""
 from __future__ import annotations
 
 import shutil
@@ -79,9 +79,9 @@ def test_missing_helper_fails_closed_for_ref_writers(repo, tmp_path):
     verdict("git fetch origin", repo["main"], 0, hook=hook)
 
 
-def test_residual_update_ref_move_is_not_guarded(repo):
-    """Residual (CONCURRENCY.md): moving a ref with update-ref is documented, not denied."""
-    verdict("git update-ref refs/heads/feat HEAD", repo["main"], 0)
+def test_update_ref_move_that_loses_unpushed_commits_is_denied(repo):
+    """feat is unpushed and HEAD (main) is not its descendant: the move drops commits."""
+    verdict("git update-ref refs/heads/feat HEAD", repo["main"], 2, RULE)
 
 
 def test_residual_pull_rebase_is_not_guarded(repo):

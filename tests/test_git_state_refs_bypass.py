@@ -23,6 +23,7 @@ def repo(tmp_path):
     "git update-ref -dm why refs/heads/feat",
     "git update-ref -d -m why refs/heads/feat",
     "git update-ref --delete -m why refs/heads/feat",
+    "git update-ref -m why refs/heads/feat HEAD",
     "git fetch --depth 1 . +main:feat",
     "git fetch -j 4 . +main:feat",
     "git fetch -fj 4 . main:feat",
@@ -67,7 +68,6 @@ def test_update_ref_delete_head_on_a_pushed_branch_is_allowed(repo):
     "git push origin +main:feat",
     "git push origin :feat",
     "git push -o x origin feat",
-    "git update-ref -m why refs/heads/feat HEAD",
 ])
 def test_everyday_forms_stay_allowed(repo, command):
     verdict(command, repo["main"], 0)
