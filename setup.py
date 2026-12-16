@@ -84,6 +84,10 @@ def _asset_data_files():
     root_files = [f for f in ("install.sh", "config.schema.json") if os.path.exists(f)]
     if root_files:
         data.append((_DEST_ROOT, root_files))
+    # install.sh counts installed hooks through this one counter (--count-hooks).
+    script_files = [f for f in (os.path.join("scripts", "gen-docs.py"),) if os.path.exists(f)]
+    if script_files:
+        data.append((os.path.join(_DEST_ROOT, "scripts"), script_files))
     return data
 
 
