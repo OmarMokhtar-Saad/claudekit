@@ -1463,6 +1463,8 @@ FIXES = {
                                 "`git branch -m <branch> <branch>-keep`; if it was "
                                 "squash-merged and its remote branch deleted, confirm that on "
                                 "the remote, then re-run with CK_ALLOW_BROAD_GIT=1"),
+    "history-erase": ("omit the immediate expiry (plain `git gc` and `git reflog expire --all` "
+                      "keep recent history), or confirm and re-run with CK_ALLOW_BROAD_GIT=1"),
     "state-unreadable": "fix the repository state, or run the command yourself outside the agent",
     "state-cwd-changed": "use `git -C <dir> <command>` instead of `cd` (the guard honours -C)",
 }
@@ -1534,18 +1536,27 @@ def _rebase_probe(target: Optional[str]) -> Callable[[str], bool]:
     return lambda cwd: git_state.rebase_dependent(cwd, target)
 
 
-def _branch_probe(names: Sequence[str]) -> Callable[[str], bool]:
-    return lambda cwd: git_state.any_only_on_branch(cwd, names)
+def _ref_write_probe(names: Sequence[str], moves: Sequence[Tuple[str, str]],
+                     deletes: Sequence[Tuple[str, str]]) -> Callable[[str], bool]:
+    """Lost-commit probe; each part is skipped when its list is empty (no extra git call)."""
+    return lambda cwd: bool(
+        (names and git_state.any_only_on_branch(cwd, names))
+        or (moves and git_state.any_move_loses(cwd, moves))
+        or (deletes and git_state.any_remote_delete_loses(cwd, deletes)))
 
 
 def _maybe_destructive(sub: str, args: Sequence[str]) -> bool:
     """Superset test used only when git_state is missing (fail closed, no parsing)."""
     if sub == "update-ref":
-        return any(t in ("-d", "--delete") for t in args)
+        return True                      # any form can move or delete a branch
     if sub == "fetch":
         return "." in args or any(":" in t for t in args)
     if sub == "push":
-        return "." in args
+        return "." in args or any(
+            t.startswith(":") or (t.startswith("--") and t != "--"
+                                  and matches_long(t.split("=", 1)[0], ("--delete",), False))
+            or (t.startswith("-") and not t.startswith("--") and "d" in t)
+            for t in args)
     letters = {"branch": "dDf", "checkout": "B", "switch": "C"}[sub]
     return any(
         (t.startswith("-") and not t.startswith("--") and any(c in t for c in letters))
@@ -1558,10 +1569,45 @@ def _destroy_check(sub: str, argv: Sequence[str], args: Sequence[str],
     if git_state is None:
         return (sub, "state-unreadable") if _maybe_destructive(sub, args) else None
     names = git_state.destroyed_branches(sub, args)
-    if not names:
+    moves = git_state.moved_branches(sub, args)
+    deletes = git_state.remote_deleted_branches(sub, args)
+    if not (names or moves or deletes):
         return None
     return _state_check("branch-unpushed-destroy", sub, argv, cwd_changed,
-                        _branch_probe(names), base_cwd)
+                        _ref_write_probe(names, moves, deletes), base_cwd)
+
+
+_IMMEDIATE = ("now", "all", "0")
+
+
+def _long_value(tok: str, rest: Sequence[str], i: int) -> str:
+    """Value of `--name=value` or `--name value` (empty when absent)."""
+    if "=" in tok:
+        return tok.partition("=")[2].lower()
+    return rest[i + 1].lower() if i + 1 < len(rest) else ""
+
+
+def _history_erase(sub: str, rest: Sequence[str]) -> bool:
+    """Commands that erase recovery history by text (long options match by git's prefix rule)."""
+    flags = [(i, t, t.split("=", 1)[0]) for i, t in enumerate(rest)
+             if t.startswith("--") and t != "--"]
+    if sub == "filter-branch":
+        stop = rest.index("--") if "--" in rest else len(rest)
+        return any(t == "-f" or (b == t and matches_long(b, ("--force",), False))
+                   for t in rest[:stop] if t.startswith("-") for b in [t.split("=", 1)[0]])
+    if sub == "gc":
+        return any("=" in t and matches_long(b, ("--prune",), False)
+                   and t.partition("=")[2].lower() in _IMMEDIATE for _, t, b in flags)
+    expiring = [(i, t) for i, t, b in flags
+                if matches_long(b, ("--expire", "--expire-unreachable"), False)]
+    if sub == "reflog":
+        return rest[:1] == ["expire"] and any(
+            _long_value(t, rest, i) in _IMMEDIATE for i, t in expiring)
+    # prune: no --expire means "everything unreachable, now"; -n/--dry-run only lists.
+    if any(b == "--dry-run" for _, _, b in flags) or any(
+            t.startswith("-") and not t.startswith("--") and "n" in t for t in rest):
+        return False
+    return not expiring or any(_long_value(t, rest, i) in _IMMEDIATE for i, t in expiring)
 
 
 def decide_git(argv: Sequence[str], stdin_fed: bool = False, cwd_changed: bool = False,
@@ -1792,6 +1838,9 @@ def decide_git(argv: Sequence[str], stdin_fed: bool = False, cwd_changed: bool =
     if sub in ("branch", "update-ref", "push", "fetch"):
         return _destroy_check(sub, argv, args[1:], cwd_changed, base_cwd)
 
+    if sub in ("reflog", "gc", "prune", "filter-branch") and _history_erase(sub, args[1:]):
+        return sub, "history-erase"
+
     return None
 
 
@@ -1913,6 +1962,13 @@ def denial_message(subcommand: str, rule: str) -> str:
     be false half the time. The exit code carries the verdict; this text carries the
     reason.
     """
+    if rule == "history-erase":
+        return (
+            "%s: `git %s` refused (history-erase) - it erases the recovery history (reflog "
+            "entries, unreachable objects or the filter-branch backup) that lets lost work be "
+            "restored. Instead: %s. Deliberate? re-run with %s=1 (logged)."
+            % (HOOK_NAME, subcommand, FIXES[rule], ESCAPE_ENV)
+        )
     if rule in STATE_RULES:
         return (
             "%s: `git %s` refused (%s) - the repository state shows it would lose or "
