@@ -15,6 +15,7 @@ from claudekit.queue import forge_fixture
 from claudekit.queue.dispatch import Deps, Dispatcher
 from claudekit.queue.dispatch_ports import ForgeError, scrub_env
 from claudekit.queue.inbox import Inbox
+from claudekit.queue.reaper_git import GitReaper
 from claudekit.queue.store import Store, StoreError
 from claudekit.security.entropy import load_allow_paths
 
@@ -51,7 +52,8 @@ def _deps(cfg: dc.DispatchConfig, inbox_dir: Path, store: Store,
 
     return Deps(cfg, store, Inbox(inbox_dir, _now, _uuid), forge, _git_for(cfg, env), pro,
                 _now, _uuid, render_board=render_board,
-                allow_paths=lambda repo: load_allow_paths(cfg.repos[repo].clone))
+                allow_paths=lambda repo: load_allow_paths(cfg.repos[repo].clone),
+                reaper_for=lambda repo: GitReaper(cfg.repos[repo].clone, run_env, env))
 
 
 def _dry_run_dispatcher(store: Store, root: Path, config: Optional[str]) -> Dispatcher:

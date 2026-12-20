@@ -71,3 +71,24 @@ def test_busy_and_error_and_mismatch():
     assert c.status(BID, NONCE)["kind"] == "mismatch"
     assert c.status(BID, "c" * 32)["kind"] == "ok"
     assert c.status(BID)["kind"] == "ok"
+
+
+def test_failing_exact_argv():
+    run = FakeRunEnv().on("ssh", ok())
+    client(run).failing(BID, SHA, NONCE, ["tests/a.py::t", "tests/b.py::u"])
+    assert run.argvs() == [HEAD + ["pro.local", f"failing {BID} {SHA} {NONCE} tests/a.py::t tests/b.py::u"]]
+
+
+def test_failing_bad_token_refused():
+    run = FakeRunEnv()
+    with pytest.raises(ValueError):
+        client(run).failing(BID, SHA, NONCE, ["tests/a.py::t", "bad id; rm"])
+    assert run.calls == []
+
+
+def test_failing_too_long_refused():
+    run = FakeRunEnv()
+    tests = [f"tests/test_{i:04d}.py::" + "t" * 80 for i in range(60)]
+    with pytest.raises(ValueError):
+        client(run).failing(BID, SHA, NONCE, tests)
+    assert run.calls == []
