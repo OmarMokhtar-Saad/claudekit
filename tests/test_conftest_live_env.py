@@ -17,7 +17,9 @@ TESTS = Path(__file__).resolve().parent
 INNER = '''
 import os
 
-from conftest import LIVE_SESSION_ENV
+import pytest
+
+from conftest import LIVE_SESSION_ENV, scoped_env
 
 
 def test_live_env_hidden():
@@ -28,6 +30,21 @@ def test_live_env_hidden():
 def test_own_value_still_settable(monkeypatch):
     monkeypatch.setenv("CK_WORK_ID", "mine")
     assert os.environ["CK_WORK_ID"] == "mine"
+
+
+@pytest.fixture()
+def layered():
+    with scoped_env(CK_LEAK_PROBE="scoped"):
+        yield
+
+
+def test_monkeypatch_over_scoped_env(layered, monkeypatch):
+    monkeypatch.setenv("CK_LEAK_PROBE", "patched")
+
+
+def test_nothing_leaked_to_the_next_test():
+    # an autouse fixture taking `monkeypatch` undoes it last and restores "scoped" here
+    assert "CK_LEAK_PROBE" not in os.environ
 '''
 
 
@@ -48,7 +65,7 @@ def test_live_session_env_is_hidden_from_tests(tmp_path):
         cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120,
     )
     assert out.returncode == 0, out.stdout + out.stderr
-    assert "2 passed" in out.stdout
+    assert "4 passed" in out.stdout
     assert wait.exists()
 
 

@@ -74,10 +74,16 @@ LIVE_SESSION_ENV = (
 
 
 @pytest.fixture(autouse=True)
-def _no_live_session(monkeypatch):
-    """No test sees the live session's restart slot, chain or work id."""
-    for name in LIVE_SESSION_ENV:
-        monkeypatch.delenv(name, raising=False)
+def _no_live_session():
+    """No test sees the live session's restart slot, chain or work id.
+
+    Saves and restores by hand, never via `monkeypatch`: an autouse fixture that takes
+    `monkeypatch` sets it up before every other fixture, so its undo runs LAST and puts
+    back values a test's own monkeypatch.setenv layered over a `scoped_env` that already
+    restored (CLAUDE_PROJECT_DIR leaked to later tests on the worker that way)."""
+    saved = {name: os.environ.pop(name) for name in LIVE_SESSION_ENV if name in os.environ}
+    yield
+    os.environ.update(saved)
 
 
 @pytest.fixture()

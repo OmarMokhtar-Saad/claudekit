@@ -21,7 +21,9 @@ Files:
 ## Step 1: tests/conftest.py
 Add module constant `LIVE_SESSION_ENV = ("CK_HANDOFF_SLOT", "CK_CHAIN_ID", "CK_SESSION_GEN",
 "CK_HANDOFF_RESUME", "CK_WORK_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID")` and an autouse
-fixture `_no_live_session(monkeypatch)` that `delenv(name, raising=False)` for each. Extend the module
+fixture `_no_live_session()` that pops each present name and restores it after `yield`. Not
+`monkeypatch`: an autouse fixture taking it sets monkeypatch up first, so its undo runs last and
+re-leaks values a test patched over a `scoped_env` (CI: CLAUDE_PROJECT_DIR from test_reflection_gate). Extend the module
 docstring with one paragraph (why, the incident). Tests that need one of these set it themselves with
 monkeypatch.setenv or a subprocess env, which runs after the autouse fixture, so they are unaffected.
 
@@ -33,6 +35,8 @@ monkeypatch.setenv or a subprocess env, which runs after the autouse fixture, so
   `<slot>.wait` file still exists. A subprocess is required: in-process `monkeypatch` cannot
   reproduce env present before the fixture runs.
 - a test that sets CK_WORK_ID via monkeypatch.setenv sees its own value (fixture order).
+- a monkeypatch.setenv layered over a `scoped_env` fixture leaks nothing to the next test.
+- the inner run gets its own `--basetemp`, or it prunes the outer xdist workers' tmp_path dirs.
 
 ## Verify
 Targeted: `python3 -m pytest tests/test_conftest_live_env.py tests/ -k "queue or workid" -q` from the
