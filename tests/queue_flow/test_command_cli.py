@@ -85,3 +85,14 @@ def test_adopt_unknown_pr_exits_one_and_writes_nothing(tmp_path):
     done = ck(tmp_path, "adopt", "99", "--root", str(state))
     assert done.returncode == 1 and snapshot(tmp_path) == before
 
+
+
+def test_queue_command_file_is_the_documented_shape():
+    text = (ROOT / ".claude" / "commands" / "queue.md").read_text()
+    front = text.split("---")[1]
+    assert "description:" in front and "argument-hint:" in front
+    for name in ("ck queue mine", "ck queue adopt", "ck queue status"):
+        assert name in text
+    risky = [ln for ln in text.splitlines()
+             if "ck queue approve" in ln and "Do NOT" not in ln]
+    assert risky == []
