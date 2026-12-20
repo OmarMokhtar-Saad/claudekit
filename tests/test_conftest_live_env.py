@@ -42,7 +42,9 @@ def test_live_session_env_is_hidden_from_tests(tmp_path):
     env["CK_HANDOFF_SLOT"] = str(tmp_path / "slot")
     out = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "conftest", "-p", "no:cacheprovider",
-         "--rootdir", str(tmp_path), str(inner)],
+         # own --basetemp: a default one prunes the shared pytest-of-<user>/pytest-N dirs,
+         # deleting tmp_path of tests still running in the outer (xdist) session
+         "--rootdir", str(tmp_path), "--basetemp", str(tmp_path / "inner-tmp"), str(inner)],
         cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120,
     )
     assert out.returncode == 0, out.stdout + out.stderr
