@@ -76,7 +76,4 @@ class StateStore:
         os.replace(tmp, path)
 
     def delete(self, batch_id: str) -> None:
-        try:
-            self._path(batch_id).unlink()
-        except FileNotFoundError:
-            pass
+        self._path(batch_id).unlink(missing_ok=True)
