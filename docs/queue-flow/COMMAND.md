@@ -9,6 +9,7 @@ placeholders.
 |-------|--------------|
 | `/queue` | `ck queue status` |
 | `/queue mine` | open PRs of this session's work id |
+| `ck queue mine --json` | one JSON line, a list of `{work_id, repo, pr, head_sha, state, last_event_id}` (`null` without events); the agent-config handoff writer (S9) reads it |
 | `/queue adopt <pr>` | the next session in this folder (within 24 h) adopts the PR's work id; then `/clear` or start a new session |
 | `/queue approve <pr>`, `/queue drop <pr>`, `/queue pause`, `/queue resume` | recorded as a grant file by the `queue-events.py` UserPromptSubmit hook |
 

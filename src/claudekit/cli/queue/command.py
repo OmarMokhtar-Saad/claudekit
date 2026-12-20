@@ -14,7 +14,9 @@ def add_parsers(qsub, common: argparse.ArgumentParser) -> None:
         sp.add_argument("pr", type=int, help="PR number")
     for verb in ("pause", "resume"):
         qsub.add_parser(verb, parents=[common], help="Refused: the owner types /queue " + verb)
-    qsub.add_parser("mine", parents=[common], help="Open PRs of this session's work id")
+    mine_p = qsub.add_parser("mine", parents=[common], help="Open PRs of this session's work id")
+    mine_p.add_argument("--json", action="store_true", dest="as_json",
+                        help="One JSON line: work_id, repo, pr, head_sha, state, last_event_id")
     adopt = qsub.add_parser("adopt", parents=[common],
                             help="Let the next session in this folder adopt a PR's work id")
     adopt.add_argument("pr", type=int, help="PR number")
@@ -64,6 +66,7 @@ def _repos(store, repo):
 
 
 def mine(args) -> int:
+    import json
     import os
 
     from claudekit.queue import checks, config, workid
@@ -76,15 +79,24 @@ def mine(args) -> int:
     if work_id is None:
         print("no work id for this session", file=sys.stderr)
         return 1
+    rows = []
     try:
         store = _store(args)
         for repo in _repos(store, args.repo or (rec.repo if rec else None)):
             for entry in store.load(repo).entries:
-                if entry.work_id == work_id and entry.state not in TERMINAL:
+                if entry.work_id != work_id or entry.state in TERMINAL:
+                    continue
+                if args.as_json:
+                    rows.append({"work_id": work_id, "repo": repo, "pr": entry.pr,
+                                 "head_sha": entry.head_sha, "state": entry.state,
+                                 "last_event_id": entry.events[-1].id if entry.events else None})
+                else:
                     print(f"#{entry.pr} {entry.state} {checks.clean_text(entry.title, 200)}")
     except (StoreError, config.ConfigError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
+    if args.as_json:
+        print(json.dumps(rows))
     return 0
 
 
