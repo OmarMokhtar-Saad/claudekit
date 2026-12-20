@@ -59,7 +59,7 @@ __version__ = _resolve_version()
 # BEGIN GENERATED:counts - owned by scripts/gen-docs.py; never hand-edit.
 # Regenerate with: python3 scripts/gen-docs.py
 EXPECTED_AGENTS = 24
-EXPECTED_COMMANDS = 54
+EXPECTED_COMMANDS = 55
 EXPECTED_SKILLS = 77
 # END GENERATED:counts
 
