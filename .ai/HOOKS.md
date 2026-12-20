@@ -39,7 +39,7 @@ sequenceDiagram
 | `config-protection.sh` | Edit/Write | Modifying protected configs (package.json, pyproject.toml, tsconfig…). Anchored patterns; creating a **new** pyproject.toml is allowed (was a false-positive bug). |
 | `file-guard-gate.sh` | Edit/Write | Touching sensitive paths (`.env`, keys, `.git/config`) — delegates to PathGuard semantics. |
 | `command-guard.sh` | Bash | Command fails `claudekit.security` validation. `strict`=block, `standard`=warn, `minimal`=off. |
-| `block-no-verify.sh` | Bash | `git commit/push --no-verify` (git-scoped, quote-stripped matching — not a naive substring). |
+| `block-no-verify.sh` | Bash, Write, Edit | `git commit/push --no-verify` (git-scoped, quote-stripped); receipts and queue-inbox paths (path fields for Write/Edit, whole command for Bash; every profile). |
 | `commit-quality.sh` | Bash | Non-conventional commit message; also blocks staged secrets (proven by test `4ef8d38`). bash-3.2 safe (`tr`, not `${VAR,,}`). |
 | `pre-commit.sh` | Bash (`git commit`) | Staged secret patterns (incl. single-quoted — `\x27` fix), build failure on source changes. |
 | `pre-push.sh` | Bash (`git push`) | Test/lint/build failures (commands from config.json `project.*`). |

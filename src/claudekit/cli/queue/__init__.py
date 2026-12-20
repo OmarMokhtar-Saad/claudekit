@@ -27,13 +27,41 @@ def add_parser(sub) -> None:
     mcp = qsub.add_parser("mcp", help="Read-only MCP server (stdio) over the queue")
     mcp.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     mcp.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
+    enq = qsub.add_parser("enqueue", help="Air: drop an enqueue request from stdin into the inbox")
+    enq.add_argument("--json", action="store_true", required=True, help="Read the JSON payload from stdin")
+    enq.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
     board = qsub.add_parser("board", help="Render the queue board as one HTML file")
     board.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     board.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
     board.add_argument("--out", metavar="FILE", help="Write the page here (default: stdout)")
+    rcpt = sub.add_parser("receipt", help="Record or check the test receipt for HEAD")
+    rcpt.add_argument("--check", action="store_true", help="Print ok or the reason; exit 0/1")
+    rcpt.add_argument("--scope", default="full", choices=("affected", "full", "none"))
+    rcpt.add_argument("--cmd", help="Test command to run (needed for affected/full)")
+    rcpt.add_argument("--timeout", type=float, default=1800.0, help="Seconds for the test command")
+    shp = sub.add_parser("ship", help="Check, push, open the PR and enqueue it")
+    shp.add_argument("--work-id", metavar="ID", help="Work id (default: session, branch or new)")
+    shp.add_argument("--dry-run", action="store_true", help="Run the checks only; change nothing")
+    shp.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
+
+
+def run_receipt(args) -> int:
+    from claudekit.cli.queue import ship
+
+    return ship.run_receipt_cmd(args)
+
+
+def run_ship(args) -> int:
+    from claudekit.cli.queue import ship
+
+    return ship.run_ship(args)
 
 
 def run(args) -> int:
+    if args.queue_cmd == "enqueue":
+        from claudekit.cli.queue import ship
+
+        return ship.run_enqueue(args)
     if args.queue_cmd in ("runner", "runner-work"):
         from claudekit.cli.queue import runner
 

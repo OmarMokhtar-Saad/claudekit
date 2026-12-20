@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Block --no-verify Hook (PreToolUse — Bash)
+# Block --no-verify Hook (PreToolUse — Bash, Write, Edit)
 # Prevents bypassing git hooks via the --no-verify flag.
 # Also denies review-record.py --owner-approved to agents, under EVERY profile
 # (see "Agent self-approval" below).
@@ -57,6 +57,35 @@ Only a reviewer's report authorises execution. Spawn a fresh code-reviewer
 Do not ask the user to type a score or run an approval for you.
 (Searching source for the flag? Leave off its two leading dashes.)"
 fi
+
+# --- Queue receipts / inbox paths: ck receipt / ck ship only -------------------
+# Checked BEFORE the profile guard below, for the same reason as the owner-approved
+# check above: it binds under every profile. Runs for Write/Edit tools too (the
+# registry matcher lists them). Write/Edit: only PATH fields are scanned (never
+# content), so a doc that merely mentions the path is fine. Bash: the whole command
+# is scanned. One python3 call prints every path field and the command; if it fails
+# the raw payload is scanned instead (fail closed). Quote and backslash characters
+# are deleted first. SPEED BUMP AGAINST AGENTS, NOT A SANDBOX: `..` segments, a
+# script file or a symlink get past it; the dispatcher re-checks the receipt sha.
+# >>> queue-path-block
+QP_SCAN=$(printf '%s' "$TOOL_INPUT" | python3 -c '
+import json,sys; d=json.load(sys.stdin); out=[]
+for sc in (d, d.get("tool_input") or {}, d.get("input") or {}):
+    if isinstance(sc, dict): out += [str(sc[k]) for k in ("file_path","path","target_file","notebook_path","command") if sc.get(k)]
+print("\n".join(out))
+' 2>/dev/null) || QP_SCAN="$TOOL_INPUT"
+QP_SCAN=$(printf '%s' "$QP_SCAN" | tr -d "\"'\\\\")
+case "$QP_SCAN" in
+    *claudekit/receipts|*claudekit/receipts/*|*/Shared/*/inbox|*/Shared/*/inbox/*|*.claude/queue/inbox|*.claude/queue/inbox/*)
+        deny "BLOCKED: this touches a queue receipts or inbox path.
+
+Receipts and the queue inbox are written only by the tools that own them:
+use ck receipt / ck ship (read a receipt with: ck receipt --check).
+(A script, a symlink or a '..' path is not a way around this: the dispatcher
+re-checks the receipt sha.)"
+        ;;
+esac
+# <<< queue-path-block
 
 [ "${ECC_HOOK_PROFILE:-standard}" = "minimal" ] && exit 0
 

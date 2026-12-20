@@ -64,7 +64,7 @@
       {"id": "command-guard", "file": "command-guard.sh", "runner": "bash", "tier": "blocking", "matcher": "Bash"},
       {"id": "concurrency-guard", "file": "concurrency-guard.py", "runner": "python3", "tier": "blocking", "matcher": "Bash"},
       {"id": "shell-write-gate", "file": "shell-write-gate.py", "runner": "python3", "tier": "blocking", "matcher": "Bash"},
-      {"id": "block-no-verify", "file": "block-no-verify.sh", "runner": "bash", "tier": "blocking", "matcher": "Bash"},
+      {"id": "block-no-verify", "file": "block-no-verify.sh", "runner": "bash", "tier": "blocking", "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|str_replace_based_edit_tool|write_file"},
       {"id": "commit-quality", "file": "commit-quality.sh", "runner": "bash", "tier": "blocking", "matcher": "Bash"},
       {"id": "plan-gate", "file": "plan-gate.sh", "runner": "bash", "tier": "blocking", "matcher": "str_replace_based_edit_tool|write_file|Write|Edit"},
       {"id": "checkpoint-gate", "file": "checkpoint-gate.sh", "runner": "bash", "tier": "blocking", "matcher": "str_replace_based_edit_tool|write_file|Write|Edit"},
