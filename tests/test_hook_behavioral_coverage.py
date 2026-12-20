@@ -41,7 +41,7 @@ def registered_hooks():
 
 def behavioral_test_text():
     chunks = []
-    for path in sorted(TESTS.glob("test_*.py")):
+    for path in sorted(TESTS.rglob("test_*.py")):
         if path.name == Path(__file__).name:
             continue
         text = path.read_text(errors="replace")
