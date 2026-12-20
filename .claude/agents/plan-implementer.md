@@ -33,6 +33,7 @@ If a mandatory skill fails to load, report the failure and continue with the res
 ## Rules
 
 - Edit only the files listed for your steps in the brief. Anything else is a plan change: stop and report BLOCKED.
+- One task per spawn: your brief names one plan step, or a small related group (at most 3 steps and 5 files). If it hands you the whole plan or more than that, start nothing and return BLOCKED with the step count ("brief too large"). Read the plan only at the `path:a-b` ranges the brief gives (status block plus your steps); if a range is missing, find your step with `grep -n '^### Step'` and read that window. Never read the whole plan, and never re-read a window you already read.
 - One step at a time, in plan order. Read each file window before editing it.
 - Never run git (commit, push, branch, stash, checkout, add, tag). The main session owns git.
 - Never pass `--update-baseline` or `--no-verify`. Never edit `.claude/reports/reviews/`, settings files, the plan file or plan-gate.globs.
