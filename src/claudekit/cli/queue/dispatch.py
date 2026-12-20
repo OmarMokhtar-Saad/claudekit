@@ -1,0 +1,121 @@
+"""``ck queue dispatch``: one dispatcher tick (Air daemon) or a read-only ``--dry-run`` plan."""
+from __future__ import annotations
+
+import json
+import sys
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Dict, Optional
+
+from claudekit.cli.queue.dispatch_exec import run_env
+from claudekit.queue import config as queue_config
+from claudekit.queue import dispatch_config as dc
+from claudekit.queue import forge_fixture
+from claudekit.queue.dispatch import Deps, Dispatcher
+from claudekit.queue.dispatch_ports import ForgeError, scrub_env
+from claudekit.queue.inbox import Inbox
+from claudekit.queue.store import Store, StoreError
+from claudekit.security.entropy import load_allow_paths
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _uuid() -> str:
+    return uuid.uuid4().hex
+
+
+def _read_token(path: Optional[Path]) -> Optional[str]:
+    if path is None:
+        return None
+    try:
+        return path.read_text(encoding="utf-8").strip() or None
+    except OSError as exc:
+        raise dc.DispatchConfigError(f"bot token unreadable: {type(exc).__name__}") from exc
+
+
+def _git_for(cfg: dc.DispatchConfig, env: Dict[str, str]) -> Callable[[str], Any]:
+    from claudekit.queue.staging_git import GitStaging
+
+    return lambda repo: GitStaging(cfg.repos[repo].clone, run_env, env)
+
+
+def _deps(cfg: dc.DispatchConfig, inbox_dir: Path, store: Store,
+          forge: Any, env: Dict[str, str], pro: Any) -> Deps:
+    def render_board() -> None:
+        from claudekit.queue.board import render, write_atomic
+
+        write_atomic(cfg.board_path(), render([(r, store.load(r)) for r in store.repos()], _now()))
+
+    return Deps(cfg, store, Inbox(inbox_dir, _now, _uuid), forge, _git_for(cfg, env), pro,
+                _now, _uuid, render_board=render_board,
+                allow_paths=lambda repo: load_allow_paths(cfg.repos[repo].clone))
+
+
+def _dry_run_dispatcher(store: Store, root: Path, config: Optional[str]) -> Dispatcher:
+    env = scrub_env()
+    raw = forge_fixture.read(root)
+    if raw is None:
+        cfg = dc.load(Path(config) if config else None)
+        from claudekit.queue.forge_gh import GhForge
+
+        forge: Any = GhForge(run_env, scrub_env(_read_token(cfg.bot_token_path)))
+    else:
+        cfg = dc.from_fixture(raw, root)
+        clone = raw.get("clone")
+        if not isinstance(clone, str) or not clone:
+            raise dc.DispatchConfigError("fixture needs a clone path")
+        cfg = _with_clone(cfg, store, root / clone)
+        forge = forge_fixture.FixtureForge(raw)
+    return Dispatcher(_deps(cfg, root.parent / "inbox", store, forge, env, None))
+
+
+def _with_clone(cfg: dc.DispatchConfig, store: Store, clone: Path) -> dc.DispatchConfig:
+    from dataclasses import replace
+
+    repos = {r: dc.RepoCfg(r, clone) for r in store.repos()}
+    return replace(cfg, repos=repos)
+
+
+def _dry_run(args) -> int:
+    root = Path(args.root) if args.root else queue_config.load(
+        Path(args.config) if args.config else None).state_dir
+    store = Store(root, _now)
+    repos = [args.repo] if args.repo else store.repos()
+    if len(repos) != 1:
+        print("queue dispatch --dry-run: pass --repo (need exactly one repo)", file=sys.stderr)
+        return 2
+    disp = _dry_run_dispatcher(store, root, args.config)
+    print(json.dumps(disp.plan(repos[0]), indent=2, sort_keys=True))
+    return 0
+
+
+def _tick(args) -> int:
+    path = Path(args.config) if args.config else None
+    cfg = dc.load(path)
+    qcfg = queue_config.load(path)
+    if cfg.pro_host is None or cfg.pro_key is None:
+        raise dc.DispatchConfigError("dispatch.pro_host and dispatch.pro_key are required")
+    env = scrub_env(_read_token(cfg.bot_token_path))
+    from claudekit.queue.forge_gh import GhForge
+    from claudekit.queue.pro_client import ProClient
+
+    store = Store(cfg.state_dir, _now)
+    pro = ProClient(run_env, cfg.pro_host, cfg.pro_key, scrub_env(), cfg.pro_user)
+    disp = Dispatcher(_deps(cfg, qcfg.inbox_dir, store, GhForge(run_env, env), env, pro))
+    for repo in sorted(cfg.repos):
+        if args.repo and args.repo != repo:
+            continue
+        report = disp.tick(repo)
+        print(f"{repo}: {report.status} outcome={report.outcome} promoted={report.promoted}")
+    return 0
+
+
+def run(args) -> int:
+    try:
+        return _dry_run(args) if args.dry_run else _tick(args)
+    except (dc.DispatchConfigError, queue_config.ConfigError, StoreError, ForgeError) as exc:
+        print(f"queue dispatch: {exc}", file=sys.stderr)
+        return 2

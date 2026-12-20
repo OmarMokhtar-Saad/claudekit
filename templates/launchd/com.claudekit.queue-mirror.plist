@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- LaunchAgent on the Pro: pull the Air state dir every 30 s. Placeholders only; see docs/queue-flow/INSTALL.md. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.claudekit.queue-mirror</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__CK_PATH__</string>
+    <string>queue</string>
+    <string>mirror-pull</string>
+    <string>--host</string>
+    <string>__AIR_HOST__</string>
+    <string>--key</string>
+    <string>__MIRROR_KEY__</string>
+    <string>--src</string>
+    <string>__AIR_STATE_DIR__</string>
+    <string>--dest</string>
+    <string>__MIRROR_DIR__</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>30</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:__PIPX_BIN__</string>
+    <key>HOME</key>
+    <string>__HOME__</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>__LOG_DIR__/queue-mirror.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>__LOG_DIR__/queue-mirror.err.log</string>
+</dict>
+</plist>

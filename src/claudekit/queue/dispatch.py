@@ -218,3 +218,40 @@ class Dispatcher:
             self.d.render_board()
         except Exception as exc:  # the board is cosmetic; never lose the tick over it
             report.notes.append(f"board_failed:{type(exc).__name__}")
+
+    def plan(self, repo: str) -> Dict[str, Any]:
+        """Dry run: the batch the next tick would build. Reads only; no store write, no push."""
+        cfg = self.d.cfg
+        snap = self.d.store.load(repo)
+        repo_cfg = cfg.repos.get(repo)
+        facts = self.d.forge.facts(repo_cfg.slug if repo_cfg else repo, [e.pr for e in snap.entries])
+        rules = self._rules(snap)
+        cap = effective_cap(cfg.batch_cap, snap.stats.median_suite_s or cfg.seed_suite_s)
+        picked: List[Entry] = []
+        excluded: List[Dict[str, Any]] = []
+        for e in bt.select(snap, (), 10_000_000):
+            f = facts.get(e.pr)
+            heavy = self._heavy(repo, snap.trunk, e) if f is not None else None
+            reason = ("not_open" if f is None else "head_moved" if heavy is None
+                      else el.evaluate(e, f, snap.trunk, rules, heavy))
+            if reason is not None:
+                excluded.append({"pr": e.pr, "reason": el.reason_code(reason)})
+            elif len(picked) < cap:
+                picked.append(e)
+        out: Dict[str, Any] = {"repo": repo, "trunk": snap.trunk, "base_sha": None, "cap": cap,
+                               "batch": None, "excluded": excluded, "conflicts": []}
+        if not picked:
+            return out
+        git = self.d.git_for(repo)
+        base = git.fetch_trunk(snap.trunk)
+        batch_id, _nonce = bt.make_ids(self.d.clock(), self.d.uuid)
+        res = staging.build(git, snap.trunk, [(e.pr, e.head_sha) for e in picked], batch_id,
+                            push=False)
+        out["base_sha"] = base
+        out["conflicts"] = [{"pr": p} for p in res.conflicts]
+        out["excluded"] = excluded + [{"pr": p, "reason": "head_moved"} for p in res.moved]
+        if res.merged:
+            heads = {e.pr: e.head_sha for e in picked}
+            out["batch"] = {"id": batch_id, "base_sha": base, "staging_sha": res.staging_sha,
+                            "members": [{"pr": p, "head_sha": heads[p]} for p in res.merged]}
+        return out

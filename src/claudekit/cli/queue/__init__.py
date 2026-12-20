@@ -37,6 +37,25 @@ def add_parser(sub) -> None:
     board.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     board.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
     board.add_argument("--out", metavar="FILE", help="Write the page here (default: stdout)")
+    disp = qsub.add_parser("dispatch", help="Air dispatcher tick, or --dry-run plan of the next batch")
+    disp.add_argument("--dry-run", action="store_true", help="Print the plan; change nothing")
+    disp.add_argument("--root", metavar="DIR", help="State dir (dry-run; may hold .facts.json)")
+    disp.add_argument("--config", metavar="FILE", help="Queue config file")
+    disp.add_argument("--repo", help="Only this repo")
+    serve = qsub.add_parser("mirror-serve", help="Air forced command: serve the state dir to rsync")
+    serve.add_argument("--dir", required=True, metavar="DIR")
+    mkey = qsub.add_parser("mirror-key", help="Render or install the restricted mirror key line")
+    mkey.add_argument("--pubkey", metavar="FILE")
+    mkey.add_argument("--ck", metavar="PATH")
+    mkey.add_argument("--dir", metavar="DIR")
+    mkey.add_argument("--authorized-keys", metavar="FILE")
+    mkey.add_argument("--check", metavar="FILE", help="Check an authorized_keys file")
+    mpull = qsub.add_parser("mirror-pull", help="Pro: pull the Air state mirror with rsync")
+    mpull.add_argument("--host", required=True)
+    mpull.add_argument("--user")
+    mpull.add_argument("--key", required=True, metavar="FILE")
+    mpull.add_argument("--src", required=True, metavar="DIR")
+    mpull.add_argument("--dest", required=True, metavar="DIR")
     command.add_parsers(qsub, common)
     rcpt = sub.add_parser("receipt", help="Record or check the test receipt for HEAD")
     rcpt.add_argument("--check", action="store_true", help="Print ok or the reason; exit 0/1")
@@ -72,6 +91,14 @@ def run(args) -> int:
         from claudekit.cli.queue import runner
 
         return runner.run_cli(args)
+    if args.queue_cmd == "dispatch":
+        from claudekit.cli.queue import dispatch
+
+        return dispatch.run(args)
+    if args.queue_cmd in ("mirror-serve", "mirror-key", "mirror-pull"):
+        from claudekit.cli.queue import mirror
+
+        return mirror.run(args)
     if args.queue_cmd == "mcp":
         from claudekit.cli.queue import mcp
 
