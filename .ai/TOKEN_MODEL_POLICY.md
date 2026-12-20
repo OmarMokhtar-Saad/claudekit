@@ -59,6 +59,10 @@ full plus the evidence. Maintainers only.
 - **Parallel orchestration**: many tasks or plan >15 ops / >2 phases -> `coordinator` agent Orchestration Protocol v2 (decompose with file-ownership map, parallel plan/review, composition gate before execution, disjoint-set parallel execution).
 <!-- CLAUDEKIT:TOKEN-MODEL-POLICY v3 END -->
 
+## Declared model is a ceiling (audit 2026-12-20 F9)
+
+An agent file's `model:` line (generated from `.claude/model-policy.json` by `scripts/gen-model-policy.py`) is the highest model that agent may use, not a guarantee. The user-level `agent-model-clamp.py` hook (agent-config) runs a helper at most at the session tier, so a planner declared `opus` runs on Sonnet under a Sonnet session; its log row records declared, session tier and final model. To see what a spawn used, read the subagent meta or `~/.claude/hooks/agent-model-clamp.jsonl`. Do not change the line to match one session: change the policy tier (and `tests/test_model_policy.py`) only by owner decision.
+
 ## Subagent caps (2026-09-24, 1,391 runs measured)
 
 - A tool-call cap is the wrong unit. It counts Read/Grep/Glob, so parallel batches use it up.

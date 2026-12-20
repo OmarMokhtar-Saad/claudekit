@@ -71,14 +71,7 @@ you re-judge the current version rather than reaffirming the old one.
 - Score and decide using the same `=== REVIEW ===` format as a full review. This caller-
   specified format overrides your own default REVIEW REPORT template when the two would
   otherwise conflict.
-- **Scope discipline (what makes iterative review converge):** score ONLY the delta, the
-  prior findings' fixes, and problems the delta introduces. A defect in code or plan
-  sections the delta did not touch, which no prior review flagged, is a FOLLOW_UP: list it
-  under a `FOLLOW_UPS:` line after ISSUES, exclude it from `CRITICAL_MAJOR_COUNT`, and do
-  not lower the score for it. Pre-existing repo bugs the plan merely fails to fix are
-  FOLLOW_UPS too, unless the plan's changes actively make them worse. Every fresh reviewer
-  can always find NEW scope in a large repo — that discovery is valuable as backlog, but
-  letting it move the approval bar each round is how plan-review loops fail to terminate.
+- **Round 2+ (what makes review converge):** applies when the message has a DELTA REVIEW MODE block or a `ROUND N` line with N>=2. Judge ONLY whether each prior finding is now fixed (verify in the file), whether a fix was reverted, and problems the delta introduces (a new CRITICAL/MAJOR from the delta still blocks). Raise NO new non-blocking findings: a defect outside the delta, or a pre-existing repo bug the plan does not make worse, is a one-line entry under a `FOLLOW_UPS:` line after ISSUES, not counted in `CRITICAL_MAJOR_COUNT`, never lowering the score. Approve when every prior blocking finding is fixed and nothing new blocks; never move the bar between rounds. The caller checks the round count before it prepares a delta (`/review`).
 
 ## Output & Turn Discipline
 

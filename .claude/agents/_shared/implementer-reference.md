@@ -22,8 +22,7 @@ brief template and the Phase 2c check list, kept out of the command file for the
   run from a subagent (the new agent file is not loaded in a running session), so branch (b) applies until
   an owner-run probe recorded in `.ai/SESSION_STATE.md` says branch (a): the auto rule above is the
   intended default, but until then treat auto as inline and delegate only with `--delegate`.
-- Large plans: batches of at most 5 steps or 10 files per spawn, run sequentially (edits never parallel);
-  the main session verifies each batch (Phase 2c) before the next.
+- Batches: one step, or a small related group of at most 3 steps and 5 files, per spawn (audit 2026-12-20 F3: implementer runs were the largest cost, median 24 turns, contexts up to 115k); run sequentially (edits never parallel); the main session verifies each batch (Phase 2c) before the next. The brief never carries the whole plan: Scope gives the plan path and one `path:a-b` range per step.
 
 ## Brief template
 
@@ -35,7 +34,7 @@ Implement steps <S>-<T> of the approved plan <PLAN_ABS_PATH> in the worktree <WT
 ## Done when
 Each step's "Done when" holds. These pass (the main session re-runs them): <TARGETED_TEST_COMMANDS>.
 ## Scope
-Work only under <WT_ABS_PATH>, absolute paths. Read the plan's status block, then only lines <a>-<b> per step.
+Work only under <WT_ABS_PATH>, absolute paths. Read ONLY these plan ranges: status block <path>:<a>-<b>, then step <S> <path>:<a>-<b>[, step <T> ...]; never the whole plan.
 Edit only: <FILES_FOR_THESE_STEPS>. Never: any git command (commit, push, branch, stash, checkout, add),
 --no-verify, `ck lint --update-baseline`, edits to .claude/reports/reviews/, settings files, the plan file,
 plan-gate.globs, deleting a file not marked (delete). Anything outside the plan is a plan change: stop.
