@@ -1,0 +1,41 @@
+# `/queue` command and the queue-events hook
+
+`/queue` shows the PR merge queue and records the owner's approvals. Owner steps only; hosts and users are
+placeholders.
+
+## What the owner types
+
+| Typed | What happens |
+|-------|--------------|
+| `/queue` | `ck queue status` |
+| `/queue mine` | open PRs of this session's work id |
+| `/queue adopt <pr>` | the next session in this folder (within 24 h) adopts the PR's work id; then `/clear` or start a new session |
+| `/queue approve <pr>`, `/queue drop <pr>`, `/queue pause`, `/queue resume` | recorded as a grant file by the `queue-events.py` UserPromptSubmit hook |
+
+A grant is recorded only from the owner's typed prompt, which the hook reads before the command expands.
+The agent cannot grant: `ck queue approve|drop|pause|resume` refuse with exit 2, and the `block-no-verify.sh`
+hook denies a Bash command that calls the grant receiver. Nothing consumes grants until the ingester ships;
+that is expected.
+
+The same hook injects this session's new queue events once per prompt (5 lines and "+N more"). It is off in the
+`minimal` profile.
+
+## Owner setup
+
+1. Wire the hook (settings edits are owner-only): `! python3 scripts/queue-register-hooks.py --hook events`.
+   The script is idempotent; `--check` prints wired or not wired. Commit the changed `.claude/settings.json`
+   and `tests/fixtures/owner_settings_pending.json`.
+2. Smoke test, once: in a session with a queue config type `/queue pause`. The reply context must say
+   "recorded" (a grant file in the Air's inbox).
+
+## Pro-to-Air grants
+
+On the Air the hook writes the grant straight into the inbox. On the Pro it sends the grant over ssh to the Air
+(`air_host` in the queue config), through the same transport as `ck ship`:
+
+- The Pro's ssh identity must reach the Air non-interactively (key, no prompt, no password).
+- `ck` must be on the Air's non-login ssh PATH, or `remote_ck` must name its full path.
+- The Air validates the payload (verb, PR, repo in the trunk list, at most 16384 bytes) and rejects anything
+  else with exit 2.
+
+If the send fails the hook says so in the context it returns; the prompt itself is never blocked.

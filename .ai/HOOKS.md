@@ -63,6 +63,7 @@ sequenceDiagram
 | `post-edit-diagnostics.py` | PostToolUse `Edit\|Write\|MultiEdit`, advisory: runs ruff (concise) on the edited file, at most 2000 chars of `additionalContext`, fail-open. Wired in `settings.json` (matcher `"Edit|Write"`). |
 | `loop-detect.py` | PostToolUse (all tools), advisory: advises on the 3rd identical call within the last 20, then again every 6 calls while it persists, at most 3 times per key; state in `.claude/runtime/loop-detect-<session>.json`. Wired in `settings.json`. |
 | `queue-session.py` | SessionStart, advisory: work id + session title + adopt file; off in `minimal`; wired in `settings.json` by `scripts/queue-register-hooks.py`. |
+| `queue-events.py` | UserPromptSubmit, advisory: records the owner's typed `/queue approve\|drop\|pause\|resume` as a grant file; injects this session's new queue events (5 lines + "+N more"); off in `minimal`; wired by `scripts/queue-register-hooks.py --hook events`. |
 | `brief-contract-gate.py` | PreToolUse `Agent\|Task` via the dispatch registry (`dispatch-registry.json:61`); blocks only under the `strict` profile; exempts `plan-design-critic` and `plan-readiness-critic`. |
 | `retry-receipt-gate.py` | PreToolUse `Agent\|Task`; dispatched via the `dispatch-registry.json` row (tier blocking); blocks under every profile a redo/retry brief with no `Live state:` receipt. Ported from ChaosEngine VERIFY-DROPPED. |
 
