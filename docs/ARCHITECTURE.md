@@ -44,7 +44,7 @@ claudekit/
 │   │   ├── security-scanner.md
 │   │   ├── devops.md
 │   │   └── database-architect.md
-│   ├── commands/         # 54 slash commands
+│   ├── commands/         # 55 slash commands
 │   ├── skills/           # 77 skill modules + registry
 │   │   ├── skills-registry.json
 │   │   └── <skill-name>/SKILL.md

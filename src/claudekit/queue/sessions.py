@@ -34,6 +34,7 @@ class SessionRecord:
     title: str = ""
     title_emitted: bool = False
     followed_by: Optional[str] = None
+    followed_seen: Optional[str] = None
 
 
 def default_root() -> Path:
@@ -72,7 +73,11 @@ def _parse(raw: object) -> Optional[SessionRecord]:
     if follower is not None and not isinstance(follower, str):
         return None
     names = {f.name for f in fields(SessionRecord)}
-    return SessionRecord(**{k: v for k, v in raw.items() if k in names})
+    rec = SessionRecord(**{k: v for k, v in raw.items() if k in names})
+    seen = rec.followed_seen
+    if not isinstance(seen, str) or SESSION_ID_RE.fullmatch(seen) is None:
+        rec.followed_seen = None
+    return rec
 
 
 def adopt_key(cwd: str) -> str:
@@ -106,10 +111,11 @@ class SessionStore:
         _write_atomic(self._path(session_id), asdict(rec))
 
     def upsert(self, session_id: str, rec: SessionRecord) -> None:
-        """Save, keeping followed_by and last_event_id that other writers put in the file."""
+        """Save, keeping followed_by, followed_seen and last_event_id from the file."""
         current = self.load(session_id)
         if current is not None:
             rec = replace(rec, followed_by=current.followed_by,
+                          followed_seen=current.followed_seen,
                           last_event_id=current.last_event_id)
         self.save(session_id, rec)
 

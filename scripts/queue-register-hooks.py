@@ -14,7 +14,10 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
-HOOKS: Dict[str, Tuple[str, str]] = {"session": ("SessionStart", "queue-session")}
+HOOKS: Dict[str, Tuple[str, str]] = {
+    "session": ("SessionStart", "queue-session"),
+    "events": ("UserPromptSubmit", "queue-events"),
+}
 WRAPPER = ("bash -c 'ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null"
            " || pwd)}\"; python3 \"$ROOT/.claude/hooks/%s\"%s'")
 

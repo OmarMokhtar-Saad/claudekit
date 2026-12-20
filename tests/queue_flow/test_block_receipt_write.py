@@ -13,6 +13,7 @@ RECEIPT = "/w/repo/.git/claudekit/receipts/abc.json"
 INBOX = "/Users/Shared/ckq/inbox/x.json"
 HOME_INBOX = "~/.claude/queue/inbox/x.json"
 TEXT = "use ck receipt / ck ship"
+GRANT_TEXT = "grants come only from the owner's typed /queue prompt"
 
 
 @pytest.mark.parametrize("profile", PROFILES)
@@ -38,6 +39,24 @@ def test_bash_blocked(cmd, profile):
     r = run_block(tool_payload("Bash", command=cmd), profile)
     assert r.returncode == 2
     assert TEXT in r.stderr
+
+
+@pytest.mark.parametrize("profile", PROFILES)
+@pytest.mark.parametrize("cmd", [
+    "ck queue grant --json -",
+    "echo {} | claudekit queue grant --json -",
+    "ssh host ck queue grant --json -",
+])
+def test_grant_command_blocked(cmd, profile):
+    r = run_block(tool_payload("Bash", command=cmd), profile)
+    assert r.returncode == 2
+    assert GRANT_TEXT in r.stderr
+
+
+@pytest.mark.parametrize("cmd", ["ck queue status", "ck queue mine"])
+def test_other_queue_commands_allowed(cmd):
+    r = run_block(tool_payload("Bash", command=cmd))
+    assert (r.returncode, r.stderr) == (0, "")
 
 
 def test_top_level_and_input_scopes_blocked():

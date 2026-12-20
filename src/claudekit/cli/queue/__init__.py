@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import sys
 
+from claudekit.cli.queue import command
+
 
 def add_parser(sub) -> None:
     common = argparse.ArgumentParser(add_help=False)
@@ -28,12 +30,14 @@ def add_parser(sub) -> None:
     mcp.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     mcp.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
     enq = qsub.add_parser("enqueue", help="Air: drop an enqueue request from stdin into the inbox")
-    enq.add_argument("--json", action="store_true", required=True, help="Read the JSON payload from stdin")
+    enq.add_argument("--json", nargs="?", const="-", choices=("-",), required=True,
+                     help="Read the JSON payload from stdin (the ssh call passes '-')")
     enq.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
     board = qsub.add_parser("board", help="Render the queue board as one HTML file")
     board.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     board.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
     board.add_argument("--out", metavar="FILE", help="Write the page here (default: stdout)")
+    command.add_parsers(qsub, common)
     rcpt = sub.add_parser("receipt", help="Record or check the test receipt for HEAD")
     rcpt.add_argument("--check", action="store_true", help="Print ok or the reason; exit 0/1")
     rcpt.add_argument("--scope", default="full", choices=("affected", "full", "none"))
@@ -58,6 +62,8 @@ def run_ship(args) -> int:
 
 
 def run(args) -> int:
+    if args.queue_cmd in command.NAMES:
+        return command.dispatch(args)
     if args.queue_cmd == "enqueue":
         from claudekit.cli.queue import ship
 

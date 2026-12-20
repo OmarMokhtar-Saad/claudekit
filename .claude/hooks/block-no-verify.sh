@@ -84,6 +84,13 @@ use ck receipt / ck ship (read a receipt with: ck receipt --check).
 (A script, a symlink or a '..' path is not a way around this: the dispatcher
 re-checks the receipt sha.)"
         ;;
+    *"ck queue grant"*|*"claudekit queue grant"*)
+        deny "BLOCKED: grants come only from the owner's typed /queue prompt.
+
+The grant receiver is run by the queue-events hook and the owner's own
+terminal, never by an agent tool call. (Same speed bump as the path block
+above, not a sandbox.)"
+        ;;
 esac
 # <<< queue-path-block
 

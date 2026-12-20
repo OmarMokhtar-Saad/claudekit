@@ -19,6 +19,7 @@ Run = Callable[[Sequence[str], Optional[Path], float, Optional[bytes]], ExecResu
 _HOST = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$")
 _REMOTE_CK = re.compile(r"^[A-Za-z0-9._/~-]+$")
 ERR_CAP = 300
+COMMANDS = ("enqueue", "grant")
 
 
 class TransportError(Exception):
@@ -33,12 +34,13 @@ class Transport(Protocol):
 class LocalDrop:
     """Role air: write the payload into this machine's inbox."""
 
-    def __init__(self, inbox: Inbox) -> None:
+    def __init__(self, inbox: Inbox, kind: str = "enqueue") -> None:
         self.inbox = inbox
+        self.kind = kind
 
     def send(self, payload: dict) -> str:
         try:
-            path = self.inbox.drop("enqueue", payload)
+            path = self.inbox.drop(self.kind, payload)
         except ValueError as exc:
             raise TransportError(checks.clean_text(str(exc), ERR_CAP)) from exc
         return path.name
@@ -47,7 +49,10 @@ class LocalDrop:
 class SshEnqueue:
     """Role pro: pipe the payload to `ck queue enqueue --json -` on the Air over ssh."""
 
-    def __init__(self, run: Run, host: str, remote_ck: str = "ck", timeout: float = 30.0) -> None:
+    def __init__(self, run: Run, host: str, remote_ck: str = "ck", timeout: float = 30.0,
+                 command: str = "enqueue", connect_timeout: int = 10) -> None:
+        if command not in COMMANDS:
+            raise TransportError(f"remote command {command!r} is not allowed")
         if not _HOST.match(host or ""):
             raise TransportError(f"air_host {host!r} is not a plain host name")
         if not _REMOTE_CK.match(remote_ck or "") or remote_ck.startswith("-"):
@@ -56,17 +61,19 @@ class SshEnqueue:
         self.host = host
         self.remote_ck = remote_ck
         self.timeout = timeout
+        self.command = command
+        self.connect_timeout = connect_timeout
 
     def argv(self) -> List[str]:
-        return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", self.host,
-                self.remote_ck, "queue", "enqueue", "--json", "-"]
+        return ["ssh", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={self.connect_timeout}",
+                self.host, self.remote_ck, "queue", self.command, "--json", "-"]
 
     def send(self, payload: dict) -> str:
         data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         result = self.run(self.argv(), None, self.timeout, data)
         if result.returncode != 0:
             detail = checks.clean_text(result.stderr or "", ERR_CAP)
-            raise TransportError(f"ssh enqueue failed (exit {result.returncode}): {detail}")
+            raise TransportError(f"ssh {self.command} failed (exit {result.returncode}): {detail}")
         return f"sent to {self.host}"
 
 

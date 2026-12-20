@@ -1,7 +1,10 @@
 """mark_followed, update_fields, upsert and sweep."""
 from __future__ import annotations
 
+import json
 import os
+
+import pytest
 
 from claudekit.queue import sessions
 from claudekit.queue.sessions import SessionRecord, SessionStore
@@ -106,3 +109,24 @@ def test_sweep_removes_old_keeps_young(tmp_path):
 
 def test_sweep_on_missing_root_is_quiet(tmp_path):
     SessionStore(tmp_path / "nothing", FixedClock()).sweep()
+
+
+def test_upsert_keeps_followed_seen_from_disk(tmp_path):
+    store = make(tmp_path)
+    store.save("a", rec())
+    store.update_fields("a", followed_seen="z")
+    store.upsert("a", rec(title="new"))
+    loaded = store.load("a")
+    assert loaded is not None and loaded.followed_seen == "z" and loaded.title == "new"
+
+
+@pytest.mark.parametrize("bad", [7, "x y", ["z"]])
+def test_bad_followed_seen_parses_to_none(tmp_path, bad):
+    store = make(tmp_path)
+    store.save("a", rec())
+    path = tmp_path / "sessions" / "a.json"
+    raw = json.loads(path.read_text())
+    raw["followed_seen"] = bad
+    path.write_text(json.dumps(raw))
+    loaded = store.load("a")
+    assert loaded is not None and loaded.followed_seen is None

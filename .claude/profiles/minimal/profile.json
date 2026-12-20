@@ -9,6 +9,7 @@
     "checkpoint-gate": "on",
     "plan-gate": "on",
     "queue-session": "off",
+    "queue-events": "off",
     "shell-write-gate": "on",
     "command-guard": "off",
     "commit-quality": "off",
