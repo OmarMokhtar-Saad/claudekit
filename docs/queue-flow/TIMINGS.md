@@ -22,7 +22,7 @@ in a fresh worktree at 9e2231a, on 2026-12-20.
   alerts on every batch. It only alerts and blocks nothing. Meeting the target needs a
   faster or split suite.
 
-## Known flaky test
+## Known flaky tests
 
 Runs 1 and 3 failed the same test:
 `tests/test_reflection_ledger.py::TestIsolation::test_a_reflection_test_does_not_destroy_an_ambient_ledger_dir`.
