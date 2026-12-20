@@ -17,12 +17,21 @@ def add_parser(sub) -> None:
     qsub.add_parser("status", parents=[common], help="Open queue entries")
     show = qsub.add_parser("show", parents=[common], help="One PR with its events")
     show.add_argument("pr", type=int, help="PR number (> 0)")
+    runner = qsub.add_parser("runner", help="Pro runner forced command (reads SSH_ORIGINAL_COMMAND)")
+    runner.add_argument("--config", metavar="FILE", help="Runner config file")
+    work = qsub.add_parser("runner-work", help=argparse.SUPPRESS)
+    work.add_argument("--job", required=True, metavar="FILE")
+    work.add_argument("--config", metavar="FILE")
     mcp = qsub.add_parser("mcp", help="Read-only MCP server (stdio) over the queue")
     mcp.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     mcp.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
 
 
 def run(args) -> int:
+    if args.queue_cmd in ("runner", "runner-work"):
+        from claudekit.cli.queue import runner
+
+        return runner.run_cli(args)
     if args.queue_cmd == "mcp":
         from claudekit.cli.queue import mcp
 
