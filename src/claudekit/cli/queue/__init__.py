@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from claudekit.cli.queue import command
+from claudekit.cli.queue import command, oracle
 
 
 def add_parser(sub) -> None:
@@ -57,6 +57,7 @@ def add_parser(sub) -> None:
     mpull.add_argument("--src", required=True, metavar="DIR")
     mpull.add_argument("--dest", required=True, metavar="DIR")
     command.add_parsers(qsub, common)
+    oracle.add_parsers(qsub, common)
     rcpt = sub.add_parser("receipt", help="Record or check the test receipt for HEAD")
     rcpt.add_argument("--check", action="store_true", help="Print ok or the reason; exit 0/1")
     rcpt.add_argument("--scope", default="full", choices=("affected", "full", "none"))
@@ -95,6 +96,8 @@ def run(args) -> int:
         from claudekit.cli.queue import dispatch
 
         return dispatch.run(args)
+    if args.queue_cmd == "oracle":
+        return oracle.run(args)
     if args.queue_cmd in ("mirror-serve", "mirror-key", "mirror-pull"):
         from claudekit.cli.queue import mirror
 

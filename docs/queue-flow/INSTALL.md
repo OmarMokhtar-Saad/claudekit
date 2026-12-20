@@ -26,6 +26,8 @@ Only `repo_dir` is required. One runner serves one repo. Defaults: `remote` `ori
 `worktree_parent` `~/IdeaProjects`, `root` `~/.claude/queue-runner`, `python` `python3`,
 `suite_timeout_s` 1800, `lease_s` 120, `renew_s` 30, `reap_after_s` 86400.
 
+Set `suite_timeout_s` from the G0 suite timings, then run `ck queue oracle preflight`.
+
 ### 2. Authorize the dispatcher key
 
 Add one line to `~/.ssh/authorized_keys` of the Pro user. Use the absolute path of `ck`, because the
@@ -72,9 +74,11 @@ expand `~`, so every path is absolute. Run the owner commands over ssh for the A
 1. Create `<queue-user>` (a standard, non-admin user) and its home `__QUEUE_HOME__`.
 2. Bot token file: mode 0600, owned by `<queue-user>`, and OUTSIDE the state directory
    (`bot_token_path` inside the state dir is refused: the mirror serves that directory).
-3. Clone every queued repo under `<queue-user>` and run `gh auth setup-git` as `<queue-user>` so
+3. The GitHub PAT for `gh` needs: Contents RW, Pull requests R, Commit statuses R, Metadata R, **and
+   Checks R (required: without it the G1 oracle cannot PASS)**.
+4. Clone every queued repo under `<queue-user>` and run `gh auth setup-git` as `<queue-user>` so
    `git push` of `queue/batch-*` works with the token.
-4. `pipx install claudekit-agents==<pinned-version>` as `<queue-user>`; the `ck` binary is
+5. `pipx install claudekit-agents==<pinned-version>` as `<queue-user>`; the `ck` binary is
    `__CK_PATH__` and its directory is `__PIPX_BIN__`.
 
 ### A2. Pro access
@@ -107,6 +111,7 @@ and wrong types are refused):
     "pro_key": "/absolute/path/to/ck_queue_pro",
     "bot_token_path": "/absolute/path/outside/state/bot-token",
     "board_out": "/absolute/path/to/board.html",
+    "oracle": 1,
     "repos": {"<repo>": {"slug": "<owner>/<repo>", "clone": "/absolute/path/to/clone"}}
   }
 }

@@ -5,9 +5,23 @@ import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Protocol, Sequence, Tuple
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Protocol,
+    Sequence,
+    Tuple,
+)
 
 from claudekit.queue.runner_git import ExecResult
+
+if TYPE_CHECKING:
+    from claudekit.queue.forge_ci import CiFacts
 
 # argv list (never a shell), cwd, timeout seconds, env, stdin text.
 RunEnv = Callable[
@@ -109,3 +123,13 @@ class ProPort(Protocol):
     def cancel(self, batch_id: str) -> Dict[str, Any]: ...
 
     def failing(self, batch_id: str, sha: str, nonce: str, tests: Sequence[str]) -> Dict[str, Any]: ...
+
+
+class CiPort(Protocol):
+    def member_ci(self, slug: str, sha: str) -> "CiFacts": ...
+
+
+class OraclePort(Protocol):
+    def holds_runner(self, repo: str) -> bool: ...
+
+    def step(self, repo: str, repo_cfg: Any, report: Any, allow_start: bool = True) -> None: ...

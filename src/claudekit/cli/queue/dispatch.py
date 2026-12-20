@@ -44,7 +44,7 @@ def _git_for(cfg: dc.DispatchConfig, env: Dict[str, str]) -> Callable[[str], Any
 
 
 def _deps(cfg: dc.DispatchConfig, inbox_dir: Path, store: Store,
-          forge: Any, env: Dict[str, str], pro: Any) -> Deps:
+          forge: Any, env: Dict[str, str], pro: Any, oracle: Any = None) -> Deps:
     def render_board() -> None:
         from claudekit.queue.board import render, write_atomic
 
@@ -53,7 +53,8 @@ def _deps(cfg: dc.DispatchConfig, inbox_dir: Path, store: Store,
     return Deps(cfg, store, Inbox(inbox_dir, _now, _uuid), forge, _git_for(cfg, env), pro,
                 _now, _uuid, render_board=render_board,
                 allow_paths=lambda repo: load_allow_paths(cfg.repos[repo].clone),
-                reaper_for=lambda repo: GitReaper(cfg.repos[repo].clone, run_env, env))
+                reaper_for=lambda repo: GitReaper(cfg.repos[repo].clone, run_env, env),
+                oracle=oracle)
 
 
 def _dry_run_dispatcher(store: Store, root: Path, config: Optional[str]) -> Dispatcher:
@@ -94,6 +95,24 @@ def _dry_run(args) -> int:
     return 0
 
 
+def _oracle(cfg: dc.DispatchConfig, store: Store, pro: Any, env: Dict[str, str]) -> Any:
+    from claudekit.queue.forge_ci import GhCi
+    from claudekit.queue.oracle import Oracle
+    from claudekit.queue.oracle_deps import OracleDeps
+    from claudekit.queue.oracle_git import OracleGit
+    from claudekit.queue.oracle_store import OracleStore
+
+    def cap_for(repo: str) -> int:
+        median = store.load(repo).stats.median_suite_s or cfg.seed_suite_s
+        return dc.effective_cap(cfg.batch_cap, median)
+
+    return Oracle(OracleDeps(
+        store, OracleStore(cfg.state_dir / "oracle"), pro,
+        lambda repo: OracleGit(cfg.repos[repo].clone, run_env, env),
+        lambda repo: GitReaper(cfg.repos[repo].clone, run_env, env),
+        GhCi(run_env, env), _now, cfg.heartbeat_s, cap_for, enabled=bool(cfg.oracle)))
+
+
 def _tick(args) -> int:
     path = Path(args.config) if args.config else None
     cfg = dc.load(path)
@@ -106,7 +125,8 @@ def _tick(args) -> int:
 
     store = Store(cfg.state_dir, _now)
     pro = ProClient(run_env, cfg.pro_host, cfg.pro_key, scrub_env(), cfg.pro_user)
-    disp = Dispatcher(_deps(cfg, qcfg.inbox_dir, store, GhForge(run_env, env), env, pro))
+    oracle = _oracle(cfg, store, pro, env)
+    disp = Dispatcher(_deps(cfg, qcfg.inbox_dir, store, GhForge(run_env, env), env, pro, oracle))
     for repo in sorted(cfg.repos):
         if args.repo and args.repo != repo:
             continue

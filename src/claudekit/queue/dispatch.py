@@ -14,7 +14,14 @@ from claudekit.queue.bisect import Bisector
 from claudekit.queue.checks import append_event, iso_utc
 from claudekit.queue.dispatch_config import DispatchConfig, effective_cap
 from claudekit.queue.dispatch_follow import follow_up
-from claudekit.queue.dispatch_ports import Forge, ForgeError, PrFacts, ProPort, StagingGit
+from claudekit.queue.dispatch_ports import (
+    Forge,
+    ForgeError,
+    OraclePort,
+    PrFacts,
+    ProPort,
+    StagingGit,
+)
 from claudekit.queue.dispatch_reconcile import Reconciler
 from claudekit.queue.dispatch_stats import load_times, record_time, refresh
 from claudekit.queue.handlers import HANDLERS
@@ -38,6 +45,7 @@ class Deps:
     render_board: Callable[[], None] = lambda: None
     allow_paths: Callable[[str], Sequence[str]] = lambda repo: ()
     reaper_for: Optional[Callable[[str], ReaperGit]] = None  # None = skip reaping
+    oracle: Optional[OraclePort] = None  # None = no G1 oracle
     handlers: Mapping[str, Callable[..., Any]] = field(default_factory=lambda: HANDLERS)
 
 
@@ -131,6 +139,8 @@ class Dispatcher:
     def _build(self, repo: str, cap: int, report: TickReport) -> None:
         snap = self.d.store.load(repo)
         if snap.paused or bt.active_batch(snap) is not None or Bisector.pending(snap):
+            return
+        if self.d.oracle is not None and self.d.oracle.holds_runner(repo):
             return
         picked = bt.select(snap, (), cap)
         if not picked:

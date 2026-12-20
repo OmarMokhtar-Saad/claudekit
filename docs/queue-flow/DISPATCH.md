@@ -57,6 +57,29 @@ to `ready` (front of the line) with label `needs-owner`; the third loss of one P
 A green batch (exit 0, sha and nonce match) becomes `would_land`: members return to `ready`, keep
 their `batch_id`, and are not batched again. Nothing is merged.
 
+## G1 oracle
+
+While the runner is idle the dispatcher re-runs the suite on every batch it dry-landed (`would_land`),
+to prove the dry-landing verdict before anything is merged for real. It uses the existing `start`
+verb under a new batch id; nothing is merged and no staging branch is pushed.
+
+- **Enrol:** each `would_land` batch becomes a journal entry (`<state_dir>/oracle/<repo>.json`).
+- **Idle:** no `building`/`testing` batch, no bisect pending, nothing ready to batch, queue not paused.
+- **Yield:** if real work appears while an oracle run is going, the dispatcher sends `cancel`, holds
+  `_build` until the run ends, then re-runs the check later on a new id (no charge).
+- **Monotonic ids:** every attempt uses a new batch id and nonce, so a re-run never meets `already_run`.
+- **Verdicts:** exit 0 is `match`. A real failure is re-run once to confirm: a pass on the re-run is a
+  flake (`match`), a second failure is `mismatch` (both failure sets kept). Infra results (`cancelled`,
+  `timed_out`, `lost`, exit 124/125/126/143) charge a try; three tries end as `unresolved`, which is
+  not a mismatch. A start error is charged only when it consumed the id (summary in the code's table).
+- **CI cross-check:** per member, the latest result of each check name decides; `cancelled` and
+  `skipped` are never green; no CI result at all is `unknown` and blocks PASS.
+- **Counter:** `ck queue oracle` shows PASS (10 consecutive matches, CI ok), COUNTING or FAIL, with
+  `blocked_by` naming what stops PASS. `ck queue oracle preflight` checks the Pro suite timeout.
+- **Owner-typed:** `ck queue oracle restart --yes` and `retry` need a TTY on both ends and are written
+  to `audit.log` next to the journal.
+- **Config:** `"oracle": 1` (default) or `0` in the `dispatch` object.
+
 ## Red batch: bisect
 
 A red batch of one PR fails that PR directly (`suite_red`). A red multi-PR batch becomes `bisecting`
@@ -78,6 +101,9 @@ the remote tip equals the recorded or local tip; no force) and its own worktree.
 ## Troubleshooting
 
 - Nothing happens: `ck queue dispatch --dry-run --root <state>`; check `last_tick_at` in the board.
+- Oracle never starts: the queue is not idle, is paused, or `oracle` is `0`.
+- Oracle `unresolved` with reason `suite_timeout`: raise the Pro `suite_timeout_s` (`ck queue oracle preflight` on the Pro).
+- CI `unknown` with `oracle_ci_forbidden`: the PAT lacks Checks: Read.
 - `forge_error:pr_list_truncated`: more than 200 open PRs; close or label some.
 - ssh `Host key verification failed`: seed the Pro host key into `known_hosts` (INSTALL.md A2).
 - Mirror pull refuses: the dest is not the dedicated directory, see INSTALL.md A5.

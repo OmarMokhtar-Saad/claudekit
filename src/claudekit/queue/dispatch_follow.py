@@ -41,6 +41,16 @@ def _targets(bisector: Bisector, git: ReaperGit) -> Callable[[Batch], List[Targe
     return of
 
 
+def _oracle_step(d: "Deps", repo: str, repo_cfg: "RepoCfg", report: "TickReport",
+                 allow_start: bool) -> None:
+    if d.oracle is None:
+        return
+    try:
+        d.oracle.step(repo, repo_cfg, report, allow_start)
+    except Exception as exc:
+        report.notes.append(f"oracle_failed:{type(exc).__name__}")
+
+
 def follow_up(d: "Deps", repo: str, repo_cfg: Optional["RepoCfg"], report: "TickReport") -> None:
     """Never raises: a failure becomes a note on the report."""
     if repo_cfg is None:
@@ -52,7 +62,9 @@ def follow_up(d: "Deps", repo: str, repo_cfg: Optional["RepoCfg"], report: "Tick
         report.notes.extend(_step_notes(d, repo, bisector.step(repo)))
     except Exception as exc:
         report.notes.append(f"bisect_failed:{type(exc).__name__}")
+        _oracle_step(d, repo, repo_cfg, report, False)
         return
+    _oracle_step(d, repo, repo_cfg, report, True)
     if d.reaper_for is None:
         return
     try:

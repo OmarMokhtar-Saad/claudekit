@@ -88,3 +88,15 @@ def test_load_reads_dispatch_object(tmp_path):
 def test_from_fixture(tmp_path):
     cfg = dc.from_fixture({"owner_login": "o", "batch_cap": 3, "prs": {}}, tmp_path)
     assert cfg.batch_cap == 3 and cfg.state_dir == tmp_path
+
+
+def test_oracle_default_and_values(tmp_path):
+    assert parse(tmp_path).oracle == 1
+    assert parse(tmp_path, oracle=0).oracle == 0
+    assert parse(tmp_path, oracle=1).oracle == 1
+
+
+@pytest.mark.parametrize("bad", [2, "yes", True, -1])
+def test_bad_oracle(tmp_path, bad):
+    with pytest.raises(dc.DispatchConfigError):
+        parse(tmp_path, oracle=bad)
