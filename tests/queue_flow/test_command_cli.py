@@ -1,6 +1,7 @@
 """ck queue approve|drop|pause|resume refuse; mine and adopt are local and read-only on the queue."""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -9,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from claudekit.queue import sessions
-from tests.queue_flow.helpers.events_rig import rig
+from tests.queue_flow.helpers.events_rig import checks_event, rig
 from tests.queue_flow.helpers.fakes import make_entry
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,6 +55,33 @@ def test_mine_lists_only_open_entries_of_the_work_id(tmp_path):
     out = ck(tmp_path, "mine", "--root", str(state), env={"CK_WORK_ID": "w-a"})
     assert out.returncode == 0
     assert out.stdout.splitlines() == ["#3 queued Fix [31mthe" + "bug"]
+
+
+def test_mine_json_rows_for_open_entries(tmp_path):
+    with_events = make_entry(pr=3, work_id="w-a", events=[checks_event(1, "a"), checks_event(7, "b")])
+    bare = make_entry(pr=6, work_id="w-a")
+    rig(tmp_path, entries=[with_events, bare, make_entry(pr=5, work_id="w-a", state="merged"),
+                           make_entry(pr=4, work_id="w-b")])
+    state = tmp_path / "home" / ".claude" / "queue" / "state"
+    out = ck(tmp_path, "mine", "--json", "--root", str(state), env={"CK_WORK_ID": "w-a"})
+    rows = json.loads(out.stdout)
+    assert out.returncode == 0 and len(out.stdout.splitlines()) == 1
+    assert [r["pr"] for r in rows] == [3, 6]
+    keys = {"work_id", "repo", "pr", "head_sha", "state", "last_event_id"}
+    assert all(set(r) == keys for r in rows)
+    assert [r["last_event_id"] for r in rows] == [7, None]
+
+
+def test_mine_json_nothing_open_is_an_empty_list(tmp_path):
+    _r, state = _queue(tmp_path)
+    out = ck(tmp_path, "mine", "--json", "--root", str(state), env={"CK_WORK_ID": "w-none"})
+    assert out.returncode == 0 and out.stdout == "[]\n"
+
+
+def test_mine_json_without_a_work_id_exits_one_with_empty_stdout(tmp_path):
+    _r, state = _queue(tmp_path)
+    done = ck(tmp_path, "mine", "--json", "--root", str(state))
+    assert done.returncode == 1 and done.stdout == ""
 
 
 def test_mine_without_a_work_id_exits_one(tmp_path):
