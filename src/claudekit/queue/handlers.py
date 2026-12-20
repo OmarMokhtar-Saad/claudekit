@@ -5,7 +5,7 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import Any, Callable, Mapping, Optional
 
-from claudekit.queue import checks
+from claudekit.queue import checks, grants
 from claudekit.queue.schema_types import MACHINES, TERMINAL, Entry, Queue
 
 
@@ -66,3 +66,8 @@ def enqueue(queue: Queue, payload: dict, now: datetime) -> None:
 
 Handler = Callable[[Queue, dict, datetime], Any]
 HANDLERS: Mapping[str, Handler] = MappingProxyType({"enqueue": enqueue})
+
+
+def build_handlers(grant_log: Optional[Callable[[dict], None]] = None) -> Mapping[str, Handler]:
+    """HANDLERS plus the grant handler, which logs every accepted grant through grant_log."""
+    return MappingProxyType({**HANDLERS, "grant": grants.make_handler(grant_log)})
