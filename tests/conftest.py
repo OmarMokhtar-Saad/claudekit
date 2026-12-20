@@ -15,6 +15,12 @@ both load-bearing:
 
 `ECC_HOOK_PROFILE` is forced here too (project convention: a hook result must never
 depend on the developer's own session profile).
+
+`_no_live_session` (autouse) drops the variables that tie a process to the live,
+cc-supervised Claude session that started pytest (main thread or subagent). On 2026-12-20 a
+subagent's test run inherited `CK_HANDOFF_SLOT`, deleted that session's parked restart, and
+left it idle for good. Tests that need one of these set it themselves (monkeypatch or a
+subprocess env); that runs after this fixture, so they are unaffected.
 """
 
 import os
@@ -54,6 +60,30 @@ def scoped_env(**overrides):
                 os.environ.pop(name, None)
             else:
                 os.environ[name] = value
+
+
+LIVE_SESSION_ENV = (
+    "CK_HANDOFF_SLOT",
+    "CK_CHAIN_ID",
+    "CK_SESSION_GEN",
+    "CK_HANDOFF_RESUME",
+    "CK_WORK_ID",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_SESSION_ID",
+)
+
+
+@pytest.fixture(autouse=True)
+def _no_live_session():
+    """No test sees the live session's restart slot, chain or work id.
+
+    Saves and restores by hand, never via `monkeypatch`: an autouse fixture that takes
+    `monkeypatch` sets it up before every other fixture, so its undo runs LAST and puts
+    back values a test's own monkeypatch.setenv layered over a `scoped_env` that already
+    restored (CLAUDE_PROJECT_DIR leaked to later tests on the worker that way)."""
+    saved = {name: os.environ.pop(name) for name in LIVE_SESSION_ENV if name in os.environ}
+    yield
+    os.environ.update(saved)
 
 
 @pytest.fixture()
