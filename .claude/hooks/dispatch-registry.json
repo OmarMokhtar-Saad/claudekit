@@ -104,7 +104,8 @@
       {"id": "compaction-cadence", "file": "compaction-cadence.py", "runner": "python3", "tier": "advisory", "matcher": ""},
       {"id": "session-model", "file": "session-model.py", "runner": "python3", "tier": "advisory", "matcher": ""},
       {"id": "team-session-start", "file": "team-session-start.py", "runner": "python3", "tier": "advisory", "matcher": ""},
-      {"id": "memory-budget", "file": "memory-budget.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--event", "SessionStart"]}
+      {"id": "memory-budget", "file": "memory-budget.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--event", "SessionStart"]},
+      {"id": "queue-session", "file": "queue-session.py", "runner": "python3", "tier": "advisory", "matcher": ""}
     ],
     "PreCompact": [
       {"id": "reflection-gate", "file": "reflection-gate.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--event", "PreCompact"]},

@@ -1,1 +1,14 @@
-{}
+{
+  "SessionStart": [
+    {
+      "matcher": "",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "bash -c 'ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; python3 \"$ROOT/.claude/hooks/queue-session.py\"'",
+          "timeout": 10
+        }
+      ]
+    }
+  ]
+}

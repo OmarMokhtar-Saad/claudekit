@@ -60,6 +60,7 @@ GUARDED_HOOKS: Dict[str, str] = {
     "brief-contract-gate": "brief-contract-gate.py",
     "checkpoint-gate": "checkpoint-gate.sh",
     "plan-gate": "plan-gate.sh",
+    "queue-session": "queue-session.py",
     "shell-write-gate": "shell-write-gate.py",
     "command-guard": "command-guard.sh",
     "commit-quality": "commit-quality.sh",
