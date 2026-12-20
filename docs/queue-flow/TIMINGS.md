@@ -29,3 +29,8 @@ Runs 1 and 3 failed the same test:
 A nested pytest process, running 3 small tests, hit its 120 s `subprocess` timeout while the
 full suite loaded the machine. A red batch caused by this test alone is a flake: rerun it
 before you blame the batch.
+
+The full-suite run on the G1 oracle branch (2839 s) hit a second load-related timeout:
+`tests/test_install_signals_window.py::test_signal_after_success_releases_lock[QUIT]`.
+`install.sh` ran past the test's 30 s `subprocess` limit. Run on its own, the same test file
+passed 3 out of 3 times. Treat it like the test above.
