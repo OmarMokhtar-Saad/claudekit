@@ -10,6 +10,7 @@ from typing import List, Optional
 
 from claudekit.queue.handlers import HANDLERS
 from claudekit.queue.inbox import MAX_BYTES, Inbox
+from claudekit.queue.transport import SshEnqueue
 from queue_flow.helpers.fakes import FixedClock, enqueue_payload, seq_uuid, tmp_store
 
 SRC = str(Path(__file__).resolve().parents[2] / "src")
@@ -88,3 +89,14 @@ def test_round_trip_through_ingest(tmp_path):
     result = Inbox(tmp_path / "inbox", FixedClock(), seq_uuid()).ingest(store, HANDLERS)
     assert result == {"ingested": 1, "rejected": 0}
     assert [e.pr for e in store.load("demo").entries] == [9]
+
+
+def test_accepts_the_exact_argv_the_ssh_transport_sends(tmp_path):
+    remote = SshEnqueue(lambda *a: None, "air").argv()[7:]   # queue enqueue --json -
+    assert remote == ["queue", "enqueue", "--json", "-"]
+    cfg = write_config(tmp_path)
+    env = dict(os.environ, PYTHONPATH=SRC)
+    done = subprocess.run([sys.executable, "-m", "claudekit.cli.main", *remote, "--config", str(cfg)],
+                          input=good(), capture_output=True, env=env, timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert len(dropped(tmp_path)) == 1

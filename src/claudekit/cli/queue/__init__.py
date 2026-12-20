@@ -30,7 +30,8 @@ def add_parser(sub) -> None:
     mcp.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     mcp.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
     enq = qsub.add_parser("enqueue", help="Air: drop an enqueue request from stdin into the inbox")
-    enq.add_argument("--json", action="store_true", required=True, help="Read the JSON payload from stdin")
+    enq.add_argument("--json", nargs="?", const="-", choices=("-",), required=True,
+                     help="Read the JSON payload from stdin (the ssh call passes '-')")
     enq.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
     board = qsub.add_parser("board", help="Render the queue board as one HTML file")
     board.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
