@@ -1202,6 +1202,21 @@ def _main_root(start=None) -> Path:
     return _project_root(where)
 
 
+_BULLET_RE = re.compile(r"^[-*]\s+")
+_BOLD_BULLET_RE = re.compile(r"^\s*[-*]\s*\*\*")
+_LABEL_BULLET_RE = re.compile(r"^[-*]\s+\w[\w ]*:\s")
+
+
+def _is_files_continuation(line: str) -> bool:
+    """True when `line` continues a `Files:` block: indented or backtick-led, or a column-0
+    `- `/`* ` bullet (not a bold or `Label: value` bullet, which starts a new field)."""
+    if _BOLD_BULLET_RE.match(line):
+        return False
+    if line[:1] in " \t`":
+        return True
+    return bool(_BULLET_RE.match(line)) and not _LABEL_BULLET_RE.match(line)
+
+
 def _files_entries(text: str) -> list:
     """(path, is_delete) pairs from the plan's `Files:` header (backticked, or comma
     separated); indented or backtick-led continuation lines belong to the header. A trailing
@@ -1212,9 +1227,8 @@ def _files_entries(text: str) -> list:
         m = _FILES_RE.match(line)
         if m:
             active, chunk = True, m.group(1)
-        elif active and line.strip() and line[:1] in " \t`" and not re.match(
-                r"^\s*[-*]\s*\*\*", line):
-            chunk = line
+        elif active and line.strip() and _is_files_continuation(line):
+            chunk = _BULLET_RE.sub("", line, count=1) if line[:1] in "-*" else line
         else:
             active = False
             continue
