@@ -21,7 +21,8 @@ def ck(tmp_path, *argv, env=None, cwd=None):
     home.mkdir(exist_ok=True)
     full = {k: v for k, v in os.environ.items()
             if k not in ("CK_WORK_ID", "CLAUDE_CODE_SESSION_ID")}
-    full.update(HOME=str(home), PYTHONPATH=str(ROOT / "src"))
+    # Apple's Python writes bytecode under $HOME/Library/Caches; the snapshot tests need a quiet home.
+    full.update(HOME=str(home), PYTHONPATH=str(ROOT / "src"), PYTHONDONTWRITEBYTECODE="1")
     full.update(env or {})
     return subprocess.run([sys.executable, "-m", "claudekit.cli.main", "queue", *argv],
                           capture_output=True, text=True, timeout=30, env=full,
