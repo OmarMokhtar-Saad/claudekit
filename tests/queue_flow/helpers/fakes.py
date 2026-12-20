@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import itertools
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from claudekit.queue import checks
 from claudekit.queue.handlers import HANDLERS
 from claudekit.queue.inbox import Inbox
 from claudekit.queue.schema_types import Entry
@@ -77,3 +78,17 @@ def try_lock(root: str, result_q) -> None:
             result_q.put("locked")
     except LockTimeout:
         result_q.put("timeout")
+
+
+def seed_queue(root: Path, repo: str, entries=(), clock=None, **stats) -> Store:
+    """Write a queue file through the public transaction API; stats keywords set Stats fields."""
+    store = Store(root, clock or FixedClock())
+    with store.transaction(repo) as queue:
+        queue.entries.extend(entries)
+        for key, value in stats.items():
+            setattr(queue.stats, key, value)
+    return store
+
+
+def iso_ago(seconds: int, now: datetime = NOW) -> str:
+    return checks.iso_utc(now - timedelta(seconds=seconds))

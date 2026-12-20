@@ -10,12 +10,14 @@ def add_parser(sub) -> None:
     common.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     common.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
     common.add_argument("--repo", help="Only this repo")
-    common.add_argument("--json", action="store_true", help="Machine-readable output")
+    jsonp = argparse.ArgumentParser(add_help=False)
+    jsonp.add_argument("--json", action="store_true", help="Machine-readable output")
 
     p = sub.add_parser("queue", help="PR queue: read-only status of the owner's merge queue")
     qsub = p.add_subparsers(dest="queue_cmd", required=True)
-    qsub.add_parser("status", parents=[common], help="Open queue entries")
-    show = qsub.add_parser("show", parents=[common], help="One PR with its events")
+    qsub.add_parser("status", parents=[common, jsonp], help="Open queue entries")
+    qsub.add_parser("line", parents=[common], help="One-line queue summary for the statusline")
+    show = qsub.add_parser("show", parents=[common, jsonp], help="One PR with its events")
     show.add_argument("pr", type=int, help="PR number (> 0)")
     runner = qsub.add_parser("runner", help="Pro runner forced command (reads SSH_ORIGINAL_COMMAND)")
     runner.add_argument("--config", metavar="FILE", help="Runner config file")
@@ -39,7 +41,7 @@ def run(args) -> int:
     from datetime import datetime, timezone
     from pathlib import Path
 
-    from claudekit.cli.queue import status
+    from claudekit.cli.queue import line, status
     from claudekit.queue import config
     from claudekit.queue.store import Store, StoreError
 
@@ -50,6 +52,8 @@ def run(args) -> int:
             cfg = config.load(Path(args.config) if args.config else None)
             read_dir, is_mirror = cfg.read_dir(), cfg.role == "pro"
         store = Store(read_dir, lambda: datetime.now(timezone.utc))
+        if args.queue_cmd == "line":
+            return line.show_line(store, args, is_mirror)
         if args.queue_cmd == "show":
             if args.pr <= 0:
                 print("queue show: PR must be > 0", file=sys.stderr)
