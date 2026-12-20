@@ -2495,6 +2495,18 @@ def cmd_flow(args):
     return flow.cmd_flow(args)
 
 
+def cmd_receipt(args):
+    """ck receipt: record or check the test receipt for HEAD."""
+    from claudekit.cli.queue import run_receipt
+    return run_receipt(args)
+
+
+def cmd_ship(args):
+    """ck ship: check, push, open the PR and enqueue it."""
+    from claudekit.cli.queue import run_ship
+    return run_ship(args)
+
+
 def cmd_queue(args):
     """ck queue status|show: read-only view of the PR queue store."""
     from claudekit.cli.queue import run
@@ -3407,6 +3419,8 @@ def main():
         "memory": cmd_memory,
         "decide": cmd_decide,
         "queue": cmd_queue,
+        "receipt": cmd_receipt,
+        "ship": cmd_ship,
     }
 
     return commands[args.command](args)
