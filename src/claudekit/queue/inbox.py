@@ -162,7 +162,4 @@ class Inbox:
                 shutil.rmtree(old, ignore_errors=True)
             else:
                 old.unlink()
-            try:
-                (rejected / (old.name + ".why")).unlink()
-            except FileNotFoundError:
-                pass
+            (rejected / (old.name + ".why")).unlink(missing_ok=True)
