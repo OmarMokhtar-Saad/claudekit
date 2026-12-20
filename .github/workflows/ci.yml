@@ -59,7 +59,7 @@ jobs:
         env:
           PART: ${{ matrix.part }}
         run: |
-          FILES=$(ls tests/test_*.py | awk -v part="$PART" 'NR % 2 == part % 2')
+          FILES=$(find tests -name 'test_*.py' -type f | LC_ALL=C sort | awk -v part="$PART" 'NR % 2 == part % 2')
           test -n "$FILES"  # with no file named, pytest would run the whole folder
           python -m pytest $FILES -v -m "not serial" -n auto --dist loadfile
       - name: Run the timing-bound tests (serial)
