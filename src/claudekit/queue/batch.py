@@ -1,0 +1,137 @@
+"""Batch selection and state transitions. Pure over the queue; events only via ``append_event``."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Callable, Collection, List, Optional, Sequence, Tuple
+
+from claudekit.queue import runner_args
+from claudekit.queue.checks import append_event, iso_utc
+from claudekit.queue.eta import order_waiting
+from claudekit.queue.schema_types import Batch, Entry, Queue
+
+LOST_CAP = 3
+NEEDS_OWNER = "needs-owner"
+ACTIVE = ("building", "testing")
+
+
+def parse_iso(text: Optional[str]) -> Optional[datetime]:
+    if not text:
+        return None
+    try:
+        return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def active_batch(queue: Queue) -> Optional[Batch]:
+    return next((b for b in queue.batches if b.state in ACTIVE), None)
+
+
+def find_batch(queue: Queue, batch_id: str) -> Optional[Batch]:
+    return next((b for b in queue.batches if b.id == batch_id), None)
+
+
+def members_of(queue: Queue, batch: Batch) -> List[Entry]:
+    prs = [m["pr"] for m in batch.members]
+    by_pr = {e.pr: e for e in queue.entries}
+    return [by_pr[p] for p in prs if p in by_pr]
+
+
+def select(queue: Queue, excluded: Collection[int], cap: int) -> List[Entry]:
+    """Waiting ready entries (hotfix first, then ready_at), at most ``cap``."""
+    waiting = [e for e in queue.entries
+               if e.state == "ready" and e.batch_id is None and e.pr not in excluded]
+    return order_waiting(waiting)[:max(0, cap)]
+
+
+def make_ids(now: datetime, uuid: Callable[[], str]) -> Tuple[str, str]:
+    """(batch id ``b-yyyymmdd-<6hex>``, 32-hex nonce); both validated like the runner does."""
+    batch_id = f"b-{now.astimezone(timezone.utc):%Y%m%d}-{uuid()[:6]}"
+    nonce = ""
+    while len(nonce) < 32:
+        nonce += uuid()
+    nonce = nonce[:32]
+    if not (runner_args.is_batch_id(batch_id) and runner_args.is_nonce(nonce)):
+        raise ValueError("uuid factory must give hex")
+    return batch_id, nonce
+
+
+def new_batch(queue: Queue, members: Sequence[Entry], base_sha: str, staging_sha: str,
+              batch_id: str, nonce: str, worktree: str, now: datetime) -> Batch:
+    batch = Batch(id=batch_id, base_sha=base_sha, staging_sha=staging_sha,
+                  members=[{"pr": e.pr, "head_sha": e.head_sha} for e in members],
+                  state="building", nonce=nonce, started_at=iso_utc(now), worktree=worktree)
+    queue.batches.append(batch)
+    for entry in members:
+        entry.batch_id = batch_id
+    return batch
+
+
+def _flag(entry: Entry) -> None:
+    if NEEDS_OWNER not in entry.labels:
+        entry.labels.append(NEEDS_OWNER)
+
+
+def _free(entry: Entry) -> None:
+    entry.batch_id = None
+    entry.position = entry.eta_s = None
+
+
+def apply_started(queue: Queue, batch: Batch, now: datetime) -> None:
+    batch.state = "testing"
+    for entry in members_of(queue, batch):
+        append_event(queue, entry, "testing", f"suite started in {batch.id}", now)
+
+
+def apply_conflicts(queue: Queue, prs: Sequence[int], now: datetime) -> None:
+    for entry in (e for e in queue.entries if e.pr in prs):
+        entry.failure_reason = "conflict"
+        _flag(entry)
+        _free(entry)
+        append_event(queue, entry, "failed", "rebase needed", now)
+
+
+def apply_green(queue: Queue, batch: Batch, now: datetime) -> None:
+    batch.state, batch.finished_at = "would_land", iso_utc(now)
+    for entry in members_of(queue, batch):
+        append_event(queue, entry, "ready", "would land (dry)", now)
+
+
+def apply_red(queue: Queue, batch: Batch, failed_tests: Sequence[str], now: datetime) -> None:
+    batch.state, batch.finished_at = "red", iso_utc(now)
+    members = members_of(queue, batch)
+    clean = [t for t in failed_tests if runner_args.is_test_id(t)]
+    for entry in members:
+        if len(members) == 1:
+            entry.failure_reason, entry.failed_tests = "suite_red", clean
+            _free(entry)
+            append_event(queue, entry, "failed", "suite red", now)
+        else:
+            entry.failure_reason = "red_batch"
+            _flag(entry)
+            append_event(queue, entry, "ready", "batch red; bisect arrives in S12", now)
+
+
+def _cancel(queue: Queue, batch: Batch, now: datetime) -> List[Entry]:
+    batch.state, batch.finished_at = "cancelled", iso_utc(now)
+    members = members_of(queue, batch)
+    for entry in members:
+        _free(entry)
+    return members
+
+
+def apply_lost(queue: Queue, batch: Batch, now: datetime) -> None:
+    for entry in _cancel(queue, batch, now):
+        entry.attempts += 1
+        _flag(entry)
+        if entry.attempts >= LOST_CAP:
+            entry.failure_reason = "runner_lost"
+            append_event(queue, entry, "failed", "runner lost 3 times; owner action needed", now)
+        else:
+            append_event(queue, entry, "ready", "runner heartbeat lost, requeued", now)
+
+
+def apply_busy(queue: Queue, batch: Batch, now: datetime,
+               note: str = "runner busy, retry next tick") -> None:
+    for entry in _cancel(queue, batch, now):
+        append_event(queue, entry, "ready", note, now)

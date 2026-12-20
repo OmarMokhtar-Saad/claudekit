@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from claudekit.queue import dispatch_config as dc
+
+
+def parse(tmp_path, **kw):
+    raw = {"owner_login": "owner"}
+    raw.update(kw)
+    return dc.parse(raw, tmp_path / "state")
+
+
+def test_defaults(tmp_path):
+    cfg = parse(tmp_path)
+    assert cfg.batch_cap == 4 and cfg.max_diff_files == 200 and cfg.heartbeat_s == 600
+    assert cfg.board_path() == tmp_path / "board.html"
+
+
+@pytest.mark.parametrize("cap", [0, 9, True, "4"])
+def test_bad_cap(tmp_path, cap):
+    with pytest.raises(dc.DispatchConfigError):
+        parse(tmp_path, batch_cap=cap)
+
+
+@pytest.mark.parametrize("key", ["remote_ck", "bogus"])
+def test_unknown_key(tmp_path, key):
+    with pytest.raises(dc.DispatchConfigError, match="unknown"):
+        parse(tmp_path, **{key: "x"})
+
+
+@pytest.mark.parametrize("host", ["-oProxy", "a b", "", "x" * 101])
+def test_bad_host(tmp_path, host):
+    with pytest.raises(dc.DispatchConfigError):
+        parse(tmp_path, pro_host=host)
+
+
+def test_pro_user_leading_dash(tmp_path):
+    with pytest.raises(dc.DispatchConfigError):
+        parse(tmp_path, pro_user="-oFoo")
+
+
+@pytest.mark.parametrize("key", ["pro_key", "bot_token_path", "board_out"])
+def test_relative_paths_refused(tmp_path, key):
+    with pytest.raises(dc.DispatchConfigError, match="absolute"):
+        parse(tmp_path, **{key: "rel/path"})
+
+
+def test_token_inside_state_dir_refused(tmp_path):
+    with pytest.raises(dc.DispatchConfigError, match="state dir"):
+        parse(tmp_path, bot_token_path=str(tmp_path / "state" / "sub" / "tok"))
+    assert parse(tmp_path, bot_token_path=str(tmp_path / "tok")).bot_token_path
+
+
+@pytest.mark.parametrize("n", [0, 2001])
+def test_max_diff_files_range(tmp_path, n):
+    with pytest.raises(dc.DispatchConfigError):
+        parse(tmp_path, max_diff_files=n)
+
+
+def test_repos(tmp_path):
+    cfg = parse(tmp_path, repos={"r": {"slug": "o/r", "clone": "/abs/r"}})
+    assert cfg.repos["r"].slug == "o/r"
+    for bad in ({"slug": "o/r", "clone": "rel"}, {"slug": "nope", "clone": "/a"}, {"slug": "o/r"}):
+        with pytest.raises(dc.DispatchConfigError):
+            parse(tmp_path, repos={"r": bad})
+
+
+def test_effective_cap():
+    assert dc.effective_cap(4, 481) == 1
+    assert dc.effective_cap(4, 480) == 4
+    assert dc.effective_cap(4, None) == 4
+
+
+def test_load_reads_dispatch_object(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"state_dir": str(tmp_path / "s"),
+                                "dispatch": {"owner_login": "o", "batch_cap": 2}}))
+    cfg = dc.load(path)
+    assert cfg.batch_cap == 2 and cfg.state_dir == tmp_path / "s"
+    path.write_text("{bad")
+    with pytest.raises(dc.DispatchConfigError):
+        dc.load(path)
+
+
+def test_from_fixture(tmp_path):
+    cfg = dc.from_fixture({"owner_login": "o", "batch_cap": 3, "prs": {}}, tmp_path)
+    assert cfg.batch_cap == 3 and cfg.state_dir == tmp_path
