@@ -48,6 +48,7 @@ Issues = "https://github.com/OmarMokhtar-Saad/claudekit/issues"
 
 [tool.setuptools.package-data]
 claudekit = ["instruction_conflicts.json"]
+"claudekit.queue" = ["templates/*.html"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

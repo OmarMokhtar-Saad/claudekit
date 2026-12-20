@@ -9,7 +9,7 @@ core orchestration agents are documented in detail below; run `ck agents` (or
 | Agent | File | Color | Model | Permissions |
 |-------|------|-------|-------|-------------|
 | Coordinator | `coordinator.md` | Gray | Sonnet | READ, SPAWN |
-| Planner | `planner.md` | Cyan | Sonnet | READ, WRITE (plans only) |
+| Planner | `planner.md` | Cyan | Opus | READ, WRITE (plans only) |
 | Reviewer | `reviewer.md` | Blue | Opus | READ |
 | Verifier | `verifier.md` | Purple | Haiku | READ, EXECUTE |
 | Debugger | `debugger.md` | Red | Opus | READ |
