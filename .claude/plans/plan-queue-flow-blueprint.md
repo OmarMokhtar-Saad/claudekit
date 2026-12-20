@@ -21,6 +21,11 @@ read-only MCP server. Phase 1 is read-only and useful alone; landing (Phase 4) c
    only by a dedicated macOS user `<queue-user>`.
 6. Owner grants (approve/drop/pause) are a **speed bump**, not a security boundary (CLAUDE.md hard rule 6): recorded
    only from the owner's typed prompt by a hook, plus a PreToolUse block on agent writes. No HMAC.
+7. **GitHub app is the queue screen on the phone (D-003, owner 12-20).** Each queued PR gets a `ck-queue` commit
+   status, a `needs-owner` label while it waits for the owner, and one bot comment edited in place per batch. The
+   owner may steer from the GitHub app with `/queue retry|drop|pause` PR comments; the dispatcher accepts them only
+   from GitHub logins in the local allow-list (speed bump, like decision 6). The Claude app stays for session work;
+   phone alerts are the owner's own GitHub Mobile setting, nothing in claudekit pushes to the phone. Built in S11b.
 
 ## Agreed rules checked
 `ck decide match --text "merge queue auto-land claudekit batch dispatcher on the Air full suite on the Pro
@@ -151,11 +156,12 @@ Phase 1 read-only:  S1 store ─┬─ S2 statusline        S4 mock (owner gate,
 Phase 2 shipping:   S7 receipts + ship + enqueue (S1,S3) ─┬─ S8 /queue + grants + events
                                                           └─ S9 handoff writer (agent-config)
 Gate G0 (suite time S)
-Phase 3 batching:   S10 Pro runner + lock (S1) ── S11 Air dispatcher + staging + mirror (S7,S10) ── S12 red batch + reaper
+Phase 3 batching:   S10 Pro runner + lock (S1) ── S11 Air dispatcher + staging + mirror (S7,S10) ─┬─ S12 red batch + reaper
+                                                                                                    └─ S11b GitHub surface (S8, S11)
 Gates G1, G2, G3
 Phase 4 landing:    S13 auto-land claudekit + D-002 alerts
 ```
-Parallel: {S1, S4} → {S2, S3, S6, S10} (+S5 after S4) → S7 → {S8, S9, S11} → S12 → S13.
+Parallel: {S1, S4} → {S2, S3, S6, S10} (+S5 after S4) → S7 → {S8, S9, S11} → {S11b, S12} → S13.
 Each step = one PR to claudekit main (S9: one PR to agent-config master), landing through the owner's normal path
 until S13. Every step's Files list below implicitly includes **only** what is written; nothing else is edited.
 
@@ -313,6 +319,28 @@ Verify: pytest with fakes (conflicting PR leaves, others stay; ETA formula cases
 `ck queue dispatch --dry-run --root <fixture>` prints JSON whose `batch.members` equals the 3 expected PRs in order
 and whose `excluded` lists the draft and the fork PR with reasons.
 Rollback: `launchctl unload` both plists; revert.
+
+### S11b GitHub surface: status, label, batch comment, comment commands (D-003)
+Task: `github_surface.py`, called by the dispatcher after each state change (bot token, `gh api` subprocess only).
+(1) Commit status `ck-queue` on the PR head sha: `pending` "waiting · position N" / "testing in batch B", `success`
+"green in batch B" (landing still per S13), `failure` "failed: <test id>"; target URL = the batch report (S7/S11
+board page). (2) Label `needs-owner` added when an owner item opens for the PR, removed when it closes; the label is
+created once if missing. (3) One comment per PR, found by the hidden marker `<!-- ck-queue -->` and edited in place
+(never a second comment): batch id, members, result, failing test, minutes from READY. (4) Comment commands: each
+dispatch polls new PR comments since `last_comment_id`; a comment whose body starts with `/queue retry|drop|pause`
+from a login in `config.github_owner_logins` becomes the same grant record as a typed `/queue` (S8), logged with the
+comment URL; any other login or verb → ignored and logged, never acted on. Rate: at most one status + one comment
+edit per PR per dispatch; GitHub API errors are logged and retried next dispatch, never block a batch.
+Files: src/claudekit/queue/github_surface.py, src/claudekit/queue/comment_commands.py,
+src/claudekit/queue/config.py (`github_owner_logins`, default empty = comment commands off),
+tests/queue_flow/{test_github_surface,test_comment_commands}.py, docs/queue-flow/GITHUB-APP.md (what you see in
+the GitHub app, how to filter by `needs-owner`, turning GitHub Mobile alerts on or off),
+changelog.d/queue-s11b-github.md.
+Verify: pytest with a fake `gh` runner (status text per state; label added then removed; second batch edits the
+same comment id; allow-listed `/queue drop` → grant record; other login → no grant and one log line; empty
+allow-list → comments never read; API 502 → logged, batch unaffected); dry-run prints the planned API calls
+without sending them.
+Rollback: revert; delete the `ck-queue` comments and label by hand if wanted (they carry no state).
 
 ### S12 Red batch + reaper
 Task: red-batch logic per "Batch rules" via runner `failing`; reaper removes only worktrees and `queue/batch-*`

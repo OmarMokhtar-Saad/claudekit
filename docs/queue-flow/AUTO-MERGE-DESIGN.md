@@ -157,8 +157,12 @@ So 20 min holds **for green batches only, and only if S ≤ 8 min**. Ways to get
 5. The reapers on both Macs clean up the worktrees.
 6. A work session still open on a merged PR is told "merged in batch <n>" and stops.
 
-### Notify: only inside Claude sessions on the Macs (no chat bot, no phone, no other app; owner 12-20)
-Two channels, so a session only hears what is its own:
+### Notify: inside Claude sessions, plus the PR page in the GitHub app (no chat bot, no new app; owner 12-20)
+**Phone (D-003):** the GitHub app is the queue screen. Each queued PR shows a `ck-queue` status, a `needs-owner`
+label while it waits for you, and one bot comment edited per batch; you can comment `/queue retry|drop|pause` from
+an allow-listed login. Phone alerts are your own GitHub Mobile setting; claudekit never pushes to the phone.
+
+On the Macs, two channels, so a session only hears what is its own:
 
 | Channel | Who sees it | What goes there |
 |---|---|---|
