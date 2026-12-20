@@ -22,6 +22,9 @@ def add_parser(sub) -> None:
     work = qsub.add_parser("runner-work", help=argparse.SUPPRESS)
     work.add_argument("--job", required=True, metavar="FILE")
     work.add_argument("--config", metavar="FILE")
+    mcp = qsub.add_parser("mcp", help="Read-only MCP server (stdio) over the queue")
+    mcp.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
+    mcp.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
 
 
 def run(args) -> int:
@@ -29,6 +32,10 @@ def run(args) -> int:
         from claudekit.cli.queue import runner
 
         return runner.run_cli(args)
+    if args.queue_cmd == "mcp":
+        from claudekit.cli.queue import mcp
+
+        return mcp.run(args)
     from datetime import datetime, timezone
     from pathlib import Path
 
