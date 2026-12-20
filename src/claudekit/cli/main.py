@@ -2495,6 +2495,12 @@ def cmd_flow(args):
     return flow.cmd_flow(args)
 
 
+def cmd_queue(args):
+    """ck queue status|show: read-only view of the PR queue store."""
+    from claudekit.cli.queue import run
+    return run(args)
+
+
 def cmd_decide(args):
     """Decision ledger: owner-agreed rules (global + per project)."""
     from claudekit import decisions as dec
@@ -3366,6 +3372,9 @@ def main():
     p.add_argument("--min-score", dest="min_score", type=int, default=3)
     p.add_argument("--limit", type=int, default=10, help="backfill: candidates to show")
 
+    from claudekit.cli.queue import add_parser as add_queue_parser
+    add_queue_parser(sub)
+
     argv, server_command = _split_server_command(sys.argv[1:])
     args = parser.parse_args(argv)
     args.server_command = server_command
@@ -3397,6 +3406,7 @@ def main():
         "mcp": cmd_mcp,
         "memory": cmd_memory,
         "decide": cmd_decide,
+        "queue": cmd_queue,
     }
 
     return commands[args.command](args)
