@@ -26,6 +26,12 @@ def write_config(tmp_path: Path) -> Tuple[Path, Path]:
     return cfg, root
 
 
+@pytest.fixture(autouse=True)
+def _private_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A missing or broken config logs under the default root in HOME: keep it out of the real home."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+
+
 def run_entry(cmd: str, cfg: Path) -> int:
     return cli.entry({"SSH_ORIGINAL_COMMAND": cmd}, str(cfg))
 
@@ -88,6 +94,7 @@ def test_missing_config_exit_4(tmp_path: Path, capsys: pytest.CaptureFixture) ->
 
 def test_hostile_env_missing_config_still_2(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
     assert run_entry("rm -rf /", tmp_path / "none.json") == 2
+    assert (tmp_path / "home/.claude/queue-runner/runner.log").is_file()
 
 
 def _subprocess(tmp_path: Path, cfg: Path, cmd: str) -> "subprocess.CompletedProcess[str]":
