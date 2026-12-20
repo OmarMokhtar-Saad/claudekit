@@ -96,7 +96,8 @@
     "UserPromptSubmit": [
       {"id": "pre-plan", "file": "pre-plan.sh", "runner": "bash", "tier": "advisory", "matcher": ""},
       {"id": "injection-scan-gate", "file": "injection-scan-gate.sh", "runner": "bash", "tier": "advisory", "matcher": ""},
-      {"id": "route-hint", "file": "route-hint.py", "runner": "python3", "tier": "advisory", "matcher": ""}
+      {"id": "route-hint", "file": "route-hint.py", "runner": "python3", "tier": "advisory", "matcher": ""},
+      {"id": "queue-events", "file": "queue-events.py", "runner": "python3", "tier": "advisory", "matcher": ""}
     ],
     "SessionStart": [
       {"id": "reflection-gate", "file": "reflection-gate.py", "runner": "python3", "tier": "advisory", "matcher": "", "args": ["--event", "SessionStart"]},
