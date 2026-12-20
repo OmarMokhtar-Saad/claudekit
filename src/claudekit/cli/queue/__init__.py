@@ -25,6 +25,10 @@ def add_parser(sub) -> None:
     mcp = qsub.add_parser("mcp", help="Read-only MCP server (stdio) over the queue")
     mcp.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     mcp.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
+    board = qsub.add_parser("board", help="Render the queue board as one HTML file")
+    board.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
+    board.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
+    board.add_argument("--out", metavar="FILE", help="Write the page here (default: stdout)")
 
 
 def run(args) -> int:
@@ -39,7 +43,7 @@ def run(args) -> int:
     from datetime import datetime, timezone
     from pathlib import Path
 
-    from claudekit.cli.queue import status
+    from claudekit.cli.queue import board, status
     from claudekit.queue import config
     from claudekit.queue.store import Store, StoreError
 
@@ -50,6 +54,8 @@ def run(args) -> int:
             cfg = config.load(Path(args.config) if args.config else None)
             read_dir, is_mirror = cfg.read_dir(), cfg.role == "pro"
         store = Store(read_dir, lambda: datetime.now(timezone.utc))
+        if args.queue_cmd == "board":
+            return board.run(store, args)
         if args.queue_cmd == "show":
             if args.pr <= 0:
                 print("queue show: PR must be > 0", file=sys.stderr)
