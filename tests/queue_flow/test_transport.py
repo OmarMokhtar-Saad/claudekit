@@ -111,3 +111,27 @@ def _no_work_id():
 def test_validate_rejects(payload, tmp_path):
     with pytest.raises(ValueError):
         validate_enqueue(payload, make_cfg(tmp_path), NOW)
+
+
+def test_grant_command_and_connect_timeout_argv():
+    run = FakeRun().on("ssh", answer=ok())
+    SshEnqueue(run, "air", command="grant", connect_timeout=5).send({"verb": "pause"})
+    assert run.calls[0][0] == ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "air", "ck",
+                               "queue", "grant", "--json", "-"]
+
+
+def test_unknown_remote_command_rejected():
+    with pytest.raises(TransportError, match="not allowed"):
+        SshEnqueue(FakeRun(), "air", command="rm")
+
+
+def test_local_drop_kind_grant(tmp_path):
+    inbox = Inbox(tmp_path / "inbox", FixedClock(), seq_uuid())
+    LocalDrop(inbox, kind="grant").send({"verb": "pause"})
+    [path] = (tmp_path / "inbox").glob("*.json")
+    assert json.loads(path.read_text())["kind"] == "grant"
+
+
+def test_defaults_keep_enqueue_and_connect_timeout_10():
+    ssh = SshEnqueue(FakeRun(), "air")
+    assert ssh.argv() == SSH_ARGV
