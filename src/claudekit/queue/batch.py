@@ -98,18 +98,20 @@ def apply_green(queue: Queue, batch: Batch, now: datetime) -> None:
 
 
 def apply_red(queue: Queue, batch: Batch, failed_tests: Sequence[str], now: datetime) -> None:
-    batch.state, batch.finished_at = "red", iso_utc(now)
     members = members_of(queue, batch)
     clean = [t for t in failed_tests if runner_args.is_test_id(t)]
+    if len(members) > 1:
+        batch.state = "bisecting"
+    else:
+        batch.state, batch.finished_at = "red", iso_utc(now)
     for entry in members:
         if len(members) == 1:
             entry.failure_reason, entry.failed_tests = "suite_red", clean
             _free(entry)
             append_event(queue, entry, "failed", "suite red", now)
         else:
-            entry.failure_reason = "red_batch"
-            _flag(entry)
-            append_event(queue, entry, "ready", "batch red; bisect arrives in S12", now)
+            entry.failure_reason, entry.failed_tests = "red_batch", clean
+            append_event(queue, entry, "bisecting", "batch red; searching for the culprit", now)
 
 
 def _cancel(queue: Queue, batch: Batch, now: datetime) -> List[Entry]:

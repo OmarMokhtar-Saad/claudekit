@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from claudekit.queue import runner_args
 from claudekit.queue.dispatch_config import HOST_RE
@@ -69,3 +69,12 @@ class ProClient:
         if not runner_args.is_batch_id(batch_id):
             raise ValueError("bad batch id")
         return self._call(f"cancel {batch_id}")
+
+    def failing(self, batch_id: str, sha: str, nonce: str, tests: Sequence[str]) -> Dict[str, Any]:
+        if not (runner_args.is_batch_id(batch_id) and runner_args.is_sha(sha)
+                and runner_args.is_nonce(nonce) and all(runner_args.is_test_id(t) for t in tests)):
+            raise ValueError("bad failing tokens")
+        remote = " ".join(["failing", batch_id, sha, nonce, *tests])
+        if len(remote) > runner_args.MAX_RAW:
+            raise ValueError("failing command too long")
+        return self._call(remote)

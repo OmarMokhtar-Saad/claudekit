@@ -134,6 +134,9 @@ class FakeProPort:
     def cancel(self, batch_id: str) -> Dict[str, Any]:
         return self._answer("cancel", (batch_id,))
 
+    def failing(self, batch_id: str, sha: str, nonce: str, tests: Sequence[str]) -> Dict[str, Any]:
+        return self._answer("failing", (batch_id, sha, nonce, list(tests)))
+
 
 class Rig:
     """A Dispatcher over a seeded queue file with every port faked (fake clock, no I/O)."""

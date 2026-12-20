@@ -13,9 +13,11 @@ period has to prove the suite times, the red rate and the heartbeat before any r
 4. Judge each entry (cheap checks always; fetch, diff and secret scan only when promoting queued to
    ready), then apply changes in one short store transaction.
 5. Reconcile the active batch with the Pro (`status` over ssh).
-6. Build a new batch when idle, green, red or lost: fetch trunk, merge the ready PRs in order into a
+6. Follow up: one bisect step on a `bisecting` batch (below), then the branch reaper. Never fatal:
+   a failure becomes a tick note.
+7. Build a new batch when idle, green, red or lost (never while a bisect is pending): fetch trunk, merge the ready PRs in order into a
    temp worktree, push `queue/batch-<id>`, `start` the suite on the Pro.
-7. Refresh positions, ETAs and stats; render the board.
+8. Refresh positions, ETAs and stats; render the board.
 
 A `paused` queue builds nothing but still reconciles an active batch.
 
@@ -53,8 +55,25 @@ to `ready` (front of the line) with label `needs-owner`; the third loss of one P
 ## Dry-landing
 
 A green batch (exit 0, sha and nonce match) becomes `would_land`: members return to `ready`, keep
-their `batch_id`, and are not batched again. Nothing is merged. A red multi-PR batch is held with
-`red_batch` until the owner acts (bisect comes in S12).
+their `batch_id`, and are not batched again. Nothing is merged.
+
+## Red batch: bisect
+
+A red batch of one PR fails that PR directly (`suite_red`). A red multi-PR batch becomes `bisecting`
+(members `red_batch`) and blocks new builds. One step per tick: rerun the failed tests on the batch
+three times (all green = flaky: members back to `ready`, note `bisect_flaky:<id>`), else probe
+growing member prefixes on the batch base until one fails. The first failing prefix names the
+culprit (`bisect_culprit`, `attempts` +1, `needs-owner` at 3); the other members return to `ready`
+and are rebatched. A Pro fault, a merge conflict, no fresh reply for `heartbeat_s` or no failed
+tests ends in an abort: the batch is `cancelled` and every member is charged one attempt.
+`dispatch --dry-run` reports `blocked: bisecting`.
+
+## Reaper
+
+A dispatcher-created batch in `red`, `would_land`, `landed` or `cancelled`, finished more than an
+hour ago (and less than 7 days), loses its `queue/batch-<id>` and probe branches (remote only when
+the remote tip equals the recorded or local tip; no force) and its own worktree. Anything else
+(foreign branches, moved tips, older batches) is left alone.
 
 ## Troubleshooting
 

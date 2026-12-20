@@ -10,14 +10,17 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 from claudekit.queue import batch as bt
 from claudekit.queue import eligibility as el
 from claudekit.queue import staging
+from claudekit.queue.bisect import Bisector
 from claudekit.queue.checks import append_event, iso_utc
 from claudekit.queue.dispatch_config import DispatchConfig, effective_cap
+from claudekit.queue.dispatch_follow import follow_up
 from claudekit.queue.dispatch_ports import Forge, ForgeError, PrFacts, ProPort, StagingGit
 from claudekit.queue.dispatch_reconcile import Reconciler
 from claudekit.queue.dispatch_stats import load_times, record_time, refresh
 from claudekit.queue.handlers import HANDLERS
 from claudekit.queue.inbox import Inbox
 from claudekit.queue.pro_client import ProUnreachable
+from claudekit.queue.reaper import ReaperGit
 from claudekit.queue.schema_types import Entry, Queue
 from claudekit.queue.store import Store
 
@@ -34,6 +37,7 @@ class Deps:
     uuid: Callable[[], str]
     render_board: Callable[[], None] = lambda: None
     allow_paths: Callable[[str], Sequence[str]] = lambda repo: ()
+    reaper_for: Optional[Callable[[str], ReaperGit]] = None  # None = skip reaping
     handlers: Mapping[str, Callable[..., Any]] = field(default_factory=lambda: HANDLERS)
 
 
@@ -126,7 +130,7 @@ class Dispatcher:
 
     def _build(self, repo: str, cap: int, report: TickReport) -> None:
         snap = self.d.store.load(repo)
-        if snap.paused or bt.active_batch(snap) is not None:
+        if snap.paused or bt.active_batch(snap) is not None or Bisector.pending(snap):
             return
         picked = bt.select(snap, (), cap)
         if not picked:
@@ -208,6 +212,7 @@ class Dispatcher:
         out = Reconciler(store, self.d.pro, self.d.clock, cfg.heartbeat_s,
                          lambda s: record_time(times_root, s)).run(repo)
         report.outcome = out.kind
+        follow_up(self.d, repo, repo_cfg, report)
         times = load_times(cfg.state_dir)
         cap = effective_cap(cfg.batch_cap, store.load(repo).stats.median_suite_s or cfg.seed_suite_s)
         if out.kind in ("idle", "green", "red", "lost"):
@@ -239,8 +244,9 @@ class Dispatcher:
             elif len(picked) < cap:
                 picked.append(e)
         out: Dict[str, Any] = {"repo": repo, "trunk": snap.trunk, "base_sha": None, "cap": cap,
-                               "batch": None, "excluded": excluded, "conflicts": []}
-        if not picked:
+                               "batch": None, "excluded": excluded, "conflicts": [],
+                               "blocked": "bisecting" if Bisector.pending(snap) else None}
+        if not picked or out["blocked"]:
             return out
         git = self.d.git_for(repo)
         base = git.fetch_trunk(snap.trunk)

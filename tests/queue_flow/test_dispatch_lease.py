@@ -94,10 +94,14 @@ def test_red_with_cap_4_holds_batch(tmp_path):
     reply(rig, "done", exit=1, failed_tests=["tests/a.py::t"], duration_s=9)
     rig.tick(10)
     queue = rig.queue()
-    assert queue.batches[0].state == "red"
+    assert queue.batches[0].state == "bisecting"
+    assert queue.batches[0].finished_at is None
     for entry in queue.entries:
-        assert (entry.state, entry.failure_reason) == ("ready", "red_batch")
-        assert "needs-owner" in entry.labels
+        assert (entry.state, entry.failure_reason) == ("bisecting", "red_batch")
+        assert entry.failed_tests == ["tests/a.py::t"]
+        assert "needs-owner" not in entry.labels
+        assert (entry.events[-1].state, entry.events[-1].note) == (
+            "bisecting", "batch red; searching for the culprit")
 
 
 def test_red_alone_fails_with_tests(tmp_path):
