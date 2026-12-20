@@ -53,7 +53,7 @@ CK_REVIEW_ARGS_EOF
    ```
 5. Suggest (advisory; the gate is unchanged) from reviewer's DECISION **and** the panel's stop line:
    - If APPROVED (score ≥ 90): ask the user to approve, then run `/implement` — from a compacted or fresh context whose only input is the plan path (run `/compact` first if `suggest-compact` has fired); do not continue implementing inside this review conversation
-   - If CONDITIONAL/REVISE: address issues, edit the plan and re-run `/review` (it scores the whole plan again)
+   - If CONDITIONAL/REVISE: first read `round` from `.claude/reports/reviews/<plan-slug>.plan.json` (written by `plan-write`; the next review is round+1). At the 3-round ceiling prepare no delta: list the open findings (as the panel `CAP` line below). Otherwise fix the issues, edit the plan, re-run `/review`; from round 2 the reviewer message carries `ROUND N` and the prior findings, and the reviewer judges only whether those are fixed
    - If REJECTED: restate the task more narrowly and re-run `/plan`
    - Panel `CONTINUE` with an uncovered Blocker: fix it and re-run `/review` before `/implement`, whatever reviewer scored (advisory; say so). `STOP`: stop re-reviewing, carry Majors as follow-ups. `CAP`: list open findings, ask the owner
 
