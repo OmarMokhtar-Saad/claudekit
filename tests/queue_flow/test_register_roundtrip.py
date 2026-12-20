@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 import json
-import shutil
 
-from tests.queue_flow.test_register_hooks import REPO, ROW, qrh, run
+from tests.queue_flow.test_register_hooks import REPO, ROW, qrh, run, unwired_settings
 
 REGISTRY = REPO / ".claude" / "hooks" / "dispatch-registry.json"
 PENDING = REPO / "tests" / "fixtures" / "owner_settings_pending.json"
@@ -26,7 +25,7 @@ def entry_places(row: dict, pending: dict, settings: dict) -> bool:
 
 def test_add_then_remove_restores_both_files(tmp_path):
     settings = tmp_path / "settings.json"
-    shutil.copy(SETTINGS, settings)
+    settings.write_text(qrh._dump(unwired_settings()), encoding="utf-8")
     registry = tmp_path / "registry.json"
     registry.write_text(json.dumps({"events": {"SessionStart": [ROW]}}))
     pending = tmp_path / "pending.json"
@@ -48,5 +47,4 @@ def test_the_comparison_can_fail():
     row = real_row()
     pending = {"SessionStart": [qrh.build_entry(row)]}
     pending["SessionStart"][0]["hooks"][0]["timeout"] = 99
-    settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
-    assert not entry_places(row, pending, settings)
+    assert not entry_places(row, pending, unwired_settings())

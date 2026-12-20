@@ -4,7 +4,6 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
-import shutil
 from pathlib import Path
 
 import pytest
@@ -19,10 +18,19 @@ ROW = {"id": "queue-session", "file": "queue-session.py", "runner": "python3",
        "tier": "advisory", "matcher": ""}
 
 
+def unwired_settings() -> dict:
+    """The real settings with the queue-session entry taken out, so tests pass wired or not."""
+    settings = json.loads((REPO / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    entry = qrh.build_entry(ROW)
+    rows = settings["hooks"]["SessionStart"]
+    settings["hooks"]["SessionStart"] = [r for r in rows if r != entry]
+    return settings
+
+
 @pytest.fixture
 def files(tmp_path):
     settings = tmp_path / "settings.json"
-    shutil.copy(REPO / ".claude" / "settings.json", settings)
+    settings.write_text(qrh._dump(unwired_settings()), encoding="utf-8")
     registry = tmp_path / "registry.json"
     registry.write_text(json.dumps({"events": {"SessionStart": [ROW]}}))
     pending = tmp_path / "pending.json"
