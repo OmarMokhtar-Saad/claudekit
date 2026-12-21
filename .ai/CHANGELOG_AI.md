@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-22 -- runner CI checks pre-pass (branch `feat/runner-ci-checks`)
+Claude Opus 5.5, main session + plan-implementer. Plan `.claude/plans/plan-runner-ci-checks.md` (APPROVED 93). Why: G1 oracle batch b-20261221-ecb372 passed the Pro suite but failed CI `checks` (mypy). New `scripts/ci-checks.py` (+ `ci_checks_registry/tools/guards.py`, pins in `scripts/ci-tool-pins.txt`); `runner_checks.py` pre-pass wired via `checks_script`; `checks:<id>` ids for bisect; infra faults (exit 2/3, missing script) requeue, not red. Follow-up: mypy 2.5 rejects pyproject `python_version = "3.9"` and falls back to the interpreter.
 ## 2026-12-21 -- queue suite speed-up phase 1 + tests shadowing (#222, #221)
 Claude Opus 5.5, main session. Plans `.claude/plans/plan-suite-speedup.md` (steps 1-5) and `.claude/plans/plan-tests-shadowing.md`. New `runner_passes.py`; per-pass failed-id offsets; ledger test serial + 300 s; TIMINGS.md step-1 numbers (loaded Pro, per-file totals are lower bounds). Follow-ups: quiet stability gate runs 1-5, step 7 owner config, latency/install load-sensitivity findings.
 ## 2026-12-16 -- dod-stop-gate split (branch `refactor/dod-gate-split`)

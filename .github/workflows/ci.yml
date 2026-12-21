@@ -176,8 +176,8 @@ jobs:
             --cov-fail-under=85
 
   # One job for every check that needs no test run: each used to be its own job, and a job
-  # costs a runner slot plus its setup. Every check step runs even after a red one, so one
-  # failure does not hide the others.
+  # costs a runner slot plus its setup. scripts/ci-checks.py (also run by the Pro queue runner)
+  # keeps going after a red check, so one failure does not hide the others.
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -192,125 +192,12 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install linters
-        run: pip install ruff==0.16.5 mypy==2.5.0
+        run: pip install -r scripts/ci-tool-pins.txt
       - name: Install shellcheck
         run: command -v shellcheck || (sudo apt-get update && sudo apt-get install -y shellcheck)
-      - name: ruff
+      - name: Static checks (scripts/ci-checks.py)
         if: ${{ !cancelled() }}
-        run: ruff check src/ tests/ scripts/ .claude/operations/scripts/
-      - name: codex-mirror-drift
-        if: ${{ !cancelled() }}
-        run: python3 scripts/gen-agents-mirror.py --check
-      - name: mypy
-        if: ${{ !cancelled() }}
-        # Bare `mypy` so CI reads mypy.ini/pyproject like a developer does. The
-        # narrower `mypy src/claudekit` skipped .claude/operations/scripts entirely,
-        # so three annotation errors in fleet-sync.py were invisible to CI as well
-        # as to the DoD sweep that only covered src/.
-        run: mypy
-      - name: Component counts match the filesystem
-        if: ${{ !cancelled() }}
-        run: python3 scripts/gen-docs.py --check
-      - name: Model policy matches agent frontmatter
-        if: ${{ !cancelled() }}
-        run: python3 scripts/gen-model-policy.py --check
-      - name: Always-on context floor within budget
-        if: ${{ !cancelled() }}
-        run: python3 scripts/check-context-floor.py --check
-      - name: Every rule has exactly one owner file
-        if: ${{ !cancelled() }}
-        run: python3 scripts/check-rule-owners.py --check
-      - name: Plan tree derives a lifecycle state (full history, no duplicate slugs)
-        if: ${{ !cancelled() }}
-        run: python3 scripts/gen-plan-index.py --check
-      - name: Prompt corpus lint (command budget, skill tool grants, triggers)
-        if: ${{ !cancelled() }}
-        run: PYTHONPATH=src python3 -m claudekit.cli.main lint
-      - name: Every hook referenced in settings.json exists
-        if: ${{ !cancelled() }}
-        run: |
-          python3 - <<'PY'
-          import json, re, sys
-          from pathlib import Path
-          text = Path(".claude/settings.json").read_text()
-          json.loads(text)  # must be valid JSON
-          refs = set(re.findall(r'\.claude/hooks/([A-Za-z0-9_-]+\.sh)', text))
-          missing = [h for h in sorted(refs) if not Path(".claude/hooks", h).exists()]
-          if missing:
-              print("Dangling hook references in settings.json:", missing)
-              sys.exit(1)
-          print(f"OK: all {len(refs)} referenced hooks exist.")
-          PY
-      - name: Check install script
-        if: ${{ !cancelled() }}
-        run: shellcheck install.sh
-      - name: Check hook scripts
-        if: ${{ !cancelled() }}
-        run: |
-          for f in .claude/hooks/*.sh; do
-            echo "Checking $f..."
-            shellcheck "$f"
-          done
-      - name: No --dangerously-skip-permissions in shipped assets
-        if: ${{ !cancelled() }}
-        run: |
-          # Match actual `claude ... --dangerously-skip-permissions` invocations (not prose
-          # that documents the ban). Search shipped assets only, not plan scratch.
-          # The single permitted exception is a documented opt-in in loop-start.md.
-          hits=$(grep -rnE 'claude[^|]*--dangerously-skip-permissions' \
-            .claude/commands .claude/agents .claude/skills .claude/hooks templates \
-            2>/dev/null | grep -v "commands/loop-start.md" || true)
-          if [ -n "$hits" ]; then
-            echo "Forbidden --dangerously-skip-permissions invocation found:"
-            echo "$hits"
-            exit 1
-          fi
-          echo "OK: no unsanctioned permission bypass."
-      - name: Verify operations scripts
-        if: ${{ !cancelled() }}
-        run: |
-          test -f .claude/operations/scripts/review-record.py
-          test -f .claude/operations/scripts/shared.py
-          echo "All operations scripts present"
-      - name: Test install script help
-        if: ${{ !cancelled() }}
-        run: bash install.sh --help
-      - name: Registry matches the filesystem (skills + agents)
-        if: ${{ !cancelled() }}
-        run: python3 scripts/gen-registry.py --check
-      - name: Kit history covers the latest release
-        if: ${{ !cancelled() }}
-        run: python3 scripts/gen-kit-history.py --check
-      - name: Every workflow action is SHA-pinned
-        if: ${{ !cancelled() }}
-        run: |
-          # A mutable tag ref (@v4, @main) lets a compromised action release run
-          # in CI with the repo token. Require a full 40-hex commit SHA everywhere;
-          # the trailing "# vX.Y.Z" comment is for humans and Dependabot.
-          unpinned=$(grep -rnE '^[[:space:]]*(- )?uses:' .github/workflows/ \
-            | grep -vE 'uses:[[:space:]]*\./' \
-            | grep -vE 'uses:[[:space:]]*[^[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' || true)
-          if [ -n "$unpinned" ]; then
-            echo "Unpinned action refs (pin to a full commit SHA + '# vX.Y.Z' comment):"
-            echo "$unpinned"
-            exit 1
-          fi
-          echo "OK: every uses: ref is SHA-pinned."
-      - name: MCP template carries no floating versions
-        if: ${{ !cancelled() }}
-        run: |
-          # npx @pkg@latest fetches and executes whatever was published last.
-          # Pins are the only integrity control we have over that stream.
-          floating=$(grep -rn "@latest" templates/mcp/ || true)
-          if [ -n "$floating" ]; then
-            echo "Floating @latest ref under templates/mcp/ (pin an exact version):"
-            echo "$floating"
-            exit 1
-          fi
-          echo "OK: templates/mcp/ carries no @latest refs."
-      - name: Changelog files are well formed
-        if: ${{ !cancelled() }}
-        run: python3 scripts/build-changelog.py --check
+        run: python3 scripts/ci-checks.py
 
   evals:
     runs-on: ubuntu-latest

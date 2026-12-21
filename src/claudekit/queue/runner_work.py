@@ -16,6 +16,14 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from claudekit.queue import runner_args
 from claudekit.queue.lock import KINDS, SuiteLock
+from claudekit.queue.runner_checks import (
+    ChecksResult,
+    checks_argv,
+    remaining_env,
+    run_checks,
+    script_present,
+    split_ids,
+)
 from claudekit.queue.runner_config import RunnerConfig
 from claudekit.queue.runner_docs import DocsOnly, reader_targets
 from claudekit.queue.runner_git import Exec
@@ -80,6 +88,7 @@ class Outcome:
     offsets: Tuple[int, ...] = ()
     changed: Tuple[str, ...] = ()  # docs readers mode: the doc files the batch changed
     readers: Tuple[str, ...] = ()  # ... and the reader test files run instead of the suite
+    infra_fault: bool = False  # the checks could not be trusted: not a red batch
 
 
 def load_job(path: Path, cfg: RunnerConfig) -> Job:
@@ -151,7 +160,9 @@ class Worker:
     def _argvs(self, job: Job, readers: Optional[List[str]] = None) -> List[List[str]]:
         cfg = self.d.cfg
         failing = job.kind == "failing"
-        targets = job.tests if failing else (readers or list(cfg.suite_paths))
+        targets = split_ids(job.tests)[0] if failing else (readers or list(cfg.suite_paths))
+        if not targets:  # check ids only: empty pytest targets would run all of tests/
+            return []
         return build_passes(cfg.python, targets, cfg.suite_workers, failing)
 
     def _keep_awake(self) -> None:
@@ -164,7 +175,7 @@ class Worker:
         d, run_dir = self.d, self.d.cfg.run_dir(job.batch_id)
         log_path = run_dir / self._names(job)[1]
         self._keep_awake()
-        changed, readers = self._docs_readers(job, log_path)
+        docs = self._docs_readers(job, log_path)
         env = PassEnv(
             start=lambda argv: d.spawn(argv, job.worktree, self._env(), log_path),
             kill=self._kill,
@@ -173,15 +184,56 @@ class Worker:
             budget_s=d.cfg.suite_timeout_s, renew_s=d.cfg.renew_s, log_path=log_path,
             fault_exit=EXIT_FAULT,
             note=lambda m: d.log.write("alert", "suite_pass", job.batch_id, m))
-        res = run_passes(self._argvs(job, readers), env)
-        if res.stop == "cancel":
-            return Outcome(EXIT_CANCEL, cancelled=True, offsets=res.offsets)
-        if res.stop == "timeout":
-            return Outcome(EXIT_TIMEOUT, timed_out=True, offsets=res.offsets)
-        if res.stop == "lost":
-            return Outcome(EXIT_LOST, lost=True, offsets=res.offsets)
-        return Outcome(res.exit, offsets=res.offsets, changed=tuple(changed or ()),
-                       readers=tuple(readers or ()))
+        t0 = env.clock()  # the checks and the suite share one suite_timeout_s
+        pre = self._checks(job, env, t0)
+        if pre is not None:
+            stopped = self._stop_outcome(pre.stop, pre.offsets)
+            if stopped:
+                return stopped
+            if pre.infra:
+                return Outcome(EXIT_FAULT, infra_fault=True, offsets=pre.offsets)
+            if pre.exit != 0:
+                return Outcome(1, offsets=pre.offsets)
+        return self._suite(job, env, t0, docs, pre)
+
+    def _stop_outcome(self, stop: Optional[str],
+                      offsets: Tuple[int, ...]) -> Optional[Outcome]:
+        if stop == "cancel":
+            return Outcome(EXIT_CANCEL, cancelled=True, offsets=offsets)
+        if stop == "timeout":
+            return Outcome(EXIT_TIMEOUT, timed_out=True, offsets=offsets)
+        if stop == "lost":
+            return Outcome(EXIT_LOST, lost=True, offsets=offsets)
+        return None
+
+    def _checks(self, job: Job, env: PassEnv, t0: float) -> Optional[ChecksResult]:
+        """The CI checks pre-pass; None when off or a failing job names no check."""
+        cfg = self.d.cfg
+        only = split_ids(job.tests)[1] if job.kind == "failing" else []
+        if not cfg.checks_script or (job.kind == "failing" and not only):
+            return None
+        with open(env.log_path, "a", encoding="utf-8") as fh:
+            fh.write(f"ci checks: running {' '.join(only) or 'all'}\n")
+        if not script_present(job.worktree, cfg.checks_script):
+            return ChecksResult(None, 1, True, ())
+        argv = checks_argv(cfg.python, job.worktree / cfg.checks_script, only)
+        return run_checks(argv, env, t0)
+
+    def _suite(self, job: Job, env: PassEnv, t0: float,
+               docs: Tuple[List[str], Optional[List[str]]],
+               pre: Optional[ChecksResult]) -> Outcome:
+        changed, readers = docs
+        before = pre.offsets if pre else ()
+        renv = remaining_env(env, t0)
+        if renv is None:
+            return Outcome(EXIT_TIMEOUT, timed_out=True, offsets=before)
+        argvs = self._argvs(job, readers)
+        if not argvs:
+            return Outcome(0, offsets=before)
+        res = run_passes(argvs, renv)
+        offsets = before + res.offsets
+        return self._stop_outcome(res.stop, offsets) or Outcome(
+            res.exit, offsets=offsets, changed=tuple(changed or ()), readers=tuple(readers or ()))
 
     def _docs_readers(self, job: Job, log_path: Path) -> Tuple[List[str], Optional[List[str]]]:
         """(changed doc files, reader tests) when the batch is docs-only, else ([], None)."""
@@ -217,12 +269,15 @@ class Worker:
     def _write_result(self, job: Job, out: Outcome, started: datetime) -> None:
         result_name, log_name = self._names(job)
         run_dir = self.d.cfg.run_dir(job.batch_id)
-        failed = [] if out.lost else failed_tests(run_dir / log_name, out.offsets)
+        untrusted = out.lost or out.infra_fault
+        failed = [] if untrusted else failed_tests(run_dir / log_name, out.offsets)
         body: Dict[str, Any] = {
             "version": 1, "batch_id": job.batch_id, "nonce": job.nonce, "sha": job.sha,
             "kind": job.kind, "exit": out.exit, "failed_tests": failed,
             "duration_s": int((self.d.clock() - started).total_seconds()),
             "timed_out": out.timed_out, "cancelled": out.cancelled, "lost": out.lost}
+        if out.infra_fault:
+            body["infra_fault"] = True
         if out.readers:
             body.update(docs_readers_run=True, changed_count=len(out.changed),
                         changed_files=list(out.changed[:50]), reader_files=list(out.readers))

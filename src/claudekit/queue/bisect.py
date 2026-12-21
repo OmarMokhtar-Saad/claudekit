@@ -133,6 +133,8 @@ class Bisector:
 
     def _complete(self, repo: str, parent: Batch, members: List[Entry], state: BisectState,
                   result: Dict[str, Any], now: datetime) -> StepResult:
+        if result.get("infra_fault") is True:
+            raise _Abort("runner infrastructure fault")
         passed = result.get("exit") == 0
         found = result.get("failed_tests")
         failed = [t for t in found if isinstance(t, str)] if isinstance(found, list) else state.tests

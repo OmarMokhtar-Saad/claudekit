@@ -16,6 +16,7 @@ _BATCH = re.compile(r"b-[0-9]{8}-[0-9a-f]{6}", re.ASCII)
 _SHA = re.compile(r"[0-9a-f]{40}", re.ASCII)
 _NONCE = re.compile(r"[0-9a-f]{32}", re.ASCII)
 _PATH = re.compile(r"tests/[A-Za-z0-9_/.-]+\.py", re.ASCII)
+_CHECK = re.compile(r"checks:[a-z][a-z0-9-]{0,39}", re.ASCII)
 _SEGMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_\[\].,=+-]*", re.ASCII)
 # verb -> (fixed field count after the verb, takes test ids)
 _VERBS: Dict[str, Tuple[int, bool]] = {
@@ -55,7 +56,13 @@ def is_nonce(s: object) -> bool:
     return isinstance(s, str) and _NONCE.fullmatch(s) is not None
 
 
+def is_check_id(s: object) -> bool:
+    return isinstance(s, str) and _CHECK.fullmatch(s) is not None
+
+
 def is_test_id(s: object) -> bool:
+    if is_check_id(s):
+        return True
     if not isinstance(s, str) or not 0 < len(s) <= MAX_TEST_LEN:
         return False
     path, *segments = s.split("::")

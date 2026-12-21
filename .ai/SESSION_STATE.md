@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-22 -- runner CI checks pre-pass (branch `feat/runner-ci-checks`).**
+Plan `plan-runner-ci-checks` (APPROVED 93). The Pro runner runs `scripts/ci-checks.py` before the suite when `checks_script` is set (default empty = off); a red check fails the batch, infra faults requeue and are not bisected. Owner steps after merge: redeploy Air then Pro, install `scripts/ci-tool-pins.txt` into the Pro runner venv, add `"checks_script": "scripts/ci-checks.py"`, then `ck queue oracle restart --yes`.
+
 **2026-12-21 -- queue suite speed-up, phase 1 (#222) and tests shadowing (#221).**
 Plan `plan-suite-speedup` steps 1-5 merged: runner `suite_workers` (default 0) runs CI's two passes (`-m "not serial" -n W --dist loadfile`, then `-m serial`) under one `suite_timeout_s`. Step 1 ran on an overloaded Pro (load 400-620): counts matched, 2 load failures (ledger isolation, `test_hook_latency[Bash]`), so the stability gate restarts at run 1. Open: quiet gate runs 1-5 (`~/.claude/queue-runner/measure/gate.sh`, results in `measure/gate/summary.txt`), then owner sets `suite_workers`/`suite_timeout_s` (rollback 5200) after one `land: 0` queue batch. Findings for owner: `test_hook_latency` load sensitivity; install.sh e2e tests load-sensitive. Plan `plan-tests-shadowing` (#221) pins the `tests` package against a foreign site-packages `tests`.
 

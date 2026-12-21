@@ -15,7 +15,8 @@ _REASONS = {
         "tests/src_no_test_helpers.py"),
     "builds a tmp tree (tmp_path / temp dirs / fake repos) and reads that, not the real repo": (
         "tests/queue_flow/test_eligibility.py", "tests/queue_flow/test_forge_gh.py",
-        "tests/queue_flow/test_mirror_pull.py", "tests/test_adapt.py", "tests/test_decisions.py",
+        "tests/queue_flow/test_mirror_pull.py", "tests/queue_flow/test_runner_checks_wiring.py",
+        "tests/test_adapt.py", "tests/test_decisions.py",
         "tests/test_dispatch_sandbox.py", "tests/test_eject.py", "tests/test_entropy_cli.py",
         "tests/test_entropy_limits.py", "tests/test_entropy_precommit.py",
         "tests/test_gate_scope.py", "tests/test_handoff_receipt.py", "tests/test_hook_paths.py",
@@ -79,6 +80,8 @@ _REASONS = {
     "copies the kit (incl. .claude/plans, docs/) to a tmp dir and installs from it; install.sh never reads plans or docs content, proven by a run with plans/archive deleted+moved, docs edited and new files added in both trees (77 passed)": (
         "tests/test_hook_delivery.py", "tests/test_install.py",
         "tests/test_install_hook_count.py", "tests/test_install_receipts.py"),
+    "runs ci_checks_guards only on make_root tmp trees; the real-repo guard run lives in tests/test_ci_guard_bodies.py": (
+        "tests/ci_checks/test_guards.py",),
 }
 
 EXEMPT: Dict[str, str] = {path: why for why, paths in _REASONS.items() for path in paths}
