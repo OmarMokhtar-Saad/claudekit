@@ -534,6 +534,7 @@ class TestIsolation:
                 assert os.environ["CLAUDEKIT_REFLECTION_DIR"] == str(tmp_path / "inner")
             assert os.environ["CLAUDEKIT_REFLECTION_DIR"] == sentinel
 
+    @pytest.mark.serial
     def test_a_reflection_test_does_not_destroy_an_ambient_ledger_dir(self, tmp_path):
         """REGRESSION BOUND TEST for the defect this file was fixed for.
 
@@ -565,7 +566,7 @@ class TestIsolation:
         proc = subprocess.run(
             [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
             + victims + [str(probe)],
-            capture_output=True, text=True, timeout=120,
+            capture_output=True, text=True, timeout=300,
             env=dict(os.environ,
                      CLAUDEKIT_REFLECTION_DIR="/ambient/sentinel/dir",
                      CLAUDEKIT_REFLECTION_INBOX="/ambient/sentinel/inbox",

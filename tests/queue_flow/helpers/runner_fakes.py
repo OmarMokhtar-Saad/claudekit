@@ -6,7 +6,7 @@ import signal
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from claudekit.queue import runner_config
 from claudekit.queue.lock import SuiteLock
@@ -87,7 +87,7 @@ class FakeSpawn:
         self.queue: List[FakeProcess] = []
         self.procs: Dict[int, FakeProcess] = {}
         self.missing: Tuple[str, ...] = ()
-        self.suite_log = ""
+        self.suite_log: Union[str, List[str]] = ""
 
     def __call__(self, argv, cwd, env, logfile) -> FakeProcess:
         self.calls.append({"argv": list(argv), "cwd": cwd, "env": dict(env), "logfile": logfile})
@@ -100,7 +100,11 @@ class FakeSpawn:
         self.pids.live.add(pid)
         self.pids.start_times[pid] = f"started-{pid}"
         if logfile is not None:
-            logfile.write_text(self.suite_log, encoding="utf-8")
+            text = self.suite_log
+            if isinstance(text, list):
+                text = text.pop(0) if text else ""
+            with open(logfile, "a", encoding="utf-8") as fh:
+                fh.write(text)
         return proc
 
 

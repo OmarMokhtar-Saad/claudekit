@@ -12,12 +12,13 @@ import signal
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from claudekit.queue import runner_args
 from claudekit.queue.lock import KINDS, SuiteLock
 from claudekit.queue.runner_config import RunnerConfig
 from claudekit.queue.runner_log import RunnerLog
+from claudekit.queue.runner_passes import PassEnv, build_passes, read_segment_tail, run_passes
 
 GRACE_S = 10
 TAIL_BYTES = 2 * 1024 * 1024
@@ -73,6 +74,7 @@ class Outcome:
     timed_out: bool = False
     cancelled: bool = False
     lost: bool = False
+    offsets: Tuple[int, ...] = ()
 
 
 def load_job(path: Path, cfg: RunnerConfig) -> Job:
@@ -96,19 +98,16 @@ def load_job(path: Path, cfg: RunnerConfig) -> Job:
     return Job(batch_id, data["nonce"], data["sha"], data["kind"], list(tests), cfg.worktree(batch_id))
 
 
-def failed_tests(log_path: Path) -> List[str]:
-    try:
-        with open(log_path, "rb") as fh:
-            fh.seek(0, os.SEEK_END)
-            fh.seek(max(0, fh.tell() - TAIL_BYTES))
-            text = fh.read().decode("utf-8", "replace")
-    except OSError:
-        return []
+def failed_tests(log_path: Path, offsets: Sequence[int] = ()) -> List[str]:
+    """Failed ids from the log; with ``offsets`` each pass segment gets its own tail."""
+    starts = list(offsets) or [0]
+    ends: List[Optional[int]] = list(starts[1:]) + [None]
     found: Dict[str, None] = {}
-    for line in text.splitlines():
-        match = _FAILED.match(line)
-        if match and runner_args.is_test_id(match.group(1)):
-            found[match.group(1)] = None
+    for start, end in zip(starts, ends):
+        for line in read_segment_tail(log_path, start, end, TAIL_BYTES).splitlines():
+            match = _FAILED.match(line)
+            if match and runner_args.is_test_id(match.group(1)):
+                found[match.group(1)] = None
     return list(found)[:MAX_FAILED]
 
 
@@ -140,10 +139,11 @@ class Worker:
         env["GIT_TERMINAL_PROMPT"] = "0"
         return env
 
-    def _argv(self, job: Job) -> List[str]:
+    def _argvs(self, job: Job) -> List[List[str]]:
         cfg = self.d.cfg
-        targets = job.tests if job.kind == "failing" else list(cfg.suite_paths)
-        return [cfg.python, "-m", "pytest", *targets, "-q", "-rfE", "-p", "no:cacheprovider"]
+        failing = job.kind == "failing"
+        targets = job.tests if failing else list(cfg.suite_paths)
+        return build_passes(cfg.python, targets, cfg.suite_workers, failing)
 
     def _keep_awake(self) -> None:
         try:
@@ -152,27 +152,25 @@ class Worker:
             return
 
     def _execute(self, job: Job) -> Outcome:
-        run_dir = self.d.cfg.run_dir(job.batch_id)
+        d, run_dir = self.d, self.d.cfg.run_dir(job.batch_id)
+        log_path = run_dir / self._names(job)[1]
         self._keep_awake()
-        proc = self.d.spawn(self._argv(job), job.worktree, self._env(), run_dir / self._names(job)[1])
-        t0 = last = self.d.clock()
-        while True:
-            code = proc.poll()
-            if code is not None:
-                return Outcome(code)
-            now = self.d.clock()
-            if self.d.cancelled():
-                self._kill(proc)
-                return Outcome(EXIT_CANCEL, cancelled=True)
-            if (now - t0).total_seconds() >= self.d.cfg.suite_timeout_s:
-                self._kill(proc)
-                return Outcome(EXIT_TIMEOUT, timed_out=True)
-            if (now - last).total_seconds() >= self.d.cfg.renew_s:
-                if not self.d.lock.renew(job.batch_id, job.nonce, self.d.cfg.lease_s):
-                    self._kill(proc)
-                    return Outcome(EXIT_LOST, lost=True)
-                last = now
-            self.d.sleep(1)
+        env = PassEnv(
+            start=lambda argv: d.spawn(argv, job.worktree, self._env(), log_path),
+            kill=self._kill,
+            renew=lambda: d.lock.renew(job.batch_id, job.nonce, d.cfg.lease_s),
+            clock=lambda: d.clock().timestamp(), sleep=d.sleep, cancelled=d.cancelled,
+            budget_s=d.cfg.suite_timeout_s, renew_s=d.cfg.renew_s, log_path=log_path,
+            fault_exit=EXIT_FAULT,
+            note=lambda m: d.log.write("alert", "suite_pass", job.batch_id, m))
+        res = run_passes(self._argvs(job), env)
+        if res.stop == "cancel":
+            return Outcome(EXIT_CANCEL, cancelled=True, offsets=res.offsets)
+        if res.stop == "timeout":
+            return Outcome(EXIT_TIMEOUT, timed_out=True, offsets=res.offsets)
+        if res.stop == "lost":
+            return Outcome(EXIT_LOST, lost=True, offsets=res.offsets)
+        return Outcome(res.exit, offsets=res.offsets)
 
     def _kill(self, proc: Proc) -> None:
         self.d.kill_group(proc.pid, signal.SIGTERM)
@@ -190,7 +188,7 @@ class Worker:
     def _write_result(self, job: Job, out: Outcome, started: datetime) -> None:
         result_name, log_name = self._names(job)
         run_dir = self.d.cfg.run_dir(job.batch_id)
-        failed = [] if out.lost else failed_tests(run_dir / log_name)
+        failed = [] if out.lost else failed_tests(run_dir / log_name, out.offsets)
         body: Dict[str, Any] = {
             "version": 1, "batch_id": job.batch_id, "nonce": job.nonce, "sha": job.sha,
             "kind": job.kind, "exit": out.exit, "failed_tests": failed,

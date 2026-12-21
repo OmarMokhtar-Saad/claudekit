@@ -34,3 +34,129 @@ The full-suite run on the G1 oracle branch (2839 s) hit a second load-related ti
 `tests/test_install_signals_window.py::test_signal_after_success_releases_lock[QUIT]`.
 `install.sh` ran past the test's 30 s `subprocess` limit. Run on its own, the same test file
 passed 3 out of 3 times. Treat it like the test above.
+
+## Two-pass measuring run (suite speed-up step 1)
+
+Run on the MacBook Pro, 2026-12-21, in a fresh worktree at fb09d45 (main, before the speed-up
+code), with W = 4 workers (P = 6 performance cores, W = P - 2) and pytest-xdist 3.8.0. The Pro's
+`suite_timeout_s` before this change: **5200** (the rollback value).
+
+**Caveat: other jobs loaded the Pro heavily during this run and the audit (load average
+400 to 620).** Every wall time below is inflated. Repeat step 1 on a quiet Pro before the
+numbers are used to set `suite_timeout_s`.
+
+| Collect | Count |
+|---------|-------|
+| `C_full` (`tests/`) | 15769 |
+| `C_ns` (`-m "not serial"`) | 15638 |
+| `C_s` (`-m serial`) | 131 |
+
+`C_ns + C_s = C_full`.
+
+| Pass | Command | Wall | Result |
+|------|---------|------|--------|
+| 1 | `-m "not serial" -n 4 --dist loadfile` | 1534 s (25.6 min) | 1 failed, 15553 passed, 81 skipped, 3 xfailed (= 15638) |
+| 2 | `-m serial` | 335 s (5.6 min) | 1 failed, 129 passed, 1 skipped (= 131) |
+
+Total: 1869 s (31.2 min), against the 3467 s G0 median, under heavier load than G0.
+
+Failures, each re-run alone (stop rule 2):
+- `tests/test_reflection_ledger.py::TestIsolation::test_a_reflection_test_does_not_destroy_an_ambient_ledger_dir`
+  (pass 1): failed alone too on main (120 s `subprocess` timeout). With the speed-up change
+  (`serial` mark, timeout 300 s) it passed alone in 296.6 s at load average 500, close to the new
+  limit.
+- `tests/test_hook_latency.py::test_tool_dispatch_median_is_under_the_ceiling[Bash]` (pass 2,
+  already `serial`): median 4880 ms against the 4550 ms ceiling; passed alone (27.7 s). This is
+  host load, not xdist.
+
+Largest file by pass-1 time: `tests/test_install_overrides.py`, at least 444 s (its tests among the
+60 slowest only), so at least 29% of the pass-1 wall. Whether it crosses the 40% line (614 s) is
+undetermined; the quiet rerun of step 1 records `--durations=0` to get real per-file totals.
+
+### Ten heaviest files (lower bounds: sum over the 60 slowest tests only, pass 1)
+
+| Seconds | File |
+|--------:|------|
+| 444.4 | `tests/test_install_overrides.py` |
+| 200.5 | `tests/test_install_receipts.py` |
+| 162.2 | `tests/test_agent_memory_scaffold.py` |
+| 155.9 | `tests/test_hook_delivery.py` |
+| 120.1 | `tests/test_reflection_ledger.py` |
+| 104.0 | `tests/test_install.py` |
+| 102.5 | `tests/test_dispatch_payload.py` |
+| 80.2 | `tests/test_install_settings_template.py` |
+| 41.5 | `tests/test_doctor_json.py` |
+| 29.7 | `tests/test_loop_detect_ce2.py` |
+
+### The 60 slowest tests: pass 1 (under 4-way load) and alone
+
+The "alone" run took 1299 s for the 60 tests in one process, also on a loaded Pro. Flagged
+(load-sensitive) = pass 1 more than 2x alone and at least 5 s longer.
+
+| Pass 1 s | Alone s | Flag | Test |
+|---------:|--------:|------|------|
+| 120.1 | 115.7 |  | `tests/test_reflection_ledger.py::TestIsolation::test_a_reflection_test_does_not_destroy_an_ambient_ledger_dir` |
+| 99.9 | 65.6 |  | `tests/test_install_overrides.py::test_reinstall_over_modified_committed_tree_changes_no_tracked_file` |
+| 82.6 | 32.1 | yes | `tests/test_dispatch_payload.py::TestLargePayloadIsNotRefused::test_a_two_megabyte_write_to_a_guarded_path_is_still_blocked` |
+| 69.7 | 86.4 |  | `tests/test_install_overrides.py::test_hook_mode_is_set_on_the_first_run_so_the_second_is_a_no_op` |
+| 65.9 | 33.1 |  | `tests/test_install_overrides.py::test_project_settings_keys_survive_reinstall_and_hooks_are_the_kits` |
+| 63.0 | 88.2 |  | `tests/test_install_overrides.py::test_manifest_is_stable_across_reinstall_and_carries_foreign_keys` |
+| 57.7 | 10.0 | yes | `tests/test_install.py::TestInstallSafety::test_reinstall_preserves_settings_local` |
+| 39.9 | 40.9 |  | `tests/test_install_overrides.py::test_deleted_coordinator_command_stays_deleted` |
+| 38.4 | 4.6 | yes | `tests/test_agent_memory_scaffold.py::TestMemorySurvivesReinstall::test_the_kit_owned_readme_is_still_installed` |
+| 38.2 | 33.7 |  | `tests/test_install_receipts.py::UninstallActsOnlyOnReceiptOwnedFiles::test_the_write_flags_agree_when_only_a_partially_owned_file_changed` |
+| 36.9 | 22.4 |  | `tests/test_install_receipts.py::TheInstallerKeepsWhatTheProjectOwns::test_a_project_security_allowlist_survives_a_reinstall` |
+| 35.8 | 4.8 | yes | `tests/test_install_settings_template.py::test_template_never_hides_a_skill_a_full_install_protects` |
+| 34.6 | 25.8 |  | `tests/test_install_overrides.py::test_unparseable_project_settings_aborts_without_touching_the_tree` |
+| 34.0 | 14.2 | yes | `tests/test_agent_memory_scaffold.py::TestInstallerScaffold::test_the_agent_list_is_derived_not_hardcoded` |
+| 32.2 | 6.6 | yes | `tests/test_hook_delivery.py::test_doctor_passes_wired_hook_check_on_clean_install` |
+| 31.6 | 9.1 | yes | `tests/test_agent_memory_scaffold.py::TestMemorySurvivesReinstall::test_memory_survives_even_when_the_manifest_calls_it_kit_owned` |
+| 30.2 | 10.5 | yes | `tests/test_agent_memory_scaffold.py::TestMemorySurvivesReinstall::test_a_reinstall_does_not_replace_real_memory_with_a_stub` |
+| 29.7 | 10.0 | yes | `tests/test_loop_detect_ce2.py::test_adv_state_is_bounded` |
+| 28.2 | 39.2 |  | `tests/test_install_overrides.py::test_parked_agent_in_agents_unused_is_not_reinstalled` |
+| 28.0 | 13.1 | yes | `tests/test_agent_memory_scaffold.py::TestInstallerScaffold::test_reinstall_leaves_an_existing_memory_byte_identical` |
+| 27.9 | 4.8 | yes | `tests/test_adapt_non_utf8_sources.py::test_end_to_end_config_json_has_no_replacement_character` |
+| 27.1 | 8.9 | yes | `tests/test_install.py::TestInstallSafety::test_install_writes_manifest` |
+| 27.0 | 17.6 |  | `tests/test_hook_delivery.py::test_log_and_unprovable_references_do_not_block_install` |
+| 25.9 | 8.2 | yes | `tests/test_install_receipts.py::TheInstallerKeepsWhatTheProjectOwns::test_a_customized_constitution_survives_a_reinstall` |
+| 25.9 | 18.2 |  | `tests/test_install_lock_stale.py::test_concurrent_takeover_of_dead_lock_has_one_winner` |
+| 25.6 | 39.1 |  | `tests/test_install_overrides.py::test_manifest_removed_list_is_honoured_for_hooks` |
+| 25.5 | 31.9 |  | `tests/test_install_receipts.py::TheInstallerKeepsWhatTheProjectOwns::test_a_custom_hook_survives_a_pre_manifest_update` |
+| 25.3 | 8.7 | yes | `tests/test_eject.py::TestEject::test_an_unreadable_receipt_is_announced_not_swallowed` |
+| 24.8 | 12.7 |  | `tests/test_loop_detect.py::test_state_bounded` |
+| 24.2 | 6.2 | yes | `tests/test_doctor_bad_config_inputs.py::test_doctor_reports_a_failing_check_instead_of_a_traceback[hooks/config.json-[]]` |
+| 23.1 | 3.0 | yes | `tests/test_eval_cli_flags.py::test_k_greater_than_trials_was_accepted_with_inconsistent_stats` |
+| 22.9 | 10.1 | yes | `tests/test_install_settings_template.py::test_fresh_install_ships_the_three_keys` |
+| 22.2 | 5.9 | yes | `tests/test_failure_classify_memory.py::test_stdin_tail_peak_memory_is_bounded` |
+| 22.2 | 3.6 | yes | `tests/test_eval_prereg_flags.py::test_no_regression_without_prereg` |
+| 22.0 | 5.1 | yes | `tests/test_hook_delivery.py::test_all_source_hook_assets_installed` |
+| 21.9 | 31.2 |  | `tests/test_validator_restore_linear.py::test_validate_scales_linearly` |
+| 21.9 | 4.3 | yes | `tests/test_doctor_json.py::test_breakage_carries_runnable_fix[<lambda>1]` |
+| 21.6 | 7.8 | yes | `tests/test_install_receipts.py::TheInstallerKeepsWhatTheProjectOwns::test_a_dangling_symlink_is_not_a_preservation_failure` |
+| 21.5 | 19.7 |  | `tests/test_install_settings_template.py::test_project_values_for_the_three_keys_win_on_reinstall` |
+| 21.3 | 18.5 |  | `tests/test_hook_delivery.py::test_gitignored_hook_state_not_installed` |
+| 20.9 | 84.7 |  | `tests/test_skill_roles.py::TestRealInstall::test_update_reapplies_roles_and_diff_stays_clean` |
+| 20.6 | 18.7 |  | `tests/test_team_cli.py::test_status_shows_mine_and_open_within_15_lines` |
+| 19.9 | 5.4 | yes | `tests/test_dispatch_payload.py::TestLargePayloadIsNotRefused::test_a_two_megabyte_write_payload_returns_zero` |
+| 19.6 | 4.5 | yes | `tests/test_doctor_json.py::test_breakage_carries_runnable_fix[<lambda>0]` |
+| 19.4 | 10.2 |  | `tests/test_doctor_fix_next_loop.py::test_fix_next_for_broken_config_json_actually_repairs_it` |
+| 19.2 | 7.0 | yes | `tests/test_install.py::TestInstallSafety::test_mid_failure_preserves_existing_claude` |
+| 19.2 | 116.9 |  | `tests/test_skill_apply.py::TestRealInstall::test_update_keeps_the_overrides_the_record_and_the_hook_profile` |
+| 19.0 | 5.2 | yes | `tests/test_hook_delivery.py::test_every_wired_hook_resolves_after_install` |
+| 19.0 | 13.6 |  | `tests/test_install_receipts.py::UninstallActsOnlyOnReceiptOwnedFiles::test_uninstall_is_not_blocked_by_a_modified_partially_owned_file` |
+| 18.3 | 6.5 | yes | `tests/test_doctor_parked_agents.py::test_parked_agents_count_toward_the_expected_set` |
+| 17.6 | 9.1 |  | `tests/test_install_receipts.py::TheInstallerKeepsWhatTheProjectOwns::test_a_customized_constitution_survives_an_uninstall` |
+| 17.6 | 12.8 |  | `tests/test_install_overrides.py::test_fresh_install_still_copies_settings` |
+| 17.6 | 10.2 |  | `tests/test_hook_delivery.py::test_no_runtime_state_installed` |
+| 17.3 | 10.3 |  | `tests/test_kit_update_e2e.py::test_runtime_state_is_never_managed` |
+| 17.2 | 4.5 | yes | `tests/test_doctor_gate.py::TestUnconfiguredCommandsStayEmpty::test_a_failed_rewrite_blanks_the_commands_rather_than_leaking` |
+| 16.9 | 8.9 |  | `tests/test_hook_delivery.py::test_python_hooks_installed_and_executable` |
+| 16.9 | 3.4 | yes | `tests/queue_flow/test_block_dispatch.py::test_bash_only_matcher_misses_write` |
+| 16.8 | 20.2 |  | `tests/test_startup_smoke.py::test_smoke_timeout_without_timeout_binary` |
+| 16.8 | 3.5 | yes | `tests/test_eval_cli_forwarding.py::test_dry_run_trials_json_end_to_end` |
+| 15.8 | 11.8 |  | `tests/test_install_receipts.py::TheRegistryDescribesWhatWasInstalled::test_doctor_strict_is_clean_on_a_fresh_install` |
+
+Load-sensitivity report (stop rule 3): 30 of the 60 are flagged, all outside
+`tests/test_reflection_ledger.py`. Most are `install.sh` end-to-end tests. They all passed in
+pass 1; they are a finding for the owner, not edited by this change. `suite_workers` stays 0
+until the stability gate passes.

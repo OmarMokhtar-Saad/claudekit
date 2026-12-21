@@ -19,6 +19,7 @@ _INT_RANGES = {
     "renew_s": (1, 600),
     "stale_grace_s": (0, 3600),
     "reap_after_s": (60, 31536000),
+    "suite_workers": (0, 32),
 }
 _STR_KEYS = ("repo_dir", "repo_name", "remote", "worktree_parent", "root", "python")
 _KNOWN = frozenset(_STR_KEYS) | frozenset(_INT_RANGES) | {"suite_paths"}
@@ -44,6 +45,7 @@ class RunnerConfig:
     renew_s: int
     stale_grace_s: int
     reap_after_s: int
+    suite_workers: int
 
     @property
     def lock_path(self) -> Path:
@@ -124,7 +126,8 @@ def load(path: Optional[Path]) -> RunnerConfig:
     if _REMOTE.fullmatch(remote) is None:
         raise ConfigError("runner config: remote has unsafe characters")
     defaults = dict(suite_timeout_s=1800, fetch_timeout_s=180, worktree_timeout_s=120,
-                    lease_s=120, renew_s=30, stale_grace_s=60, reap_after_s=86400)
+                    lease_s=120, renew_s=30, stale_grace_s=60, reap_after_s=86400,
+                    suite_workers=0)
     return RunnerConfig(
         repo_dir=repo_dir, repo_name=name, remote=remote,
         worktree_parent=_abs(_text(data, "worktree_parent", "~/IdeaProjects"), "worktree_parent"),
