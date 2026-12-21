@@ -83,7 +83,7 @@ Result: PASS (5/6 checks passed, 1 warning)
 
 Run the project test suite and evaluate coverage.
 
-In a merge-queue repo (Stage 6 action 0), `ck receipt` re-runs the test command itself, so `--skip-tests` cannot skip the tests that gate the queue.
+In a merge-queue repo (Stage 6 action 0), `ck receipt` re-runs the test command itself, so the queue always gets a tested receipt, even with `--skip-tests`.
 
 **Checks:**
 1. **Unit tests**: Run unit test suite.
