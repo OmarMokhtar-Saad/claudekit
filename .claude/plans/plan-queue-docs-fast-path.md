@@ -104,6 +104,15 @@ Run: `/Users/omarmokhtar/.local/ck-queue/venv/bin/python -m pytest -q -p no:cach
 tests/queue_flow`, plus the reader list once and `python3 scripts/gen-plan-index.py --check`.
 No full suite.
 
+## Amendment: slow installer tests moved to EXEMPT
+`test_install.py`, `test_install_hook_count.py`, `test_install_receipts.py` and
+`test_hook_delivery.py` (up to 97 s each) left `READER_TESTS`. They only read plans/docs by copying
+the kit tree to a tmp dir; install.sh and gen-docs count_hooks never read plans or docs content
+(install.sh copies named subdirs; plans are never installed). Proof: with `plans/archive` deleted
+and moved, `docs/cli.md` edited and new files added under `.claude/plans` and `docs/`, the four
+files gave 77 passed. A docs-only PR cannot change their outcome. Fail-safe: if install.sh ever
+starts reading plans or docs, move them back.
+
 ## Security
 Globs and readers are constants in code; git argv is a list with validated shas and a
 config-validated trunk/remote; paths from git are matched, never executed; every error path widens

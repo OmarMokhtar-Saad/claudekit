@@ -76,6 +76,9 @@ _REASONS = {
         "tests/test_test_depth_by_tier.py", "tests/test_validator_heredoc_ask.py",
         "tests/test_validator_split.py", "tests/test_version_precedence.py",
         "tests/validator_tree_helpers.py"),
+    "copies the kit (incl. .claude/plans, docs/) to a tmp dir and installs from it; install.sh never reads plans or docs content, proven by a run with plans/archive deleted+moved, docs edited and new files added in both trees (77 passed)": (
+        "tests/test_hook_delivery.py", "tests/test_install.py",
+        "tests/test_install_hook_count.py", "tests/test_install_receipts.py"),
 }
 
 EXEMPT: Dict[str, str] = {path: why for why, paths in _REASONS.items() for path in paths}
