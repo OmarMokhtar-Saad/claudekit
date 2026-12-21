@@ -34,7 +34,7 @@ classifiers = [
 
 [project.optional-dependencies]
 validation = ["jsonschema>=4"]
-dev = ["pytest", "pytest-timeout", "pytest-cov", "coverage", "ruff", "mypy", "jsonschema>=4"]
+dev = ["pytest", "pytest-timeout", "pytest-xdist", "pytest-cov", "coverage", "ruff", "mypy", "jsonschema>=4"]
 
 [project.scripts]
 claudekit = "claudekit.cli.main:main"

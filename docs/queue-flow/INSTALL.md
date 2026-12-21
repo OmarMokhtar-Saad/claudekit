@@ -24,9 +24,24 @@ Create `~/.claude/queue-runner/config.json` (unknown keys are refused):
 
 Only `repo_dir` is required. One runner serves one repo. Defaults: `remote` `origin`,
 `worktree_parent` `~/IdeaProjects`, `root` `~/.claude/queue-runner`, `python` `python3`,
-`suite_timeout_s` 1800, `lease_s` 120, `renew_s` 30, `reap_after_s` 86400.
+`suite_timeout_s` 1800, `suite_workers` 0, `lease_s` 120, `renew_s` 30, `reap_after_s` 86400.
 
 Set `suite_timeout_s` from the G0 suite timings, then run `ck queue oracle preflight`.
+
+**Parallel suite (`suite_workers`, 0..32, default 0).** With 0 the runner runs one plain
+`pytest` pass, as before. With W > 0 it runs CI's two-pass recipe: pass 1 is
+`-m "not serial" -n W --dist loadfile`, pass 2 is `-m serial` alone. Both passes share one
+`suite_timeout_s` budget; pass 1 may use at most 80% of it. A `failing` job (bisect re-run of
+named tests) always runs one plain pass.
+
+- Prerequisite: `pytest-xdist` installed in the runner's `python` (the `dev` extra has it).
+- Switch it on only after the stability gate: five consecutive green two-pass runs on the Pro,
+  one at a time, with matching collect counts, then one queue batch with `land: 0`.
+- Then set `suite_timeout_s = max(ceil(1.5 × slowest total wall / 60) × 60,
+  ceil(7.5 × slowest pass-2 wall / 60) × 60, 1800)`. The second term keeps pass 2 alive after a
+  capped pass 1.
+- Rollback: set `suite_workers` to 0 and `suite_timeout_s` back to its old value (5200 on the
+  Pro).
 
 ### 2. Authorize the dispatcher key
 
