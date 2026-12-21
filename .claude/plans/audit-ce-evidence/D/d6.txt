@@ -1,8 +1,0 @@
-OK long-horizon-loop (definition + workspace build)
-OK multi-step-refactor (definition + workspace build)
-OK oracle-solution-check (definition + workspace build)
-OK planner-delivers-artifacts (definition + workspace build)
-OK reviewer-refutes-and-formats (definition + workspace build)
-OK verifier-ground-truth (definition + workspace build)
-
-6 definition(s) valid. No agents were run.
