@@ -58,6 +58,29 @@ Sequential two-pass runs at a54a878 on the Pro, W=4 (`-m 'not serial' -n 4 --dis
   max(ceil(1.5 x 867 / 60) x 60, ceil(7.5 x 302 / 60) x 60, 1800) = **2280**. Rollback:
   suite_workers 0, suite_timeout_s 5200.
 
+## Stability gate restart 1 (plan amendment 1), 2026-12-21
+
+After the load-safe fix to `tests/test_install_signals_window.py` (#227: the BASH_ENV hook sleeps
+in 0.1 s steps, so a HUP lost in a forked child no longer stalls bash for 30 s), the gate restarted
+at run 1 on main 677c878, W=4, same two passes. Counts matched in every run: C_full 15838 =
+C_ns 15706 + C_s 132; 0 failed, 0 errors.
+
+| Run | Pass 1 wall | Pass 2 wall | Total | Result |
+|-----|-------------|-------------|-------|--------|
+| 1 | 1038 s | 261 s | 1299 s | green (5-min load 47 at start) |
+| 2 | 517 s | 187 s | 704 s | green |
+| 3 | 515 s | 191 s | 706 s | green |
+| 4 | 514 s | 187 s | 701 s | green |
+| 5 | 630 s | 459 s | 1089 s | green (load rose to 183 during the run) |
+
+- **ALL 5 GREEN**: phase 1 ends in state A. The serial test that failed run 4 of the first gate
+  passed in all five runs, including under load 183.
+- Step 7 values: suite_workers **4**; `suite_timeout_s` = max(ceil(1.5 x 1299 / 60) x 60,
+  ceil(7.5 x 459 / 60) x 60, 1800) = max(1980, 3480, 1800) = **3480**. Rollback: suite_workers 0,
+  suite_timeout_s 5200.
+- A quiet green run takes about **12 min** (701-706 s) against S = 3467 s for the one-process
+  suite: about 4.9x faster.
+
 ## Two-pass measuring run (suite speed-up step 1)
 
 Run on the MacBook Pro, 2026-12-21, in a fresh worktree at fb09d45 (main, before the speed-up
