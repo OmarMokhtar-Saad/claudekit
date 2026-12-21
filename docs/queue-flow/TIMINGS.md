@@ -35,6 +35,29 @@ The full-suite run on the G1 oracle branch (2839 s) hit a second load-related ti
 `install.sh` ran past the test's 30 s `subprocess` limit. Run on its own, the same test file
 passed 3 out of 3 times. Treat it like the test above.
 
+## Stability gate (suite speed-up step 7), 2026-12-21
+
+Sequential two-pass runs at a54a878 on the Pro, W=4 (`-m 'not serial' -n 4 --dist loadfile`, then
+`-m serial`). Counts matched in every run: C_full 15818 = C_ns 15686 + C_s 132.
+
+| Run | Pass 1 wall | Pass 2 wall | Result |
+|-----|-------------|-------------|--------|
+| 1 | 525 s | 195 s | green |
+| 2 | 533 s | 193 s | green |
+| 3 | 525 s | 195 s | green |
+| 4 | 565 s | 302 s | **red**: 1 failed in pass 2 |
+
+- A green run takes about **12 min** (720-728 s), against S = 3467 s for the one-process suite.
+- Run 4 failed `tests/test_install_signals_window.py::test_signal_after_success_releases_lock[HUP]`
+  in the **serial** pass: `proc.wait(timeout=30)` timed out. Run alone it passed 5 of 5 (HUP and
+  TERM), even at a 1-min load of 139. It is load-sensitive, not an xdist isolation bug, so a
+  `serial` mark cannot fix it.
+- Outcome: **state B** (stop rule 3). `suite_workers` stays 0, so the queue gate is unchanged. The
+  follow-up is an owner-approved plan amendment for that test file, then the gate restarts at run 1.
+- After five greens, step 7 from these walls would be suite_workers 4 and `suite_timeout_s` =
+  max(ceil(1.5 x 867 / 60) x 60, ceil(7.5 x 302 / 60) x 60, 1800) = **2280**. Rollback:
+  suite_workers 0, suite_timeout_s 5200.
+
 ## Two-pass measuring run (suite speed-up step 1)
 
 Run on the MacBook Pro, 2026-12-21, in a fresh worktree at fb09d45 (main, before the speed-up
