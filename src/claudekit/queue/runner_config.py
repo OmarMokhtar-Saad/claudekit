@@ -22,7 +22,7 @@ _INT_RANGES = {
     "suite_workers": (0, 32),
 }
 _STR_KEYS = ("repo_dir", "repo_name", "remote", "worktree_parent", "root", "python")
-_KNOWN = frozenset(_STR_KEYS) | frozenset(_INT_RANGES) | {"suite_paths"}
+_KNOWN = frozenset(_STR_KEYS) | frozenset(_INT_RANGES) | {"suite_paths", "docs_only_readers", "docs_only_trunk"}
 
 
 class ConfigError(Exception):
@@ -46,6 +46,8 @@ class RunnerConfig:
     stale_grace_s: int
     reap_after_s: int
     suite_workers: int
+    docs_only_readers: bool = False
+    docs_only_trunk: str = "main"
 
     @property
     def lock_path(self) -> Path:
@@ -107,6 +109,13 @@ def _suite_paths(data: Dict[str, Any]) -> Tuple[str, ...]:
     return tuple(value)
 
 
+def _docs_readers(data: Dict[str, Any]) -> bool:
+    value = data.get("docs_only_readers", False)
+    if not isinstance(value, bool):
+        raise ConfigError("runner config: docs_only_readers must be true or false")
+    return value
+
+
 def _abs(text: str, key: str) -> Path:
     path = Path(text).expanduser()
     if not path.is_absolute():
@@ -125,6 +134,9 @@ def load(path: Optional[Path]) -> RunnerConfig:
     remote = _text(data, "remote", "origin")
     if _REMOTE.fullmatch(remote) is None:
         raise ConfigError("runner config: remote has unsafe characters")
+    trunk = _text(data, "docs_only_trunk", "main")
+    if _REMOTE.fullmatch(trunk) is None:
+        raise ConfigError("runner config: docs_only_trunk has unsafe characters")
     defaults = dict(suite_timeout_s=1800, fetch_timeout_s=180, worktree_timeout_s=120,
                     lease_s=120, renew_s=30, stale_grace_s=60, reap_after_s=86400,
                     suite_workers=0)
@@ -134,5 +146,7 @@ def load(path: Optional[Path]) -> RunnerConfig:
         root=_abs(_text(data, "root", DEFAULT_ROOT), "root"),
         python=_text(data, "python", "python3"),
         suite_paths=_suite_paths(data),
+        docs_only_readers=_docs_readers(data),
+        docs_only_trunk=trunk,
         **_ints(data, defaults),
     )

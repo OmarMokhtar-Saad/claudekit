@@ -191,7 +191,7 @@ def run_work(job: str, config: Optional[str] = None) -> int:
         signal.signal(signal.SIGTERM, flag.set)
         deps = WorkDeps(cfg=cfg, lock=_lock(cfg), clock=_now, sleep=time.sleep, spawn=real_spawn,
                         kill_group=kill_group, log=RunnerLog(cfg.log_path, _now), cancelled=flag,
-                        environ=os.environ, pid=os.getpid())
+                        environ=os.environ, pid=os.getpid(), exec=real_exec)
         return Worker(deps).run(Path(job))
     except (JobError, runner_config.ConfigError) as exc:
         sys.stderr.write(f"ck queue runner-work: {type(exc).__name__}\n")

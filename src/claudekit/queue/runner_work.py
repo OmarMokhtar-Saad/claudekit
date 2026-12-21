@@ -17,6 +17,8 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from claudekit.queue import runner_args
 from claudekit.queue.lock import KINDS, SuiteLock
 from claudekit.queue.runner_config import RunnerConfig
+from claudekit.queue.runner_docs import DocsOnly, reader_targets
+from claudekit.queue.runner_git import Exec
 from claudekit.queue.runner_log import RunnerLog
 from claudekit.queue.runner_passes import PassEnv, build_passes, read_segment_tail, run_passes
 
@@ -56,6 +58,7 @@ class WorkDeps:
     cancelled: Callable[[], bool]
     environ: Mapping[str, str] = field(default_factory=dict)
     pid: int = 0
+    exec: Optional[Exec] = None  # git runner for the docs-only fast path; None = never skip
 
 
 @dataclass(frozen=True)
@@ -75,6 +78,8 @@ class Outcome:
     cancelled: bool = False
     lost: bool = False
     offsets: Tuple[int, ...] = ()
+    changed: Tuple[str, ...] = ()  # docs readers mode: the doc files the batch changed
+    readers: Tuple[str, ...] = ()  # ... and the reader test files run instead of the suite
 
 
 def load_job(path: Path, cfg: RunnerConfig) -> Job:
@@ -143,10 +148,10 @@ class Worker:
             env["PATH"] = os.pathsep.join([venv_bin, *rest])
         return env
 
-    def _argvs(self, job: Job) -> List[List[str]]:
+    def _argvs(self, job: Job, readers: Optional[List[str]] = None) -> List[List[str]]:
         cfg = self.d.cfg
         failing = job.kind == "failing"
-        targets = job.tests if failing else list(cfg.suite_paths)
+        targets = job.tests if failing else (readers or list(cfg.suite_paths))
         return build_passes(cfg.python, targets, cfg.suite_workers, failing)
 
     def _keep_awake(self) -> None:
@@ -159,6 +164,7 @@ class Worker:
         d, run_dir = self.d, self.d.cfg.run_dir(job.batch_id)
         log_path = run_dir / self._names(job)[1]
         self._keep_awake()
+        changed, readers = self._docs_readers(job, log_path)
         env = PassEnv(
             start=lambda argv: d.spawn(argv, job.worktree, self._env(), log_path),
             kill=self._kill,
@@ -167,14 +173,33 @@ class Worker:
             budget_s=d.cfg.suite_timeout_s, renew_s=d.cfg.renew_s, log_path=log_path,
             fault_exit=EXIT_FAULT,
             note=lambda m: d.log.write("alert", "suite_pass", job.batch_id, m))
-        res = run_passes(self._argvs(job), env)
+        res = run_passes(self._argvs(job, readers), env)
         if res.stop == "cancel":
             return Outcome(EXIT_CANCEL, cancelled=True, offsets=res.offsets)
         if res.stop == "timeout":
             return Outcome(EXIT_TIMEOUT, timed_out=True, offsets=res.offsets)
         if res.stop == "lost":
             return Outcome(EXIT_LOST, lost=True, offsets=res.offsets)
-        return Outcome(res.exit, offsets=res.offsets)
+        return Outcome(res.exit, offsets=res.offsets, changed=tuple(changed or ()),
+                       readers=tuple(readers or ()))
+
+    def _docs_readers(self, job: Job, log_path: Path) -> Tuple[List[str], Optional[List[str]]]:
+        """(changed doc files, reader tests) when the batch is docs-only, else ([], None)."""
+        d = self.d
+        if job.kind != "start" or d.exec is None or not d.cfg.docs_only_readers:
+            return [], None
+
+        def note(msg: str) -> None:
+            d.log.write("alert", "docs_only", job.batch_id, msg)
+
+        changed = DocsOnly(d.exec, d.cfg, note).decide(job.worktree, job.sha)
+        readers = reader_targets(job.worktree) if changed else None
+        if not readers:
+            return [], None
+        with open(log_path, "a", encoding="utf-8") as fh:
+            fh.write(f"docs readers mode: {len(changed or [])} doc file(s) changed, "
+                     f"running {len(readers)} reader test file(s)\n")
+        return list(changed or []), readers
 
     def _kill(self, proc: Proc) -> None:
         self.d.kill_group(proc.pid, signal.SIGTERM)
@@ -198,6 +223,9 @@ class Worker:
             "kind": job.kind, "exit": out.exit, "failed_tests": failed,
             "duration_s": int((self.d.clock() - started).total_seconds()),
             "timed_out": out.timed_out, "cancelled": out.cancelled, "lost": out.lost}
+        if out.readers:
+            body.update(docs_readers_run=True, changed_count=len(out.changed),
+                        changed_files=list(out.changed[:50]), reader_files=list(out.readers))
         tmp = run_dir / (result_name + ".tmp")
         tmp.write_text(json.dumps(body, sort_keys=True), encoding="utf-8")
         os.replace(tmp, run_dir / result_name)

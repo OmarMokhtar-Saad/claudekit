@@ -43,6 +43,18 @@ named tests) always runs one plain pass.
 - Rollback: set `suite_workers` to 0 and `suite_timeout_s` back to its old value (5200 on the
   Pro).
 
+**Docs readers mode (`docs_only_readers`, default `false`; `docs_only_trunk`, default `main`).**
+Off, the runner behaves exactly as above. On, a `start` job first fetches
+`refs/heads/<docs_only_trunk>` and diffs the merge-base with the batch sha. When every changed
+file (added, modified or deleted) matches the vetted doc globs in
+`src/claudekit/queue/runner_docs_readers.py` (`.claude/plans/**`, `docs/**`), the runner runs
+only the test files listed there as readers of those docs, with the same pass recipe, instead of
+`suite_paths`. Anything else, any git error, a non-doc rename or delete, more than 200 files, or a
+reader file missing from the worktree runs the full suite. `result.json` then also carries
+`docs_readers_run: true`, `changed_count`, `changed_files` (first 50) and `reader_files`; the
+oracle and dispatcher ignore these keys. A guard test fails when a test that reads those paths
+is not listed, so keep the list in step with `tests/`. Rollback: remove the key.
+
 ### 2. Authorize the dispatcher key
 
 Add one line to `~/.ssh/authorized_keys` of the Pro user. Use the absolute path of `ck`, because the
