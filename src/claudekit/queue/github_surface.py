@@ -17,13 +17,15 @@ from claudekit.queue import batch as bt
 from claudekit.queue import comment_commands
 from claudekit.queue.batch import NEEDS_OWNER
 from claudekit.queue.dispatch_ports import ForgeError, RunEnv
-from claudekit.queue.forge_gh import TIMEOUT_S, decode_pages
+from claudekit.queue.forge_gh import TIMEOUT_S
+from claudekit.queue.gh_marker import find_marker
 from claudekit.queue.schema_types import Batch, Entry, Queue
 
 MARKER = "<!-- ck-queue -->"
 CONTEXT = "ck-queue"
 DESC_CAP = 140
 _GONE = ("merged", "cancelled", "removed")
+_DONE = _GONE + ("failed",)
 
 
 class GhApi:
@@ -98,8 +100,9 @@ class GithubSurface:
                  drop: Optional[Callable[[dict], Any]] = None, status_url: str = "") -> None:
         self.api, self.state_dir, self.owners = api, Path(state_dir), tuple(owners)
         self.drop, self.status_url = drop, status_url
+        self._bot = ""  # the bot login, cached in the state file (marker-comment author check)
 
-    # state file: {"label_ready": bool, "prs": {"<pr>": {...}}}
+    # state file: {"bot_login": str, "prs": {"<pr>": {...}}}
     def _load(self, repo: str) -> Dict[str, Any]:
         try:
             data = json.loads((self.state_dir / f"{repo}.json").read_text(encoding="utf-8"))
@@ -121,12 +124,27 @@ class GithubSurface:
              log: Callable[[str], None]) -> None:
         """Poll comment commands, then sync status, label and comment. Never raises on GitHub."""
         data = self._load(repo)
+        self._bot = str(data.get("bot_login") or "")
+        try:
+            self._each_pr(repo, slug, queue, now, log, data)
+        finally:  # a later PR's exception must not lose a cursor already moved past a dropped grant
+            self._persist(repo, data, log)
+
+    def _each_pr(self, repo: str, slug: str, queue: Queue, now: datetime,
+                 log: Callable[[str], None], data: Dict[str, Any]) -> None:
         for entry in queue.entries:
             if entry.state in _GONE and not data["prs"].get(str(entry.pr), {}).get("label"):
                 continue
             st = data["prs"].setdefault(str(entry.pr), {})
-            self._commands(repo, slug, entry, st, log)
-            self._sync(slug, queue, entry, st, now, log)
+            halted = self._commands(repo, slug, entry, st, log,
+                                    lambda: self._persist(repo, data, log))
+            if halted or self._sync(slug, queue, entry, st, now, log):
+                log("github step stopped for this dispatch after a gh failure")
+                return
+
+    def _persist(self, repo: str, data: Dict[str, Any], log: Callable[[str], None]) -> None:
+        if self._bot:
+            data["bot_login"] = self._bot
         try:
             self._save(repo, data)
         except OSError as exc:
@@ -141,18 +159,28 @@ class GithubSurface:
         return out
 
     def _commands(self, repo: str, slug: str, entry: Entry, st: Dict[str, Any],
-                  log: Callable[[str], None]) -> None:
-        if not self.owners or self.drop is None or entry.state in _GONE + ("failed",):
-            return
+                  log: Callable[[str], None], persist: Callable[[], None]) -> bool:
+        """Poll one PR's comments. True = a non-404 gh failure: stop GitHub for this dispatch."""
+        if not self.owners or self.drop is None or entry.state in _DONE:
+            return False
+
+        def commit(cursor: int) -> None:
+            st["last_comment_id"] = cursor
+            persist()
+
+        seen = st.get("last_comment_id")
         try:
             st["last_comment_id"] = comment_commands.poll(
-                self.api, slug, repo, entry.pr, int(st.get("last_comment_id", 0)), self.owners,
-                self.drop, log)
+                self.api, slug, repo, entry.pr, None if seen is None else int(seen), self.owners,
+                self.drop, log, commit)
         except ForgeError as exc:
             log(f"github comments #{entry.pr}: {exc.reason}")
+            return exc.reason != "gh_404"
+        return False
 
     def _sync(self, slug: str, queue: Queue, entry: Entry, st: Dict[str, Any], now: datetime,
-              log: Callable[[str], None]) -> None:
+              log: Callable[[str], None]) -> bool:
+        """Status, label, comment. True = a non-404 gh failure: stop GitHub for this dispatch."""
         batch = _batch_of(queue, entry)
         for name, step in (("status", lambda: self._status(slug, entry, batch, st)),
                            ("label", lambda: self._label(slug, entry, st)),
@@ -161,6 +189,9 @@ class GithubSurface:
                 step()
             except ForgeError as exc:
                 log(f"github {name} #{entry.pr}: {exc.reason}; retry next dispatch")
+                if exc.reason != "gh_404":
+                    return True
+        return False
 
     def _status(self, slug: str, entry: Entry, batch: Optional[Batch], st: Dict[str, Any]) -> None:
         want = desired_status(entry, batch)
@@ -175,7 +206,7 @@ class GithubSurface:
         st["status"] = key
 
     def _label(self, slug: str, entry: Entry, st: Dict[str, Any]) -> None:
-        want = NEEDS_OWNER in entry.labels and entry.state not in _GONE + ("failed",)
+        want = NEEDS_OWNER in entry.labels and entry.state not in _DONE
         if want == bool(st.get("label")):
             return
         issue = f"repos/{slug}/issues/{entry.pr}/labels"
@@ -219,6 +250,7 @@ class GithubSurface:
                                  "-f", f"body={body}"])
             made = _first_dict(out).get("id")
             st["comment_id"] = made if isinstance(made, int) else None
+            self._learn_bot(_first_dict(out))
         st["comment_digest"] = digest
 
     def _patch(self, slug: str, cid: int, body: str) -> bool:
@@ -232,15 +264,25 @@ class GithubSurface:
             return False
         return True
 
+    def _learn_bot(self, created: Dict[str, Any]) -> None:
+        """Our own POST response names the bot: free, no extra gh call."""
+        user = created.get("user")
+        login = user.get("login") if isinstance(user, dict) else None
+        if not self._bot and isinstance(login, str):
+            self._bot = login
+
+    def _bot_login(self) -> str:
+        """The authenticated login, fetched only when a marker comment is searched (then cached)."""
+        if not self._bot:
+            try:
+                login = _first_dict(self.api.call(["api", "user"], read=True)).get("login")
+            except ForgeError:
+                return ""  # an App token has no /user: adopt nothing, post a fresh comment
+            self._bot = login if isinstance(login, str) else ""
+        return self._bot
+
     def _find_comment(self, slug: str, pr: int) -> Optional[int]:
-        text = self.api.call(["api", "--paginate", f"repos/{slug}/issues/{pr}/comments"],
-                             read=True)
-        for page in decode_pages(text):
-            for item in page if isinstance(page, list) else []:
-                if isinstance(item, dict) and MARKER in str(item.get("body", "")) \
-                        and isinstance(item.get("id"), int):
-                    return item["id"]
-        return None
+        return find_marker(self.api, slug, pr, MARKER, self._bot_login())
 
 
 def _first_dict(text: str) -> Dict[str, Any]:

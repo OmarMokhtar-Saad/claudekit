@@ -34,18 +34,21 @@ def parse_comment(body: str, pr: int) -> Optional[Tuple[grant_prompt.Command, st
     return (cmd, text) if cmd is not None else None
 
 
-def _login(comment: dict) -> str:
+def login_of(comment: dict) -> str:
     user = comment.get("user")
     login = user.get("login") if isinstance(user, dict) else None
     return login if isinstance(login, str) else ""
 
 
-def poll(api: Api, slug: str, repo: str, pr: int, cursor: int, owners: Sequence[str],
-         drop: Callable[[dict], Any], log: Callable[[str], None]) -> int:
+def poll(api: Api, slug: str, repo: str, pr: int, cursor: Optional[int], owners: Sequence[str],
+         drop: Callable[[dict], Any], log: Callable[[str], None],
+         commit: Callable[[int], None] = lambda cursor: None) -> Optional[int]:
     """Act on new allow-listed comments of one PR; return the new ``last_comment_id`` cursor.
 
-    No allow-list = the comments are never read. ``drop`` hands a grant payload to the inbox; an
-    OSError from it stops the scan so the comment is retried next dispatch.
+    No allow-list = the comments are never read. ``cursor=None`` is first sight of the PR: the
+    cursor jumps to the newest comment and nothing is acted on (old commands never replay).
+    ``drop`` hands a grant payload to the inbox; an OSError from it stops the scan so the comment
+    is retried next dispatch. ``commit`` gets the cursor right after each delivered command.
     """
     if not owners:
         return cursor
@@ -53,6 +56,8 @@ def poll(api: Api, slug: str, repo: str, pr: int, cursor: int, owners: Sequence[
     text = api.call(["api", "--paginate", f"repos/{slug}/issues/{pr}/comments"], read=True)
     comments = [c for page in decode_pages(text) if isinstance(page, list)
                 for c in page if isinstance(c, dict) and isinstance(c.get("id"), int)]
+    if cursor is None:
+        return max((c["id"] for c in comments), default=0)
     for comment in sorted(comments, key=lambda c: c["id"]):
         cid = comment["id"]
         if cid <= cursor:
@@ -65,13 +70,14 @@ def poll(api: Api, slug: str, repo: str, pr: int, cursor: int, owners: Sequence[
             except OSError as exc:
                 log(f"comment command not delivered ({type(exc).__name__}); retry next dispatch")
                 break
+            commit(cid)
         cursor = cid
     return cursor
 
 
 def _act(comment: dict, repo: str, pr: int, allowed: set, drop: Callable[[dict], Any],
          log: Callable[[str], None], url: str) -> None:
-    login = _login(comment)
+    login = login_of(comment)
     parsed = parse_comment(comment["body"], pr) if login.casefold() in allowed else None
     if parsed is None:
         log(f"comment command ignored (login or verb not allowed): {url}")

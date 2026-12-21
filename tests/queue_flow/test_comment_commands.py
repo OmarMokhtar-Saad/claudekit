@@ -19,6 +19,10 @@ def comments(login: str, body: str = "/queue drop") -> str:
 
 
 def make(tmp_path: Path, run: FakeRunEnv, owners, drops: List[dict]) -> GithubSurface:
+    """A surface that already knows PR 1 (cursor 0), so comments 1+ are new, not history."""
+    (tmp_path / "gh").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "gh" / "demo.json").write_text(
+        json.dumps({"prs": {"1": {"last_comment_id": 0}}}), encoding="utf-8")
     return GithubSurface(GhApi(run, {}), tmp_path / "gh", owners, drops.append)
 
 
