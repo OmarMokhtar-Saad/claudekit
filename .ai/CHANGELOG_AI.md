@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-21 -- queue suite speed-up phase 1 + tests shadowing (#222, #221)
+Claude Opus 5.5, main session. Plans `.claude/plans/plan-suite-speedup.md` (steps 1-5) and `.claude/plans/plan-tests-shadowing.md`. New `runner_passes.py`; per-pass failed-id offsets; ledger test serial + 300 s; TIMINGS.md step-1 numbers (loaded Pro, per-file totals are lower bounds). Follow-ups: quiet stability gate runs 1-5, step 7 owner config, latency/install load-sensitivity findings.
 ## 2026-12-16 -- dod-stop-gate split (branch `refactor/dod-gate-split`)
 Claude Sonnet 5.5, via plan-implementer. Plan `plan-dod-gate-split`. Edit-path detection, message wording and sibling loading moved byte-for-byte into `dod_paths.py`, `dod_report.py`, `dod_loaders.py`; gate 299 -> 220 lines, no behaviour change (golden outputs identical), mutant anchors preserved. Mutant/config copy lists now glob `dod_*.py`; `tests/test_dod_gate_split.py` pins it.
 ## 2026-12-16 -- dod-stop checks (branch `feat/ce-dod-stop`)

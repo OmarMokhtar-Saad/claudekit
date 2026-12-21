@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-21 -- queue suite speed-up, phase 1 (#222) and tests shadowing (#221).**
+Plan `plan-suite-speedup` steps 1-5 merged: runner `suite_workers` (default 0) runs CI's two passes (`-m "not serial" -n W --dist loadfile`, then `-m serial`) under one `suite_timeout_s`. Step 1 ran on an overloaded Pro (load 400-620): counts matched, 2 load failures (ledger isolation, `test_hook_latency[Bash]`), so the stability gate restarts at run 1. Open: quiet gate runs 1-5 (`~/.claude/queue-runner/measure/gate.sh`, results in `measure/gate/summary.txt`), then owner sets `suite_workers`/`suite_timeout_s` (rollback 5200) after one `land: 0` queue batch. Findings for owner: `test_hook_latency` load sensitivity; install.sh e2e tests load-sensitive. Plan `plan-tests-shadowing` (#221) pins the `tests` package against a foreign site-packages `tests`.
+
 **2026-12-16 -- dod-stop-gate split (branch `refactor/dod-gate-split`).**
 Plan `plan-dod-gate-split`: gate 299 -> 220 lines via `dod_paths`, `dod_report`, `dod_loaders`; no behaviour change; copy lists glob `dod_*.py`.
 
