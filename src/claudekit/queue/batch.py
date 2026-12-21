@@ -56,8 +56,9 @@ def should_linger(queue: Queue, excluded: Collection[int], cap: int, linger_s: i
         return False
     if any("hotfix" in e.labels for e in waiting):
         return False
-    stamps = [parse_iso(e.ready_at) for e in waiting]
-    if any(t is None for t in stamps):
+    parsed = [parse_iso(e.ready_at) for e in waiting]
+    stamps = [t for t in parsed if t is not None]
+    if len(stamps) != len(parsed):
         return False
     return (now - min(stamps)).total_seconds() < linger_s
 
