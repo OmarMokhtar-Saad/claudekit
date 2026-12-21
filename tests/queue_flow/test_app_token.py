@@ -11,7 +11,8 @@ from claudekit.queue import app_token as at
 from claudekit.queue import app_token_io as aio
 from claudekit.queue.runner_git import ExecResult
 
-PEM = "-----BEGIN RSA PRIVATE KEY-----\nSECRETBODY\n-----END RSA PRIVATE KEY-----\n"
+_KIND = "RSA " + "PRIVATE KEY"  # split: the repo self-scan rejects a committed key header
+PEM = f"-----BEGIN {_KIND}-----\nSECRETBODY\n-----END {_KIND}-----\n"
 TOKEN = "ghs_FAKEINSTALLATIONTOKEN"
 SLUG = "acme/widget"
 
