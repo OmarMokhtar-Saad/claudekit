@@ -170,3 +170,19 @@ def test_unmarked_record_still_authorises_path(tmp_path):
     plan = _plan(tmp_path)
     assert _approve(tmp_path, plan).returncode == 0
     assert _run(tmp_path, 'plan-check', str(plan), '--path', 'app.py').returncode == 0
+
+
+def test_column0_bullets_bind_under_files_header():
+    rr = _load_recorder()
+    for mark in '-*':
+        text = "Files:\n{0} `src/a.py`\n{0} `src/b.py` (delete)\n\n{0} `src/c.py`\n".format(mark)
+        assert rr.parse_plan_files(text) == ['src/a.py', 'src/b.py']
+        assert rr.parse_plan_deletions(text) == ['src/b.py']
+
+
+def test_column0_bullets_stop_at_heading_and_bold_fields():
+    rr = _load_recorder()
+    text = "Files:\n- `a.py`\n- **Tier:** 3\n- `x.py`\n"
+    assert rr.parse_plan_files(text) == ['a.py']
+    text = "Files:\n- `a.py`\n## Notes\n- `y.py`\n"
+    assert rr.parse_plan_files(text) == ['a.py']
