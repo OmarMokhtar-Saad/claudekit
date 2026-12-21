@@ -1,0 +1,33 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ci-fast/.claude/plans/plan-ci-faster-tests.md",
+  "plan_sha256": "15cbd71fe3fa39cc981aabd3fe267584f683df3e0f1aa84bc80ce0d57f668f8d",
+  "files": [
+    ".github/workflows/ci.yml",
+    "tests/requirements.in",
+    "tests/requirements.txt",
+    "tests/conftest.py",
+    "tests/test_install_signals.py",
+    "tests/test_security_hardening.py",
+    "tests/test_ci_parallel_suite.py",
+    "CHANGELOG.md",
+    ".claude/plans/plan-ci-faster-tests.md",
+    ".claude/plans/INDEX.md"
+  ],
+  "score": 91,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The push-to-main path, which is what the plan promises (\"keep all four macOS legs\"), cannot be exercised before merge. The plan relies on `os: ${{ github.event_name == 'pull_request' && 'macos-latest'",
+    "[MINOR] I could not check whether branch protection requires specific status names such as `tests (macos-latest, py3.9)`. If it does, those checks never report on PRs and the PR cannot merge \u2014 Location: Step ",
+    "[MINOR] The new lock entries should match the file's existing conventions. Direct deps carry a trailing `# direct` comment (e.g. `pytest-cov==7.1.0 ... # direct`), so `pytest-xdist==3.8.0` should too. `execne",
+    "[MINOR] The changelog anchor \"end of the existing `### Changed` section\" is under-specified. `### Changed` is at CHANGELOG.md:90, inside `[Unreleased]`, which ends at line 1011 (`## [3.2.1]`). The bullet must",
+    "[MINOR] CLAUDE.md asks for `.ai/SESSION_STATE.md` and `CHANGELOG_AI.md` updates at the end of a work period. They are not in `Files:`, and plan-gate would block edits to them if they are Tier 3 \u2014 Location: Fi"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-13T19:43:08Z",
+  "rounds": [],
+  "round": 1
+}

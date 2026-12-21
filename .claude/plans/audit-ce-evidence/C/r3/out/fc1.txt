@@ -1,0 +1,35 @@
+assert                                 -> product      code_defect  fix        []
+assert + connection refused text       -> product      code_defect  fix        ['network']
+ENOSPC                                 -> non_product  resource     escalate   []
+ENOSPC + TypeError in teardown         -> product      code_defect  fix        ['resource']
+killed oom                             -> non_product  resource     escalate   []
+segfault                               -> unknown      other        diagnose   []
+java oom                               -> unknown      other        diagnose   []
+docker daemon                          -> non_product  toolchain    escalate   []
+401                                    -> unknown      other        diagnose   []
+ssh                                    -> unknown      other        diagnose   []
+pip no net                             -> unknown      other        diagnose   []
+disk quota                             -> unknown      other        diagnose   []
+ModuleNotFoundError                    -> unknown      import       diagnose   []
+npm 404                                -> unknown      other        diagnose   []
+KeyError HOME env                      -> product      code_defect  fix        []
+name in file path flaky                -> product      code_defect  fix        []
+status 127 nothing                     -> non_product  missing_binary escalate   []
+status 1 nothing                       -> unknown      other        diagnose   []
+empty                                  -> unknown      other        diagnose   []
+RERUN                                  -> non_product  flake        rerun-once []
+make error                             -> unknown      other        diagnose   []
+TS                                     -> product      code_defect  fix        []
+javac                                  -> unknown      other        diagnose   []
+rust missing linker                    -> non_product  missing_binary escalate   []
+go build                               -> product      code_defect  fix        []
+EPERM + EACCES                         -> non_product  permission   escalate   []
+rate limit text in test name           -> unknown      other        diagnose   []
+rate limit with assertion              -> product      code_defect  fix        ['toolchain']
+long : error: repeat   0.001s
+long x                 0.382s
+many lines             1.418s
+linker                 0.020s
+engine                 0.031s
+flaky chain            0.157s
+go got want            0.147s

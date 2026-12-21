@@ -1,0 +1,35 @@
+
+ClaudeKit Doctor v3.2.1
+
+[✓] Python 3.14.7
+[✓] Bash available: GNU bash, version 3.2.57(1)-release (arm64-apple-darwin26)
+[✓] shellcheck available
+[✓] Git: git version 2.55.0
+[✓] .claude/ directory exists
+[✓] Agents installed: 24
+[✓] Commands installed: 54
+[-] Skills installed: 0 — minimal install ships no skills
+[-] Skills registry — not shipped in minimal mode
+[✓] Script: shared.py
+[✓] Script: review-record.py
+[✓] Script: transcript-miner.py
+[-] Hook: pre-commit.sh — not shipped in minimal mode
+[-] Hook: post-implement.sh — not shipped in minimal mode
+[-] Hook: pre-push.sh — not shipped in minimal mode
+[-] Hook: pre-plan.sh — not shipped in minimal mode
+[-] Hook: post-tool-use.sh — not shipped in minimal mode
+[-] settings.json — not shipped in minimal mode
+[-] Hook helper scripts resolve — no shell hooks installed
+[-] Profile declarations — no .claude/profiles/ — this install predates layered profiles
+[✓] Install matches kit v3.2.1
+[✓] Instruction conflicts: none
+[✓] Agent memory: 2 agents, all with a readable MEMORY.md
+
+========================================
+  Passed:   13/23
+  Skipped:  10/23 (not applicable to this install)
+  Readiness: 100/100 (13 applicable, 10 not)
+========================================
+
+[✓] All applicable checks passed (10 not applicable to this install).
+PASS 13/13 passed — next: nothing

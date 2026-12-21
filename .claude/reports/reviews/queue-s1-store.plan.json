@@ -1,0 +1,43 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-queue-s1/.claude/plans/plan-queue-s1-store.md",
+  "plan_sha256": "6cb7e21126b77ba339bec9bbce642afa7b1b4803c8a90e1d56aa10773de3111d",
+  "files": [
+    "src/claudekit/queue/__init__.py",
+    "src/claudekit/queue/schema.py",
+    "src/claudekit/queue/schema_types.py",
+    "src/claudekit/queue/store.py",
+    "src/claudekit/queue/inbox.py",
+    "src/claudekit/queue/handlers.py",
+    "src/claudekit/queue/checks.py",
+    "src/claudekit/queue/config.py",
+    "src/claudekit/cli/queue/__init__.py",
+    "src/claudekit/cli/queue/status.py",
+    "src/claudekit/cli/main.py",
+    "tests/queue_flow/__init__.py",
+    "tests/queue_flow/helpers/__init__.py",
+    "tests/queue_flow/helpers/fakes.py",
+    "tests/queue_flow/test_schema.py",
+    "tests/queue_flow/test_store.py",
+    "tests/queue_flow/test_store_lock.py",
+    "tests/queue_flow/test_inbox.py",
+    "tests/queue_flow/test_inbox_hostile.py",
+    "tests/queue_flow/test_handlers.py",
+    "tests/queue_flow/test_config.py",
+    "tests/queue_flow/test_cli_status.py",
+    "changelog.d/queue-s1-store.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Concurrent-ingest test (diff:222) asserts counts sum to 200, but two ingesters can both open the same file before either unlinks it; re-check the file exists inside the transaction or relax the assert",
+    "[MINOR] Dataclass sketches (diff:107-112) place defaulted fields before non-default ones, which raises TypeError; reorder the fields or use kw_only, keeping the \"required key = no default\" meaning (diff:120)."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-20T07:25:58Z",
+  "rounds": [],
+  "round": 1
+}

@@ -1,0 +1,3 @@
+clean_before=0
+M2-secret-mode | nfiles=15 | import=fresh/src/claudekit/__init__.py | rootdir: fresh | ..... | died: NONE | tree_dirty_after=0
+M16-tc-symlink | nfiles=28 | import=fresh/src/claudekit/__init__.py | rootdir-not-printed(-q) |  | died: NONE | tree_dirty_after=0

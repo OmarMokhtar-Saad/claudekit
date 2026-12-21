@@ -1,0 +1,41 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-validator-perf/.claude/plans/plan-validator-restore-linear.md",
+  "plan_sha256": "7c85ed0fc2a2131162c19e07467d35a9f0a993cec4cf6e33a77df841492be4fa",
+  "files": [
+    "src/claudekit/security/command_validator.py",
+    "tests/test_validator_restore_linear.py",
+    "CHANGELOG.md",
+    ".claude/plans/plan-validator-restore-linear.md",
+    ".claude/plans/INDEX.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The scaling sizes make the red run (before Step 2) and the mutation proof very slow. With the old regex, 27 KB (3000 repetitions) took 0.76 s. Function-level n=20000 is about 180 KB, roughly 33 s per ",
+    "[MINOR] The attribution paragraph (timings 0.159 to 2.482 s, \"each below 0.01 s\") and the 5000-string differential counts could not be checked by execution. This agent has no Bash. \u2014 Location: Overview \"Attri"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T08:54:49Z",
+  "rounds": [
+    {
+      "score": 78,
+      "decision": "REJECTED",
+      "findings": [
+        "[CRITICAL] No rollback section or strategy. Mandatory-rejection rule 3. The plan has Overview, Steps, Verification and Risks, but no Rollback. Mutation proof \"revert Step 2\" is a test idea, not a rollback. \u2014 Loc",
+        "[CRITICAL] No \"## Agreed rules checked\" section (grep count 0). This is an automatic rejection, because the plan has to show it was checked against `ck decide match`. \u2014 Location: whole plan \u2014 Fix: Add the sectio",
+        "[MAJOR] The `## Testing` section is missing. Testing is described in Step 1 and Verification, but the required section name is absent. Step 1's scaling assertion is timing-based, with ratio <8 on best-of-3 pr",
+        "[MINOR] Step 2 says to replace lines 174-186. That range includes the explanatory comment at lines 174-175, which says why `git restore` has its own check and why `--staged` is allowed. The replacement block ",
+        "[MINOR] `last = None` followed by `for last in ...finditer(...)` may draw a mypy partial-type complaint under the py3.9 target. The plan lists mypy as a gate but gives no annotation. \u2014 Location: Step 2 code \u2014",
+        "[MINOR] `.claude/plans/INDEX.md` is listed in Files: with status `executed` \"after commit\", but this plan is a pre-implementation artifact. The file is generator-owned (`gen-plan-index.py`). \u2014 Location: Files"
+      ],
+      "recorded_utc": "2026-12-14T08:53:30Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

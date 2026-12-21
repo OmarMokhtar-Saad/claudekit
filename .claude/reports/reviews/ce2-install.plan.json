@@ -1,0 +1,31 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce2-install/.claude/plans/plan-ce2-install.md",
+  "plan_sha256": "02e56e91d43c3ebd82711b6166fe7475c8a3fcb2ea69fc4df2c2764402024e73",
+  "files": [
+    "install.sh",
+    "tests/test_install_signals.py",
+    "tests/test_install_signals_window.py",
+    "tests/test_install_lock_identity.py",
+    "tests/test_install_lock_identity_env.py",
+    "docs/cli.md",
+    "changelog.d/fix-ce2-install.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "asserted",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Test 8 calls `make_blocking_env(tmp_path / \"second\")`, but `make_blocking_env` (tests/test_install_lock.py:35) and `_env` (tests/test_install_signals.py:52) call `mkdir(exist_ok=True)` without `parent",
+    "[MINOR] `_write_lock_record` runs outside any condition under `set -eE`. A failing `ps`/`cat` inside `$(...)` in an assignment would fire the ERR trap and errexit, contradicting \"A failed `ps` writes an empty",
+    "[MINOR] The `BASH_ENV` `echo` function in the after-success test sends SIGQUIT to a `sleep 30` that is not a shim, so `ulimit -c 0` does not cover it and a core file can be written \u2014 Location: Step 4 test_ins",
+    "[MINOR] Test 10 and mutant (f) are Linux-only, and Prerequisites say tests run on the Pro (macOS), so the `/proc` comm-parsing guard is never run red locally \u2014 Location: Step 4 test 10 / red check \u2014 Fix: reco",
+    "[MINOR] The import sources are not stated: `run_install`/`make_blocking_env`/`start_blocked`/`wait_for`/`kill_group` live in test_install_lock.py, while `make_lock`/`dead_pid` live in test_install_lock_stale.",
+    "[MINOR] The QUIT-skips-EXIT-trap and HUP-runs-EXIT-trap claims (Step 1.4) rest on bash internals and are unverified by this review. The HUP rc is left open (\"129 or -SIGHUP\") \u2014 Location: Step 1.4 / Step 4 aft"
+  ],
+  "reviewer_model": "opus",
+  "model_source": "asserted",
+  "recorded_utc": "2026-12-16T07:49:49Z",
+  "rounds": [],
+  "round": 1
+}

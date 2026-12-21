@@ -1,0 +1,39 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-fix-git-guard/.claude/plans/plan-ce-fix-git-guard.md",
+  "plan_sha256": "e5dce9a097e2b51775b6130a28929bc6622849d518e3f507001cf43ca024e8a4",
+  "files": [
+    ".claude/hooks/concurrency-guard.py",
+    ".claude/hooks/git_state.py",
+    ".claude/hooks/memory-budget.py",
+    "tests/_git_state_fixtures.py",
+    "tests/test_git_state_cwd.py",
+    "tests/test_git_state_refs.py",
+    "tests/test_git_state_stash.py",
+    "tests/test_git_state_rebase.py",
+    "tests/test_git_state_branch.py",
+    "tests/test_memory_budget_followups.py",
+    ".ai/CONCURRENCY.md",
+    "CHANGELOG.md",
+    ".ai/SESSION_STATE.md",
+    ".ai/CHANGELOG_AI.md",
+    ".claude/plans/plan-ce-fix-git-guard.md"
+  ],
+  "score": 91,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] base_dir accepts any existing absolute dir; a non-repo payload cwd yields NotARepo allow (concurrency-guard.py:1520), and an unusable cwd falls back to old behaviour rather than deny; document it or r",
+    "[MINOR] Step 3(c) \"operands must start with .\" should be operand == \".\" exactly",
+    "[MINOR] git push --force-with-lease . main:feat is not covered and not listed as a residual; push -n . would be denied spuriously",
+    "[MINOR] no-remote rebase skip also skips configured-but-never-fetched or fully pruned remotes; add this to the residual bullet",
+    "[MINOR] 2003-line no-growth acceptance is tight; verify with wc -l after Step 4, fallback is moving _maybe_destructive into git_state.py",
+    "[MINOR] update-ref --stdin is fail-open, documented as a residual"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-13T21:16:04Z",
+  "rounds": [],
+  "round": 1
+}

@@ -1,0 +1,24 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-hook-latency/.claude/plans/plan-ce-hook-latency.md",
+  "plan_sha256": "98fb3ce539e335636c280cc91646c82009d8107a424d9575cd60cac12c941332",
+  "files": [
+    "tests/hook_latency_probe.py",
+    "tests/test_hook_latency.py",
+    "changelog.d/ce-hook-latency.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Decision 4 mentions a CK_HOOK_LATENCY_ADVISORY fallback knob, contradicting decision 5 (single env knob); drop or label as future (diff line 127)",
+    "[MINOR] Red B calls time_dispatch_once() but is not explicitly marked serial (diff lines 196-205)",
+    "[MINOR] Red B is near-tautological in-process; the end-to-end red is covered by the validation command (diff lines 202-205, 263)"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T16:09:18Z",
+  "rounds": [],
+  "round": 1
+}

@@ -1,0 +1,38 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce2-hooks/.claude/plans/plan-ce2-hooks.md",
+  "plan_sha256": "1f2a5ff1de9ececfc883b34b92db53cb9e8959e438ed3499ead1defdced1cba6",
+  "files": [
+    ".claude/hooks/read-dedupe.py",
+    ".claude/hooks/dod-stop-gate.py",
+    ".claude/hooks/dod_cmd.py",
+    ".claude/hooks/loop-detect.py",
+    "src/claudekit/profiles.py",
+    ".claude/profiles/minimal/profile.json",
+    "tests/read_dedupe_helpers.py",
+    "tests/test_dod_stop_gate_mutants.py",
+    "tests/test_read_dedupe_ce2.py",
+    "tests/test_hook_profile_ce2.py",
+    "tests/test_dod_stop_gate_ce2.py",
+    "tests/test_loop_detect_ce2.py",
+    "docs/HOOKS.md",
+    ".claude/hooks/README.md",
+    ".ai/HOOKS.md",
+    "changelog.d/fix-ce2-hooks.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "asserted",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Test 6 asserts \"`state_rows` shows 2 rows with `reads == 2`\", but `state_rows` (tests/read_dedupe_helpers.py:56-59) returns only the `rows` list and cannot give `reads`. \u2014 Location: plan Tests, test_r",
+    "[MINOR] read-dedupe.py is 245 lines now. Steps 1-3 (hash, prune, signature, guard) push it close to the ~300-line split limit (G-040). \u2014 Location: Step 1-3, read-dedupe.py \u2014 Fix: keep the additions small; if ",
+    "[MINOR] The structure of `shell_written_paths` is not specified. With five write forms in one if/elif walk, it could break the complexity-10 / 50-line limits. \u2014 Location: Step 5, dod_cmd.py \u2014 Fix: give each w",
+    "[MINOR] `adv` and `advised` are trimmed separately (`adv` by n_at_last, `advised` by append order). A key dropped from both lists can be advised again as a \"first\" advice. This is harmless and bounded, but no"
+  ],
+  "reviewer_model": "opus",
+  "model_source": "asserted",
+  "recorded_utc": "2026-12-16T09:52:33Z",
+  "rounds": [],
+  "round": 1
+}

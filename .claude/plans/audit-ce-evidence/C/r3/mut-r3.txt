@@ -1,0 +1,5 @@
+CANARY-M3-flock-shared | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  3 failed, 34 passed in 8.13s  | died: FAILED tests/test_atomic_io.py::test_lock_timeout;FAILED tests/test_atomic_io.py::test_concurrent_locked_update_loses_no_keys;FAILED tests/test_task_checkpoint.py::test_two_writers_to_one_slug_both_land;
+M2-secret-mode | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  23 passed in 6.72s  | died: NONE
+M5-nofollow-tmp | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  23 passed in 10.15s  | died: NONE
+M16-tc-symlink | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  44 passed in 28.42s  | died: NONE
+M22-fc-maxbytes | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  72 passed in 22.03s  | died: NONE

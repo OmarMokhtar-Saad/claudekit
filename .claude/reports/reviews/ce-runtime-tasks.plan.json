@@ -1,0 +1,58 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-runtime-tasks/.claude/plans/plan-ce-runtime-tasks.md",
+  "plan_sha256": "3d8e1f8f5cfe5f4fa9a1b16ae790fc7a3459740d453bff77e7715dfb263dfc39",
+  "files": [
+    ".claude/operations/scripts/task-checkpoint.py",
+    ".claude/operations/scripts/task_shape.py",
+    ".claude/operations/scripts/quarantine_store.py",
+    ".claude/operations/scripts/flake_triage.py",
+    ".claude/operations/scripts/outcome_parsers.py",
+    "src/claudekit/handoff_receipt.py",
+    "tests/_session_start_helpers.py",
+    "tests/test_session_start_resume.py",
+    "tests/test_session_start_injection.py",
+    "tests/test_task_checkpoint_robustness.py",
+    "tests/test_handoff_receipt_edges.py",
+    "tests/test_quarantine_store.py",
+    "tests/test_quarantine_add.py",
+    "tests/test_tri_state_parsers.py",
+    "changelog.d/ce-runtime-tasks.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Plan line 38: the cp-only red/green recipe leaves no git-level proof of red/green. The quoted failing assert is the only evidence, so the implementer must quote it in each step report.",
+    "[MINOR] The new \"Agreed rules checked\" measurements were not re-run by this review."
+  ],
+  "recorded_utc": "2026-12-15T12:28:41Z",
+  "rounds": [
+    {
+      "score": 84,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] Plan lines 52, 73 and 101 use `git stash push -- <file>` and `git stash pop`. The stash stack is shared across worktrees. If the pushed path has no changes, no entry is created and `pop` takes another",
+        "[MAJOR] C-F6 (a duplicate `done` step id exits 2) is not cleared against `.claude/skills/autonomous-loop/SKILL.md:20`. That line tells the loop to run `task-checkpoint.py step <slug> <phase> --next ...` at ea",
+        "[MINOR] I could not rule out other `step` callers: the context-keeper skill and `save-resume.md:88-90` mention only start/step/stop/done/resume/list and `list --max 1`, so the other callers look fine. `cmd_do",
+        "[MINOR] The plan hedges on `task_shape.py`, and the hedge is unnecessary. `install.sh:379` is `cp \"$CLAUDE_SRC\"/operations/scripts/*.py`, which picks it up. `src/claudekit/cli/main.py:1216` has `MANAGED_DIRS`",
+        "[MINOR] There is no `.ai/SESSION_STATE` or `CHANGELOG_AI` update step, which CLAUDE.md's \"Docs\" rule asks for.",
+        "[MINOR] Step 1 changes the helper copy to a `task*.py` glob. That widens what is copied. It is acceptable, but confirm no `task*.py` test-only file exists."
+      ],
+      "recorded_utc": "2026-12-15T11:57:09Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    },
+    {
+      "score": 88,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] Plan line 86 (Step 5 red/green) still says \"`git checkout -- .claude/operations/scripts/task-checkpoint.py`... use `git stash` of the mutation only\". This contradicts the Prerequisites \"NO git stash\" "
+      ],
+      "recorded_utc": "2026-12-15T12:09:08Z",
+      "verdict_origin": "rubric"
+    }
+  ],
+  "round": 3
+}

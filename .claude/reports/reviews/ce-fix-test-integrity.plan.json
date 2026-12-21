@@ -1,0 +1,41 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-fix-test-integrity/.claude/plans/plan-ce-fix-test-integrity.md",
+  "plan_sha256": "5b55d8a76d04bbffa56abfd30ff70c42c369b6a3d69d54fa86b2dd44a031b3db",
+  "files": [
+    ".claude/operations/scripts/outcome_parsers.py",
+    ".claude/operations/scripts/tri_state_outcome.py",
+    ".claude/operations/scripts/flake_triage.py",
+    ".claude/operations/scripts/quarantine_store.py",
+    ".claude/operations/scripts/failure-classify.py",
+    ".claude/operations/scripts/project-map.py",
+    "scripts/evalprereg.py",
+    "scripts/run-evals.py",
+    "tests/test_tri_state_hardening.py",
+    "tests/test_quarantine_add.py",
+    "tests/test_failure_classify.py",
+    "tests/test_eval_prereg_hardening.py",
+    "tests/test_project_map_binary.py",
+    "tests/test_eval_prereg_run.py",
+    "evals/prereg/README.md",
+    ".claude/skills/eval-harness/SKILL.md",
+    ".agents/skills/eval-harness/SKILL.md",
+    ".claude/skills/defect-pinning/SKILL.md",
+    "CHANGELOG.md",
+    ".ai/CHANGELOG_AI.md",
+    ".claude/plans/plan-ce-fix-test-integrity.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 3 flake pattern (?![\\w./-]) rejects a sentence-final \"flaky.\", contradicting the plan's own claim that \"known flaky.\" still matches; no test covers it",
+    "[MINOR] _log_names_test bare-name match is weak: for --test a, any standalone word \"a\" in the log satisfies it"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-13T21:23:14Z",
+  "rounds": [],
+  "round": 1
+}

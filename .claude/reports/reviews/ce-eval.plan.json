@@ -1,0 +1,37 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-eval/.claude/plans/plan-ce-eval.md",
+  "plan_sha256": "9ef153d68931e919561ac382fab08dacf828f6d73064442df0790fd590873314",
+  "files": [
+    "scripts/evalprereg.py",
+    "scripts/evalprereg_cli.py",
+    "scripts/evalprereg_eval.py",
+    "scripts/run-evals.py",
+    "evals/prereg/README.md",
+    "evals/cassettes/long-horizon-loop.json",
+    "evals/cassettes/multi-step-refactor.json",
+    "evals/cassettes/oracle-solution-check.json",
+    "evals/cassettes/planner-delivers-artifacts.json",
+    "evals/cassettes/reviewer-refutes-and-formats.json",
+    "evals/cassettes/verifier-ground-truth.json",
+    "tests/test_eval_prereg_bounds.py",
+    "tests/test_eval_cli_flags.py",
+    "tests/test_eval_cassettes_fresh.py",
+    "changelog.d/fix-ce-eval.md",
+    "Affected: 15"
+  ],
+  "score": 94,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 8 mutation check backs up to /tmp/ce-eval-rr.orig. Use `git checkout -- .claude/operations/scripts/review-record.py` to restore instead, so a stray file cannot persist.",
+    "[MINOR] Step 7 hard-stop branch names (the six fix/ce-* branches) were not verified against real branches. A wrong name fails safe by stopping, but confirm the names before running.",
+    "[MINOR] Prereg test 4 (NaN record) passes before the fix, so it is not a regression guard. The plan already states this."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-15T12:08:58Z",
+  "rounds": [],
+  "round": 1
+}

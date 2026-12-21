@@ -1,0 +1,20 @@
+
+ClaudeKit Doctor v3.2.1
+
+[✓] Python 3.14.7
+[✓] Bash available: GNU bash, version 3.2.57(1)-release (arm64-apple-darwin26)
+[✓] shellcheck available
+[✓] Git: git version 2.55.0
+[✓] .claude/ directory exists
+[✓] Agents installed: 24
+[✓] Commands installed: 54
+[✓] Skills installed: 77
+[✓] Skills registry valid: 77 skills, 19 agents
+[✓] Script: shared.py
+[✓] Script: review-record.py
+[✓] Script: transcript-miner.py
+[✓] Hook: pre-commit.sh (executable)
+[✓] Hook: post-implement.sh (executable)
+[✓] Hook: pre-push.sh (executable)
+[✓] Hook: pre-plan.sh (executable)
+[✓] Hook: post-tool-use.sh (executable)

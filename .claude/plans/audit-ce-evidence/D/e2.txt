@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import sys; from claudekit.cli.main import main; sys.exit(main())
+                                                              ~~~~^^
+  File "/private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/D/fresh/src/claudekit/cli/main.py", line 3357, in main
+    return commands[args.command](args)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/D/fresh/src/claudekit/cli/main.py", line 467, in cmd_doctor
+    rc = _doctor_checks(args, tally)
+  File "/private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/D/fresh/src/claudekit/cli/main.py", line 889, in _doctor_checks
+    val = project.get(cmd_name, "")
+          ^^^^^^^^^^^
+AttributeError: 'list' object has no attribute 'get'

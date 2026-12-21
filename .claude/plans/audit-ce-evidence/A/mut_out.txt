@@ -1,0 +1,31 @@
+D1 |  |  | FAILED tests/test_dod_stop_gate.py::test_c5_non_code_edits_allow_and_notebook_path_is_read | git-status:        0
+D2 |  |  |  | git-status:        0
+D3 |  |  |  | git-status:        0
+D5 |  |  |  | git-status:        0
+D6 |  |  | FAILED tests/test_dod_stop_gate_mutants.py::test_c16_deadline_overrun_fails_open | git-status:        0
+D7 |  |  | FAILED tests/test_dod_stop_gate.py::test_c5_non_code_edits_allow_and_notebook_path_is_read | git-status:        0
+D8 |  | >       assert code == 2 and "latest test run failed" in err | FAILED tests/test_dod_stop_gate.py::test_c17_failed_test_not_cleared_by_later_lint | git-status:        0
+D9 |  |  | FAILED tests/test_dod_stop_gate.py::test_c7_profile_gates_the_block - assert ... | git-status:        0
+D10 |  |  | FAILED tests/test_dod_stop_gate.py::test_c6_stop_hook_active_allows_once - as... | git-status:        0
+D11 |  |  |  | git-status:        0
+RD1 |  |  | FAILED tests/test_read_dedupe.py::test_hints_on_the_third_overlapping_read - ... | git-status:        0
+RD2 |  |  | FAILED tests/test_read_dedupe.py::test_a_write_clears_the_path - assert [4] =... | git-status:        0
+MB1 |  |  | FAILED tests/test_memory_budget_followups.py::test_line_boundary_199_200_201[200-False] | git-status:        0
+MB2 |  |  |  | git-status:        0
+MB3 |  |  |  | git-status:        0
+MB4 |  |  |  | git-status:        0
+MB5 |  |  | FAILED tests/test_memory_budget_hook.py::test_stop_nudges_only_on_growth - as... | git-status:        0
+MB6 |  |  |  | git-status:        0
+LD1 |  |  | FAILED tests/test_loop_detect.py::test_third_identical_call_advises - TypeErr... | git-status:        0
+LD2 |  |  | FAILED tests/test_loop_detect.py::test_state_bounded - AssertionError: assert... | git-status:        0
+LD3 |  |  | FAILED tests/test_loop_detect.py::test_advice_once_per_key - assert 4 == 1 | git-status:        0
+LD4 |  |  | FAILED tests/test_loop_detect.py::test_minimal_profile_silent - assert (0 == ... | git-status:        0
+LD5 |  |  |  | git-status:        0
+LD6 |  |  | FAILED tests/test_loop_detect.py::test_state_bounded - AssertionError: assert... | git-status:        0
+BC1 |  |  | FAILED tests/test_brief_contract_gate.py::test_standard_profile_silent_exit0 | git-status:        0
+BC2 |  |  | FAILED tests/test_brief_contract_gate.py::test_kit_command_briefs_pass_strict_gate | git-status:        0
+BC3 |  |  |  | git-status:        0
+BC4 |  |  | FAILED tests/test_brief_contract_gate.py::test_malformed_payload_exit2 - Asse... | git-status:        0
+BC5 |  |  |  | git-status:        0
+GH1 |  |  | FAILED tests/test_profiles.py::test_every_declaration_matches_the_hooks_own_guards | git-status:        0
+GH2 |  |  | FAILED tests/test_profiles.py::test_every_declaration_matches_the_hooks_own_guards | git-status:        0

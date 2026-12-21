@@ -1,0 +1,297 @@
+=== atomic write fsync lock
+REJECTIONS: 4 match(es) for 'atomic write fsync lock'
+
+  slug:       e2e-lane-a (round -1, CONDITIONAL 87)
+  brief:      .claude/knowledge/rejections/e2e-lane-a.md
+  session:    bfab483e-36df-43d1-86ab-269d6040db4c   prompt_version: unknown
+  trail:      87/CONDITIONAL
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    lock, write
+    - [MAJOR] Mutation-proof overclaim. `.claude/plans/plan-e2e-lane-a.md:145-159` states each mutant was applied and "the suite re-run", and concludes "no mutant flipped a test outside its declared set". That is f
+    - [MAJOR] Group F/G drop leaves the executor lock covered by NOTHING. `ExecutionLock` <redacted> is project-wide and real (confirmed: `fcntl.flock(LOCK_EX|LOCK_NB
+    - [MAJOR] E2E-34 declared ALREADY-COVERED but the hook's cross-project deny branch is untested. `plan-e2e-lane-a.md:80` cites `test_worktree_manager.py::TestIsolationProof` and `test_security.py`; those cover t
+
+LEDGER: no match - diagnose from scratch (and record the result on PASS).
+=== ci security bandit ceiling baseline
+REJECTIONS: 2 match(es) for 'ci security bandit ceiling baseline'
+
+  slug:       e2e-lane-a (round -1, CONDITIONAL 87)
+  brief:      .claude/knowledge/rejections/e2e-lane-a.md
+  session:    bfab483e-36df-43d1-86ab-269d6040db4c   prompt_version: unknown
+  trail:      87/CONDITIONAL
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    security
+    - [MAJOR] Mutation-proof overclaim. `.claude/plans/plan-e2e-lane-a.md:145-159` states each mutant was applied and "the suite re-run", and concludes "no mutant flipped a test outside its declared set". That is f
+    - [MAJOR] Group F/G drop leaves the executor lock covered by NOTHING. `ExecutionLock` <redacted> is project-wide and real (confirmed: `fcntl.flock(LOCK_EX|LOCK_NB
+    - [MAJOR] E2E-34 declared ALREADY-COVERED but the hook's cross-project deny branch is untested. `plan-e2e-lane-a.md:80` cites `test_worktree_manager.py::TestIsolationProof` and `test_security.py`; those cover t
+
+LEDGER: 3 match(es) for 'ci security bandit ceiling baseline'
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-69ea5048d47c.md
+  score:      3 (matched: ci)
+  signature:  I wrote new tests from remembered APIs after compaction: PreserveResult takes no kwargs, PreserveCase has dest not tmp, doctor failures print to stderr, and install.sh needs an explicit target when stdin is not a TTY.
+  root_cause: 
+  fix:        
+  files:      []
+  status:     open  origin: workflow  plan: -
+  date:       2026-09-23  verified: false
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-8e1ccdb77537.md
+G-040	New projects start clean (gates + SOLID shape)	Every new project gets lint, formatter, type check and CI from its first commit, all run by its test command. Code keeps SOLID shape: no module-level mutable state (use factories or classes with injected deps), split any source file over ~300 lines and any test file over 200 lines by job (shared test setup in a helpers folder), and put repeated checks in one helper. Lint enforces both line limits. Reviews and plans check all of this.
+=== doctor json install lock
+REJECTIONS: 9 match(es) for 'doctor json install lock'
+            2 of them record session: unknown -- brief-only, with no transcript to mine.
+
+  slug:       e2e-lane-a (round -1, CONDITIONAL 87)
+  brief:      .claude/knowledge/rejections/e2e-lane-a.md
+  session:    bfab483e-36df-43d1-86ab-269d6040db4c   prompt_version: unknown
+  trail:      87/CONDITIONAL
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    json, lock
+    - [MAJOR] Mutation-proof overclaim. `.claude/plans/plan-e2e-lane-a.md:145-159` states each mutant was applied and "the suite re-run", and concludes "no mutant flipped a test outside its declared set". That is f
+    - [MAJOR] Group F/G drop leaves the executor lock covered by NOTHING. `ExecutionLock` <redacted> is project-wide and real (confirmed: `fcntl.flock(LOCK_EX|LOCK_NB
+    - [MAJOR] E2E-34 declared ALREADY-COVERED but the hook's cross-project deny branch is untested. `plan-e2e-lane-a.md:80` cites `test_worktree_manager.py::TestIsolationProof` and `test_security.py`; those cover t
+LEDGER: 3 match(es) for 'doctor json install lock'
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-69ea5048d47c.md
+  score:      6 (matched: doctor, install)
+  signature:  I wrote new tests from remembered APIs after compaction: PreserveResult takes no kwargs, PreserveCase has dest not tmp, doctor failures print to stderr, and install.sh needs an explicit target when stdin is not a TTY.
+  root_cause: 
+  fix:        
+  files:      []
+  status:     open  origin: workflow  plan: -
+  date:       2026-09-23  verified: false
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-9bad6895be1e.md
+=== git stash rebase guard worktree
+REJECTIONS: 4 match(es) for 'git stash rebase guard worktree'
+            1 of them record session: unknown -- brief-only, with no transcript to mine.
+
+  slug:       security-guard-hardening (round 2, REVISE 86)
+  brief:      .claude/knowledge/rejections/security-guard-hardening.md
+  session:    09db359e-bb25-5206-9059-bcab5d67f0b8   prompt_version: 2b63721
+  trail:      85/REVISE -> 86/REVISE
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    git, guard
+    - [MAJOR] The backtracking test cannot fail for the new git rows. It is the plan's only stated mitigation for catastrophic backtracking (Risk assessment). The inputs `"git " + "a " * 50000` and `"find " + "x" *
+    - [MINOR] The end-to-end test says to copy the payload shape from `tests/test_security_hooks.py`. That file has no `command-guard`, `subprocess` or `ECC_HOOK_PROFILE` references (grep returned none). The file t
+    - digest-978e86be7768c8ce
+LEDGER: 2 match(es) for 'git stash rebase guard worktree'
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-beb86d4740b8.md
+  score:      3 (matched: guard)
+  signature:  I assumed the guard denials meant the CLI never read config.json; it did, but cwd-relative, and my first probes passed only because this repo exports the minimal hook profile.
+  root_cause: 
+  fix:        
+  files:      []
+  status:     open  origin: workflow  plan: -
+  date:       2026-09-19  verified: false
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-4e2c41055d84.md
+=== hook wiring fail closed registry
+REJECTIONS: 15 match(es) for 'hook wiring fail closed registry'
+            9 of them record session: unknown -- brief-only, with no transcript to mine.
+
+  slug:       agent-memory-learning (round 2, REVISE 81)
+  brief:      .claude/knowledge/rejections/agent-memory-learning.md
+  session:    ae05f7f4-0be8-454d-9a3d-f5868dc6cc94   prompt_version: aebd260
+  trail:      82/REVISE -> 81/REVISE
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    closed, hook, registry
+    - [CRITICAL] session-start.sh op splits the helper invocation across two lines so gen-docs.py _is_helper_module() does not classify session-memory-context.py as a helper; HOOK_GLOBS includes *.py so the hook count
+    - [CRITICAL] tests/test_reflection_ledger.py TestReceiptToLedgerBridge methods take (self, tmp_path, monkeypatch) but call ref.bridge_receipt_to_ledger; ref is a fixture -> AttributeError; the sanitizer proof neve
+    - [MAJOR] Two contradictory measured totals (16,198 chars in the research note vs 13,759 in plan + CHANGELOG). Fix: one number, labelled.
+LEDGER: 5 match(es) for 'hook wiring fail closed registry'
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-f25d917a5b0b.md
+  score:      6 (matched: fail, hook)
+  signature:  the previous session filed the audit hook parse failures as test-suite noise; they were a live defect on every Bash call
+  root_cause: 
+  fix:        
+  files:      []
+  status:     open  origin: workflow  plan: -
+  date:       2026-09-17  verified: false
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-69ea5048d47c.md
+=== memory budget context floor
+REJECTIONS: 1 match(es) for 'memory budget context floor'
+
+  slug:       agent-memory-learning (round 2, REVISE 81)
+  brief:      .claude/knowledge/rejections/agent-memory-learning.md
+  session:    ae05f7f4-0be8-454d-9a3d-f5868dc6cc94   prompt_version: aebd260
+  trail:      82/REVISE -> 81/REVISE
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    context, memory
+    - [CRITICAL] session-start.sh op splits the helper invocation across two lines so gen-docs.py _is_helper_module() does not classify session-memory-context.py as a helper; HOOK_GLOBS includes *.py so the hook count
+    - [CRITICAL] tests/test_reflection_ledger.py TestReceiptToLedgerBridge methods take (self, tmp_path, monkeypatch) but call ref.bridge_receipt_to_ledger; ref is a fixture -> AttributeError; the sanitizer proof neve
+    - [MAJOR] Two contradictory measured totals (16,198 chars in the research note vs 13,759 in plan + CHANGELOG). Fix: one number, labelled.
+
+LEDGER: no match - diagnose from scratch (and record the result on PASS).
+=== test skip flake rerun
+REJECTIONS: 17 match(es) for 'test skip flake rerun'
+            10 of them record session: unknown -- brief-only, with no transcript to mine.
+
+  slug:       agent-memory-learning (round 2, REVISE 81)
+  brief:      .claude/knowledge/rejections/agent-memory-learning.md
+  session:    ae05f7f4-0be8-454d-9a3d-f5868dc6cc94   prompt_version: aebd260
+  trail:      82/REVISE -> 81/REVISE
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    test
+    - [CRITICAL] session-start.sh op splits the helper invocation across two lines so gen-docs.py _is_helper_module() does not classify session-memory-context.py as a helper; HOOK_GLOBS includes *.py so the hook count
+    - [CRITICAL] tests/test_reflection_ledger.py TestReceiptToLedgerBridge methods take (self, tmp_path, monkeypatch) but call ref.bridge_receipt_to_ledger; ref is a fixture -> AttributeError; the sanitizer proof neve
+    - [MAJOR] Two contradictory measured totals (16,198 chars in the research note vs 13,759 in plan + CHANGELOG). Fix: one number, labelled.
+LEDGER: 4 match(es) for 'test skip flake rerun'
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-69ea5048d47c.md
+  score:      3 (matched: test)
+  signature:  I wrote new tests from remembered APIs after compaction: PreserveResult takes no kwargs, PreserveCase has dest not tmp, doctor failures print to stderr, and install.sh needs an explicit target when stdin is not a TTY.
+  root_cause: 
+  fix:        
+  files:      []
+  status:     open  origin: workflow  plan: -
+  date:       2026-09-23  verified: false
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-f25d917a5b0b.md
+G-034	Games tests run in the Pro desktop app, background, in parallel	In games, every test, suite and e2e (including before filing a merge) runs in the native Godot desktop app build on the MacBook Pro; many test runs may run at once in separate sessions; every run is in the background (headless or a window never brought to the front), never opening or taking focus in the foreground.
+=== failure classify environment flake
+REJECTIONS: 7 match(es) for 'failure classify environment flake'
+            6 of them record session: unknown -- brief-only, with no transcript to mine.
+
+  slug:       retro2-classify (round 2, REVISE 75)
+  brief:      .claude/knowledge/rejections/retro2-classify.md
+  session:    unknown   prompt_version: 967b2ea
+  trail:      60/REJECTED -> 75/REVISE
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    classify, failure
+    - [MAJOR] heldout MANIFEST pins a stale plan_sha256 for plan-fleet-skill-enhancement.md after a concurrent workstream moved it; applying heldout yields 5 failures in tests/test_heldout_set.py. Fix: run heldout-
+    - [MINOR] SESSION_ID_SHAPE is duplicated as two literals (reflection.py, review-record.py) with no test pinning them equal.
+
+LEDGER: 2 match(es) for 'failure classify environment flake'
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-69ea5048d47c.md
+  score:      3 (matched: failure)
+  signature:  I wrote new tests from remembered APIs after compaction: PreserveResult takes no kwargs, PreserveCase has dest not tmp, doctor failures print to stderr, and install.sh needs an explicit target when stdin is not a TTY.
+  root_cause: 
+  fix:        
+  files:      []
+  status:     open  origin: workflow  plan: -
+  date:       2026-09-23  verified: false
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-f25d917a5b0b.md
+=== eval preregistration ab
+REJECTIONS: 2 match(es) for 'eval preregistration ab'
+            1 of them record session: unknown -- brief-only, with no transcript to mine.
+
+  slug:       e2e-pipeline-test-task (round -1, CONDITIONAL 86)
+  brief:      .claude/knowledge/rejections/e2e-pipeline-test-task.md
+  session:    bfab483e-36df-43d1-86ab-269d6040db4c   prompt_version: unknown
+  trail:      86/CONDITIONAL
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    eval
+    - [MAJOR] Lane-count arithmetic does not reconcile with the case-by-case (A)/(B) markings. Footer claims "33 LANE A · 7 LANE B" (ops.json content, "Totals" line near end of the file body), but only E2E-04, E2E-
+    - [MAJOR] Acceptance Criteria's "Mutation proof, one per group" claim (ops.json content, Acceptance Criteria section) enumerates proofs for only 4 of the 9 groups (C, F, B, H) despite asserting one per group. G
+    - [MINOR] No explicit case exercises the full CONDITIONAL -&gt; revise -&gt; re-approve -&gt; execute cycle (the "revision confirmation" gap in the WS-6 task brief). E2E-06 (digest drift) and E2E-07 (CONDITIONA
+LEDGER: 5 match(es) for 'eval preregistration ab'
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/research-cache-citations-unverified.md
+  score:      3 (matched: ab)
+  signature:  a .ai/ doc cites a research cache that was never committed; the replacement cache carried fabricated citations
+  root_cause: 
+  fix:        
+  files:      []
+  status:     open  origin: workflow  plan: -
+  date:       2026-09-17  verified: false
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-69ea5048d47c.md
+=== project map index
+REJECTIONS: 2 match(es) for 'project map index'
+
+  slug:       e2e-lane-a (round -1, CONDITIONAL 87)
+  brief:      .claude/knowledge/rejections/e2e-lane-a.md
+  session:    bfab483e-36df-43d1-86ab-269d6040db4c   prompt_version: unknown
+  trail:      87/CONDITIONAL
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    project
+    - [MAJOR] Mutation-proof overclaim. `.claude/plans/plan-e2e-lane-a.md:145-159` states each mutant was applied and "the suite re-run", and concludes "no mutant flipped a test outside its declared set". That is f
+    - [MAJOR] Group F/G drop leaves the executor lock covered by NOTHING. `ExecutionLock` <redacted> is project-wide and real (confirmed: `fcntl.flock(LOCK_EX|LOCK_NB
+    - [MAJOR] E2E-34 declared ALREADY-COVERED but the hook's cross-project deny branch is untested. `plan-e2e-lane-a.md:80` cites `test_worktree_manager.py::TestIsolationProof` and `test_security.py`; those cover t
+
+LEDGER: no match - diagnose from scratch (and record the result on PASS).
+=== test depth risk tier
+REJECTIONS: 17 match(es) for 'test depth risk tier'
+            10 of them record session: unknown -- brief-only, with no transcript to mine.
+
+  slug:       e2e-pipeline-test-task (round -1, CONDITIONAL 86)
+  brief:      .claude/knowledge/rejections/e2e-pipeline-test-task.md
+  session:    bfab483e-36df-43d1-86ab-269d6040db4c   prompt_version: unknown
+  trail:      86/CONDITIONAL
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    risk, test
+    - [MAJOR] Lane-count arithmetic does not reconcile with the case-by-case (A)/(B) markings. Footer claims "33 LANE A · 7 LANE B" (ops.json content, "Totals" line near end of the file body), but only E2E-04, E2E-
+    - [MAJOR] Acceptance Criteria's "Mutation proof, one per group" claim (ops.json content, Acceptance Criteria section) enumerates proofs for only 4 of the 9 groups (C, F, B, H) despite asserting one per group. G
+    - [MINOR] No explicit case exercises the full CONDITIONAL -&gt; revise -&gt; re-approve -&gt; execute cycle (the "revision confirmation" gap in the WS-6 task brief). E2E-06 (digest drift) and E2E-07 (CONDITIONA
+LEDGER: 4 match(es) for 'test depth risk tier'
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-69ea5048d47c.md
+  score:      3 (matched: test)
+  signature:  I wrote new tests from remembered APIs after compaction: PreserveResult takes no kwargs, PreserveCase has dest not tmp, doctor failures print to stderr, and install.sh needs an explicit target when stdin is not a TTY.
+  root_cause: 
+  fix:        
+  files:      []
+  status:     open  origin: workflow  plan: -
+  date:       2026-09-23  verified: false
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-f25d917a5b0b.md
+G-034	Games tests run in the Pro desktop app, background, in parallel	In games, every test, suite and e2e (including before filing a merge) runs in the native Godot desktop app build on the MacBook Pro; many test runs may run at once in separate sessions; every run is in the background (headless or a window never brought to the front), never opening or taking focus in the foreground.
+=== PATH login shell desktop
+REJECTIONS: 7 match(es) for 'PATH login shell desktop'
+            2 of them record session: unknown -- brief-only, with no transcript to mine.
+
+  slug:       agent-memory-learning (round 2, REVISE 81)
+  brief:      .claude/knowledge/rejections/agent-memory-learning.md
+  session:    ae05f7f4-0be8-454d-9a3d-f5868dc6cc94   prompt_version: aebd260
+  trail:      82/REVISE -> 81/REVISE
+  ODC:        defect_type=(unclassified) trigger=(unclassified)
+  matched:    path
+    - [CRITICAL] session-start.sh op splits the helper invocation across two lines so gen-docs.py _is_helper_module() does not classify session-memory-context.py as a helper; HOOK_GLOBS includes *.py so the hook count
+    - [CRITICAL] tests/test_reflection_ledger.py TestReceiptToLedgerBridge methods take (self, tmp_path, monkeypatch) but call ref.bridge_receipt_to_ledger; ref is a fixture -> AttributeError; the sanitizer proof neve
+    - [MAJOR] Two contradictory measured totals (16,198 chars in the research note vs 13,759 in plan + CHANGELOG). Fix: one number, labelled.
+LEDGER: 1 match(es) for 'PATH login shell desktop'
+
+  entry:      /Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/knowledge/issues/reflection-4e2c41055d84.md
+  score:      1 (matched: path)
+  signature:  assumed subprocess.run inherited the parent env
+  root_cause: 
+  fix:        
+  files:      []
+  status:     wontfix  origin: workflow  plan: -
+  date:       2026-09-12  verified: false
+
+Report the known root cause/fix above; re-diagnose only if the evidence contradicts it.
+G-034	Games tests run in the Pro desktop app, background, in parallel	In games, every test, suite and e2e (including before filing a merge) runs in the native Godot desktop app build on the MacBook Pro; many test runs may run at once in separate sessions; every run is in the background (headless or a window never brought to the front), never opening or taking focus in the foreground.
+
+##### ck decide match (main session, 2026-12-13 session 3)
+=== atomic write fsync lock fleet-sync
+=== ci security bandit ceiling baseline
+G-040	New projects start clean (gates + SOLID shape)	Every new project gets lint, formatter, type check and CI from its first commit, all run by its test command. Code keeps SOLID shape: no module-level mutable state (use factories or classes with injected deps), split any source file over ~300 lines and any test file over 200 lines by job (shared test setup in a helpers folder), and put repeated checks in one helper. Lint enforces both line limits. Reviews and plans check all of this.
+=== doctor json install lock staging
+=== git stash rebase branch delete guard
+G-003	Never delete files not in main	Never delete files that are not merged into main (unmerged work).
+=== hook wiring fail closed registry
+=== memory budget MEMORY.md ratchet
+=== test skip flake rerun quarantine
+G-034	Games tests run in the Pro desktop app, background, in parallel	In games, every test, suite and e2e (including before filing a merge) runs in the native Godot desktop app build on the MacBook Pro; many test runs may run at once in separate sessions; every run is in the background (headless or a window never brought to the front), never opening or taking focus in the foreground.
+=== failure classifier environment flake fix loop
+=== eval preregistration run-evals
+=== project map index
+=== test depth risk tier skill
+G-034	Games tests run in the Pro desktop app, background, in parallel	In games, every test, suite and e2e (including before filing a merge) runs in the native Godot desktop app build on the MacBook Pro; many test runs may run at once in separate sessions; every run is in the background (headless or a window never brought to the front), never opening or taking focus in the foreground.
+=== PATH login shell desktop tmux
+G-034	Games tests run in the Pro desktop app, background, in parallel	In games, every test, suite and e2e (including before filing a merge) runs in the native Godot desktop app build on the MacBook Pro; many test runs may run at once in separate sessions; every run is in the background (headless or a window never brought to the front), never opening or taking focus in the foreground.
+
+## P7 (appended 2026-12-13 session 5)
+
+##### P7 rerun (session 4, main session) ck decide match
+=== ck decide match: tri-state unmeasured test outcome skipped tests
+=== ck decide match: flake quarantine rerun triage
+=== ck decide match: test result integrity

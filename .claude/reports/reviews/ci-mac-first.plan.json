@@ -1,0 +1,44 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-fast-guards/.claude/plans/plan-ci-mac-first.md",
+  "plan_sha256": "5755c17bfb5fc1a75de76094ae48547e38442dc7b02a0ff7552940c556091b12",
+  "files": [
+    ".github/workflows/ci.yml",
+    "tests/test_ci_parallel_suite.py",
+    ".ai/ARCHITECTURE.md",
+    ".ai/DEPENDENCIES.md",
+    ".ai/CODING_STANDARDS.md",
+    ".ai/TESTING_GUIDE.md",
+    "CHANGELOG.md",
+    ".claude/plans/plan-ci-mac-first.md",
+    ".claude/plans/INDEX.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The in-job comment in `test` must avoid the word \"ubuntu\", or the new `runs-on` assertion will fail on it.",
+    "[MINOR] Risks line 140 attributes to the owner a request they did not make (no Linux at all). Reword it. The owner decision stays open until merge, and the PR must state it first."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T07:52:54Z",
+  "rounds": [
+    {
+      "score": 86,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] \"Open owner decisions: none\" hides that the owner asked for no Linux and the plan keeps the Linux coverage job plus six Linux jobs with no Windows job. Surface it as an owner decision with options.",
+        "[MINOR] A split that yields no files leaves FILES empty and pytest runs the whole folder (fails open). Add a test -n guard.",
+        "[MINOR] Matrix claims in .ai/CODING_STANDARDS.md:5, .ai/TESTING_GUIDE.md:3 and CHANGELOG.md:120 are not in Files or Step 3.",
+        "[MINOR] Risks omit the lost ubuntu-24.04 leg and the untested Python 3.9 floor on pull requests.",
+        "[MINOR] The _job regex in test_ci_job_layout breaks on a 2-space comment line ending in a colon."
+      ],
+      "recorded_utc": "2026-12-14T07:51:42Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

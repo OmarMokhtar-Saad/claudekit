@@ -1,0 +1,52 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-dod-stop/.claude/plans/plan-ce-dod-stop-checks.md",
+  "plan_sha256": "cfd8487600d817e6d6d24c9045de891571df67d213183d92d592fba8f241b4c8",
+  "files": [
+    ".claude/plans/plan-ce-dod-stop-checks.md",
+    ".claude/hooks/dod-stop-gate.py",
+    ".claude/hooks/dod_checks.py",
+    ".claude/hooks/dod_cmd.py",
+    ".claude/hooks/README.md",
+    "tests/_dod_stop_fixtures.py",
+    "tests/test_dod_stop_gate_config.py",
+    "tests/test_hook_inventory.py",
+    "tests/test_dod_stop_gate.py",
+    "tests/test_dod_stop_gate_review.py",
+    "tests/test_dod_stop_gate_delivery.py",
+    "tests/test_dod_stop_gate_aggregate.py",
+    "tests/test_dod_stop_gate_learning.py",
+    "changelog.d/ce-dod-stop-checks.md",
+    ".ai/BACKLOG.md",
+    ".ai/SESSION_STATE.md",
+    ".ai/CHANGELOG_AI.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 3 does not say that the existing mutant anchors must survive the `decide` restructure. Each anchor must stay exactly once in the gate, because `mutant_hook` asserts `src.count(old)==1` (tests/_do",
+    "[MINOR] `AGENT_TOOLS` is defined twice, in dod_checks.py (new) and dod-stop-gate.py:33. Add a \"keep in sync\" comment, or have the gate import it. Mutant D2 (test_dod_stop_gate_mutants_audit.py:6) still needs ",
+    "[MINOR] I could not verify the \"exit-0 stderr is invisible, `systemMessage` on stdout is shown\" claim against the hooks docs. I have no web tool here. It matches repo precedent: tests/test_context_budget_gate"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-16T15:40:15Z",
+  "rounds": [
+    {
+      "score": 86,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] Exit-0 stderr visibility is unresolved, and the default warn mode may be invisible. Resolve it from the official docs and emit warns via JSON systemMessage on stdout, or switch to block-once.",
+        "[MINOR] Stale status header (draft v1, UNVERIFIED) at plan line 10.",
+        "[MINOR] Hot-context downgrade drops the new warns, and no test pins it.",
+        "[MINOR] There is no slow or raising reflection loader fail-open test.",
+        "[MINOR] No comment explains why REVIEW_AGENTS differs from VERIFIER_AGENTS."
+      ],
+      "recorded_utc": "2026-12-16T15:30:09Z",
+      "verdict_origin": "rubric"
+    }
+  ],
+  "round": 2
+}

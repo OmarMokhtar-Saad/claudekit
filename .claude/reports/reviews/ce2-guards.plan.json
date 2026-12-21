@@ -1,0 +1,36 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce2-guards/.claude/plans/plan-ce2-guards.md",
+  "plan_sha256": "4b2dbfedba511b3f9be28a4a240ad7975693860f5a91f24160279d4613551941",
+  "files": [
+    "src/claudekit/security/git_checks.py",
+    "tests/test_git_checks_header.py",
+    ".claude/hooks/git_state_victims.py",
+    ".claude/hooks/git_state_refs.py",
+    ".claude/hooks/git_state.py",
+    ".claude/hooks/concurrency-guard.py",
+    "tests/test_git_state_update_ref_move.py",
+    "tests/test_git_state_remote_delete.py",
+    "tests/test_concurrency_guard_history_erase.py",
+    "tests/test_git_state_refs.py",
+    "tests/test_git_state_refs_bypass.py",
+    ".ai/CONCURRENCY.md",
+    "changelog.d/fix-ce2-guards.md",
+    "Affected: 13"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "asserted",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] `branch_move_loses` / `only_on_remote_branch` run `rev-list` without a trailing `--`; a revision name that is also a file in cwd (e.g. a file named `main`) makes git fail with \"ambiguous argument\", wh",
+    "[MINOR] `_ref_write_probe` lambda `(names and X) or Y` has type `Union[Sequence[str], bool]` against `Callable[[str], bool]`; mypy may reject it \u2014 Location: Step 2c, `_ref_write_probe` \u2014 Fix: use `(bool(names",
+    "[MINOR] The C2 residual list leaves out `git push --prune <remote>` and `git push --mirror`, which delete remote branches with no `:X`/`--delete` spelling \u2014 Location: \"Why C3 and C4 are text-only\" residuals /",
+    "[MINOR] `git filter-repo` (separate tool, erases history and has no backup) is not named as a residual next to `filter-branch -f` \u2014 Location: Step 2 residuals \u2014 Fix: add one line to the CONCURRENCY.md residua"
+  ],
+  "reviewer_model": "opus",
+  "model_source": "asserted",
+  "recorded_utc": "2026-12-16T09:52:43Z",
+  "rounds": [],
+  "round": 1
+}

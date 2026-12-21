@@ -1,0 +1,28 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-dod-require-pass/.claude/plans/plan-ce-dod-require-pass.md",
+  "plan_sha256": "cf1438f3f118f7d9e2a8dd88ca73326af507f8b9e24b1d6c279a58738697c548",
+  "files": [
+    ".claude/hooks/dod-stop-gate.py",
+    "tests/test_dod_stop_gate.py",
+    "tests/test_dod_stop_gate_mutants.py",
+    ".claude/hooks/README.md",
+    "changelog.d/ce-dod-require-pass.md",
+    "Affected: 5"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Plan line 29 contradicts line 13 on whether the prior-rejection searches ran; reconcile or delete line 29.",
+    "[MINOR] Test-first order in _receipt_kind is pinned only by case C23, with no dedicated mutant; acceptable.",
+    "[MINOR] Plan line 124: a composite command that fails in its lint half is reported as a failed test; this affects the message only and is accepted.",
+    "[MINOR] Plan line 90: confirm the changelog fragment header matches the existing changelog.d/ce-dod-stop.md format."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T17:50:25Z",
+  "rounds": [],
+  "round": 1
+}

@@ -1,0 +1,56 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-queue-s10-runner/.claude/plans/plan-queue-s10-runner.md",
+  "plan_sha256": "d9bbad41df919f7662219ccdc4ec931c9477d46883b7e0d2620c4bbadbea3052",
+  "files": [
+    "src/claudekit/queue/runner_args.py",
+    "src/claudekit/queue/runner_config.py",
+    "src/claudekit/queue/runner_log.py",
+    "src/claudekit/queue/lock.py",
+    "src/claudekit/queue/runner_git.py",
+    "src/claudekit/queue/runner_work.py",
+    "src/claudekit/queue/runner_status.py",
+    "src/claudekit/queue/runner.py",
+    "src/claudekit/cli/queue/runner.py",
+    "src/claudekit/cli/queue/__init__.py",
+    "docs/queue-flow/INSTALL.md",
+    "tests/queue_flow/helpers/runner_fakes.py",
+    "tests/queue_flow/test_runner_args.py",
+    "tests/queue_flow/test_lock.py",
+    "tests/queue_flow/test_lock_race.py",
+    "tests/queue_flow/test_runner_start.py",
+    "tests/queue_flow/test_runner_ops.py",
+    "tests/queue_flow/test_runner_cancel.py",
+    "tests/queue_flow/test_runner_work.py",
+    "tests/queue_flow/test_runner_cli.py",
+    "tests/queue_flow/test_runner_exec.py",
+    "changelog.d/queue-s10-runner.md"
+  ],
+  "score": 94,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Not verified by execution: the plan's new tests, and that all 22 Files entries are used by steps, were only read, not run or counted."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-20T08:09:39Z",
+  "rounds": [
+    {
+      "score": 91,
+      "decision": "APPROVED",
+      "findings": [
+        "[MINOR] runner_args step 2 (:97) uses a strict `raw.encode()` for the 4096-byte check; a surrogateescape byte raises, giving exit 1 instead of 2. Check characters, or ASCII first, add a test, add a catch-all.",
+        "[MINOR] :99 relies on S1 `is_sha40` (`$` anchor) behind a pre-filter; use a local `fullmatch`.",
+        "[MINOR] :167 `cancel` SIGTERMs a lease pid with no liveness or identity check, so a recycled pid could kill an unrelated process.",
+        "[MINOR] :302 the Verify self-test may run a global `ck`, not the worktree code.",
+        "[MINOR] :45 and :332 the agreed-rules section says `ck decide match` was not run; it was (G-034 only, not relevant)."
+      ],
+      "recorded_utc": "2026-12-20T07:57:42Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

@@ -1,0 +1,28 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-find-regex/.claude/plans/plan-validator-linear-patterns.md",
+  "plan_sha256": "8ede3ffddaf430ee1069be954896209f19d34b057f6c6b3f3c02b2f322d5350c",
+  "files": [
+    "src/claudekit/security/command_validator.py",
+    "tests/test_validator_linear_patterns.py",
+    "tests/test_security_hardening.py",
+    "CHANGELOG.md",
+    ".claude/plans/plan-validator-linear-patterns.md",
+    ".claude/plans/INDEX.md"
+  ],
+  "score": 91,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 2 describes several rows in prose (\"the row's current tail from `[^;&|]*` on\", \"the current body group\", \"the current lookahead\"). The prototype that was fuzzed lives outside the repo, so the imp",
+    "[MINOR] The linear test is to cover all 36 rows \"and units made of each row's keywords\", but the plan says nothing about where the per-row keyword table comes from. It must also fit in the 200-line limit next",
+    "[MINOR] The linear test runs best-of-3 on unchanged `{0,500}` rows (git config, docker) at n=500. Their cost per start is high, so CPU time could be large. The plan's own claim of more than 2x headroom is unt",
+    "[MINOR] G-040 asks for source files over about 300 lines to be split. command_validator.py is 718 lines and this plan adds to it. The plan acknowledges this and defers the split, and pyproject has no lint rul"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T04:59:20Z",
+  "rounds": [],
+  "round": 1
+}

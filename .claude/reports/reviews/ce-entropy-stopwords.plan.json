@@ -1,0 +1,51 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-entropy-secret/.claude/plans/plan-ce-entropy-stopwords.md",
+  "plan_sha256": "07f3b809029553b5f20c8751cf2a2703e1b894a99732eff08d162f3a46d1048b",
+  "files": [
+    "src/claudekit/security/entropy.py",
+    "src/claudekit/security/_entropy_stopwords.py",
+    "tests/test_entropy_stopwords.py",
+    "changelog.d/ce-entropy-secret.md",
+    "THIRD-PARTY-LICENSES.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 4 MIT row wording suggests four columns, but the table is `File | Upstream chain`. Put licence and copyright in the second cell, as at THIRD-PARTY-LICENSES.md:44."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T16:56:10Z",
+  "rounds": [
+    {
+      "score": 84,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] The plan has no `## Agreed rules checked` section. The text sits in a bold paragraph inside Phase 0 and says `ck decide match` was NOT run (UNVERIFIED). The reviewer rules make a missing section, or a",
+        "[MAJOR] The recall test is borderline, and the pre-decided fallback may not rescue it. I estimated by hand, not by execution. Roughly 200 of the vendored words are 3-4 characters, plus about 400 five-characte",
+        "[MINOR] Unrun-claim mutant (d) in `test_mutant_stopword_check_binds` (\"a mutant that makes the helper always True\") has no stated mechanism. The monkeypatch target is not spelled out the way (b) and (c) are. ",
+        "[MINOR] Several load-bearing facts are marked UNVERIFIED and left for implementation. These are the gitleaks version/commit, the upstream copyright line, the whitespace-free entries, and whether the PR #155 x",
+        "[MINOR] The `THIRD-PARTY-LICENSES.md` MIT table has a \"File | Upstream chain\" header with two columns. The planned row has more fields (rule, terms, copyright). \u2014 Location: Step 4 \u2014 Fix: Fold the extra fields"
+      ],
+      "recorded_utc": "2026-12-14T16:50:54Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    },
+    {
+      "score": 88,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] Mutant (b) patches `entropy._STOPWORDS`, but `_has_stopword` reads the precomputed `_SHORT_STOPWORDS` and `_LONG_STOPWORDS`, so the patch has no effect and the mutant test fails on a correct implement",
+        "[MINOR] The short-word-inside-random-key test value should assert that it contains no long stopword.",
+        "[MINOR] Step 4 MIT table column fix is not visible in the delta, so it could not be confirmed."
+      ],
+      "recorded_utc": "2026-12-14T16:54:59Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 3
+}

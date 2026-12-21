@@ -1,0 +1,52 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-heredoc-ask/.claude/plans/plan-ce-heredoc-ask.md",
+  "plan_sha256": "99fe0d5286d28e06f8abb40aad288518b8faab37359e54391a185219c19d7bd8",
+  "files": [
+    ".claude/plans/plan-ce-heredoc-ask.md",
+    "src/claudekit/security/heredoc.py",
+    "src/claudekit/security/heredoc_ask.py",
+    "src/claudekit/security/command_validator.py",
+    "tests/validator_helpers/ce_heredoc_cases.py",
+    "tests/test_validator_ce_heredoc.py",
+    "tests/test_validator_ce_heredoc_mutation.py",
+    "tests/validator_tree_helpers.py",
+    "tests/test_validator_split.py",
+    "tests/validator_helpers/heredoc_ask_cases.py",
+    "tests/test_validator_heredoc_ask.py",
+    "changelog.d/heredoc-ask-tier.md",
+    ".ai/BACKLOG.md",
+    ".ai/CHANGELOG_AI.md",
+    ".ai/SESSION_STATE.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 2 rule 3 uses `re.split(r\"[;&|]\", s, 1)` with a positional maxsplit. Python 3.13 deprecates that form, and it fails if pytest runs with warnings as errors. Write `maxsplit=1`.",
+    "[MINOR] The claim that `tests/test_validator_loaders.py:82-88` is fixed by the same `_CANDIDATES` edit is not checked (budget). `validator_tree_helpers.py:11-13` does derive `VALIDATOR_MODULES` from `_CANDIDA",
+    "[MINOR] The prototype `/private/tmp/claude-501/s/731974076687/proto_ask.py`, which is the source of the literal row verdicts, was not re-run. The implementer's Step 5 run is the check."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-16T15:35:51Z",
+  "rounds": [
+    {
+      "score": 72,
+      "decision": "REVISE",
+      "findings": [
+        "[CRITICAL] tests/validator_tree_helpers.py:11-12 _CANDIDATES lacks heredoc_ask.py; mutated_validator copies only listed files, so every mutation test ImportErrors. Add file + step; grep all sibling lists (check-",
+        "[MAJOR] test_validator_ce_heredoc_mutation.py:72 asserts H09 unsafe flips R->A under M2; rule 1 keeps H09 R. Restrict rule or edit assertion; add file to Files.",
+        "[MAJOR] M1_ALLOW_ROWS is used (mutation.py:8,57); make keep definite; check _baseline keeps R rows.",
+        "[MAJOR] Rule 3 regex unspecified; rows for `cat <<'A' <<'B' | bash` and `cat <<'EOF' > f | bash`.",
+        "[MINOR] Agreed rules section stale; paste rule-id result.",
+        "[MINOR] UNVERIFIED vendor list / check-validator-vs-bash.py; resolve in Step 0.",
+        "[MINOR] noqa F401 unneeded."
+      ],
+      "recorded_utc": "2026-12-16T15:30:13Z",
+      "verdict_origin": "rubric"
+    }
+  ],
+  "round": 2
+}

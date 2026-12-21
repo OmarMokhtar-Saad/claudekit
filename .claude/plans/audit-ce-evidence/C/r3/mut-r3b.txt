@@ -1,0 +1,15 @@
+H1-hr-version-newer | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  22 passed in 2.52s  | died: NONE
+H2-hr-max-items | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  22 passed in 1.99s  | died: NONE
+H3-hr-pending-cap | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  22 passed in 2.31s  | died: NONE
+H4-hr-rename-arrow | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  22 passed in 1.53s  | died: NONE
+H5-hr-invalid-writes | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  2 failed, 20 passed in 1.15s  | died: FAILED tests/test_handoff_receipt.py::test_invalid_write_leaves_nothing;FAILED tests/test_handoff_receipt.py::test_cli_rejects_bad_status_and_invalid_file;
+IC1-fence | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  2 failed, 5 passed in 1.46s  | died: FAILED tests/test_instruction_conflicts.py::test_prohibitions_and_fences_are_not_flagged;FAILED tests/test_instruction_conflicts.py::test_repo_corpus_is_clean_after_reviewed_allow_list;
+IC2-allow-text | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  1 failed, 6 passed in 1.78s  | died: FAILED tests/test_instruction_conflicts.py::test_allow_list_waives_only_exact_path_rule_and_text;
+IC3-allow-path | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  1 failed, 6 passed in 1.42s  | died: FAILED tests/test_instruction_conflicts.py::test_allow_list_waives_only_exact_path_rule_and_text;
+FS1-count-ambig | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  123 passed in 12.25s  | died: NONE
+FS2-already-current | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  123 passed in 11.23s  | died: NONE
+FS3-bool-window | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  1 failed, 122 passed in 10.81s  | died: FAILED tests/test_fleet_sync_autocompact.py::test_read_rejects_non_integers;
+FS4-crlf | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  123 passed in 10.24s  | died: NONE
+SS1-head3 | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  14 passed in 9.00s  | died: NONE
+SS2-scanner-gate | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  14 passed in 5.49s  | died: NONE
+CL1-nameRE | import=fresh/src/claudekit/__init__.py | rootdir: fresh |  4 failed, 39 passed in 2.63s  | died: FAILED tests/test_changelog_check.py::test_bad_entry_fails_and_is_named[Foo.md];FAILED tests/test_changelog_check.py::test_bad_entry_fails_and_is_named[notes.txt];FAILED tests/test_changelog_check.py::test_bad_entry_fails_and_is_named[.gitkeep];

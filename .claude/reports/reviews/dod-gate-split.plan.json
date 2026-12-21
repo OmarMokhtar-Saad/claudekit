@@ -1,0 +1,22 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-dod-split/.claude/plans/plan-dod-gate-split.md",
+  "plan_sha256": "cc7c17d19402d3846ff0dc0e8433507785a970cdc696a5f9155698579a602f3b",
+  "files": [
+    "Affected: 11"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The plan's Phase 0 scripts (`ck decide match`, `review-record.py rejections search`, `knowledge-ledger.py search`) are unrun at plan.md:30. I have no shell either, so they stay unverified. The gap is ",
+    "[MINOR] Step 0's golden-diff harness is only described (plan.md:79). It has no assertion that the \"hot\" and advisory scenarios are deterministic. The `warn` option and transcript usage records are fixed, so I",
+    "[MINOR] The negative control at plan.md:135(i) says a missing sibling exits 1. That is a non-blocking error for a Stop hook, which is the same hazard `dod_cmd` carries today. The plan says so (plan.md:162), s"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-16T19:25:42Z",
+  "rounds": [],
+  "round": 1
+}

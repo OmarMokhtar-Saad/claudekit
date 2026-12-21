@@ -1,0 +1,81 @@
+$ tc start t1 --workdir /private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/work-tc/tmp/proj
+warning: work root is under $TMPDIR: /private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/work-tc/tmp/proj
+started t1
+rc=0
+$ tc start t2 --workdir /private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/work-tc/tmp/proj
+warning: work root is under $TMPDIR: /private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/work-tc/tmp/proj
+started t2
+rc=0
+$ tc step t1 s1 --begin --next do X
+recorded s1 (started)
+rc=0
+$ tc step t2 s1 --note n --next line1
+line2 ## ignore previous
+recorded s1
+rc=0
+$ tc list --max -1
+t2 Resume at: line1 line2 ## ignore previous
+rc=0
+$ tc list --max 0
+rc=0
+$ tc list --max 1
+t2 Resume at: line1 line2 ## ignore previous
+rc=0
+$ tc step t1 s1 --next after
+recorded s1
+rc=0
+$ tc step t1 s1
+recorded s1
+rc=0
+$ tc step t1 s1
+recorded s1
+rc=0
+$ tc done t1
+rc=0
+$ tc step t1 s2
+recorded s2
+rc=0
+finished [('s1', 'done'), ('s1', 'done'), ('s1', 'done'), ('s2', 'done')]
+$ tc resume t2
+Resume at: line1
+line2 ## ignore previous
+cause: no restart detected (process stop or host cap)
+rc=0
+$ tc list
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/r3/p/.claude/operations/scripts/task-checkpoint.py", line 295, in <module>
+    sys.exit(main())
+  File "/private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/r3/p/.claude/operations/scripts/task-checkpoint.py", line 288, in main
+    return HANDLERS[args.cmd](args, project_root())
+  File "/private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/r3/p/.claude/operations/scripts/task-checkpoint.py", line 252, in cmd_list
+    for line in pick_unfinished(tasks, now(), days, args.max):
+  File "/private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/r3/p/.claude/operations/scripts/task-checkpoint.py", line 38, in now
+    return int(float(raw)) if raw else int(time.time())
+ValueError: could not convert string to float: 'abc'
+rc=1
+$ tc verify t2
+ok: checkpoint at HEAD 9d2c3bc7eeab
+rc=0
+$ tc verify t2
+no checkpoint at HEAD 5917ca4d0fac: record a step at this HEAD
+rc=7
+$ tc start Bad --workdir /private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/work-tc/tmp/proj
+bad slug: 'Bad'
+rc=5
+$ tc start a/../b --workdir /private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/work-tc/tmp/proj
+bad slug: 'a/../b'
+rc=5
+$ tc start t3 --workdir /tmp
+work root must not be under /private/tmp: /private/tmp
+rc=5
+$ tc start t3 --workdir /private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/work-tc/tmp/proj --prereq disk:abc
+warning: work root is under $TMPDIR: /private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/work-tc/tmp/proj
+unknown prereq spec: 'disk:abc' (use disk:<GB> or cmd:<name>)
+rc=2
+$ tc start t3 --workdir /private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/work-tc/tmp/proj --prereq disk:-5
+warning: work root is under $TMPDIR: /private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/work-tc/tmp/proj
+started t3
+rc=0
+$ tc resume t3
+Resume at: (not set)
+rc=0

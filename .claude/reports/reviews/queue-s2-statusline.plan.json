@@ -1,0 +1,45 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-queue-s2-statusline/.claude/plans/plan-queue-s2-statusline.md",
+  "plan_sha256": "6e40d65836ad169467c669b50b9f7df51d19b8b7618fb386ba38f3026be8d400",
+  "files": [
+    "src/claudekit/queue/line.py",
+    "src/claudekit/cli/queue/line.py",
+    "src/claudekit/cli/queue/__init__.py",
+    "templates/statusline/queue-line.sh",
+    "docs/queue-flow/STATUSLINE.md",
+    "tests/queue_flow/helpers/fakes.py",
+    "tests/queue_flow/test_line.py",
+    "tests/queue_flow/test_line_format.py",
+    "tests/queue_flow/test_line_limits.py",
+    "tests/queue_flow/test_line_cli.py",
+    "changelog.d/queue-s2-line.md"
+  ],
+  "score": 94,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] rejection-search and knowledge-ledger phase 0 still not executed; run at implementation",
+    "[MINOR] ci.yml shellcheck install line refs (53-54, 93-94, 125-126, 196-197) not verified in this round"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-20T07:56:06Z",
+  "rounds": [
+    {
+      "score": 92,
+      "decision": "APPROVED",
+      "findings": [
+        "[MINOR] Agreed-rules phase 0 (ck decide match, rejection and ledger search) not executed; run at implementation",
+        "[MINOR] _fit budget with empty tail cuts the lead 3 chars early (plan :136-139); use WIDTH when tail empty and add a test",
+        "[MINOR] Verify command uses python3 -m claudekit.cli.main (plan :255); confirm a __main__ guard exists",
+        "[MINOR] refreshInterval unconfirmed (plan :277), documented as such"
+      ],
+      "recorded_utc": "2026-12-20T07:48:32Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

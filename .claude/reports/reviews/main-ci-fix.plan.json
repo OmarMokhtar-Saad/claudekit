@@ -1,0 +1,35 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-ci-fix/.claude/plans/plan-main-ci-fix.md",
+  "plan_sha256": "17bcb4aa15738309a5b8c651c4ea8ff6b197ac0a1d0f746c7d574c55afa8b9db",
+  "files": [
+    ".claude/hooks/output_filter.py",
+    "scripts/run-evals.py",
+    "tests/test_structure.py",
+    "docs/HOOKS.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step A1 does not name the `from pathlib import Path` import at `scripts/run-evals.py:45`. I grepped for `\\bPath\\b`, and line 606 is its only code use. Line 104 is a docstring. After A1, `Path` is unus",
+    "[MINOR] The addendum's snippet starts at `else:`, while the prose says \"replace the `elif` line\". The existing lines 606-607 are `elif ...:` plus a `failures.append`. The snippet does include the `failures.ap"
+  ],
+  "recorded_utc": "2026-11-28T18:25:55Z",
+  "rounds": [
+    {
+      "score": 91,
+      "decision": "APPROVED",
+      "findings": [
+        "[MINOR] The agreed-rules check was not executed. The plan only read CLAUDE.md and defers `ck decide match` to the implementer. The `## Agreed rules checked` section exists, so the auto-reject rule is not trig",
+        "[MINOR] The plan says `post-edit-diagnostics.py` line 11 refers to \"the E3 snippet\". Line 11 actually reads \"Not dispatched (no dispatch-registry row); wired by an owner-applied settings.json row.\" and does n",
+        "[MINOR] Step 5 runs `gen-plan-index.py` and may regenerate a plan index file that is not in `Files:`. The plan flags this only as a post-commit step. Separately, the Definition of Done in CLAUDE.md asks for C",
+        "[MINOR] `tests/test_stale_docs.py` mentions `output_filter` and may pin docs prose. I did not check whether it constrains the \"Three ship unwired\" wording. Step 5's `-k` filter does not select that file by na"
+      ],
+      "recorded_utc": "2026-11-28T17:36:06Z",
+      "verdict_origin": "rubric"
+    }
+  ],
+  "round": 2
+}

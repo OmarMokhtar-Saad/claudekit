@@ -1,0 +1,50 @@
+== brief-contract-gate
+good brief strict                            rc=0 
+good brief standard                          rc=0 
+empty prompt strict                          rc=2 brief-contract-gate: brief is missing ## Objective; ## Done when; ## Scope; ## Report; a r
+empty prompt, profile unset                  rc=0 
+empty stdin strict                           rc=2 brief-contract-gate: unreadable payload; failing closed.
+garbage stdin strict                         rc=2 brief-contract-gate: unreadable payload; failing closed.
+Task tool                                    rc=2 brief-contract-gate: brief is missing ## Objective; ## Done when; ## Scope; ## Report; a r
+Bash tool strict (not gated)                 rc=0 
+name key instead of tool_name                rc=2 brief-contract-gate: brief is missing ## Objective; ## Done when; ## Scope; ## Report; a r
+exempt critic                                rc=0 
+heading with trailing text                   rc=2 brief-contract-gate: brief is missing ## Scope. See .claude/commands/spawn.md (Brief Contr
+heading CRLF line endings                    rc=0 
+heading bold                                 rc=2 brief-contract-gate: brief is missing ## Objective. See .claude/commands/spawn.md (Brief C
+heading inside code fence only               rc=0 
+lowercase headings                           rc=2 brief-contract-gate: brief is missing ## Objective; ## Done when; ## Scope; ## Report. See
+'at most 300 words' only in Objective?       rc=0 
+scratchpad word anywhere ('scratchpad' sub)  rc=0 
+Strict capital                               rc=0 
+' strict '                                   rc=0 
+tool_input prompt non-string                 rc=2 brief-contract-gate: Agent/Task payload has no prompt string; failing closed.
+huge 5MB prompt                              rc=2 brief-contract-gate: brief is missing a return-size line (at most N words, or a scratchpad
+unicode headings / words                     rc=0 
+prompt via 'description' only                rc=2 brief-contract-gate: Agent/Task payload has no prompt string; failing closed.
+Agent with run_in_background + good brief    rc=0 
+== loop-detect
+same x6 ['-', '-', 'ADV', '-', '-', '-']
+alternating A,B x4 each ['-', '-', '-', '-', 'ADV', 'ADV', '-', '-']
+A A B A (3 in window) ['-', '-', '-', 'ADV']
+A + 17 other + A + A (A out of window?) ['-', '-', '-']
+different key order same input ['-', '-', 'ADV']
+after advice, 4th..6th identical ['-', '-', 'ADV', '-', '-', '-', '-']
+different tool same input ['-', '-', '-', '-', 'ADV', 'ADV']
+minimal profile silent [False, False, False, False]
+Minimal profile [False, False, True, False]
+malformed '' 0 '' ''
+malformed '{' 0 '' ''
+malformed '[]' 0 '' ''
+malformed 'null' 0 '' ''
+malformed '{"tool_name":"Read"}' 0 '' ''
+malformed '{"tool_name":"Read","tool_input":[]}' 0 '' ''
+malformed '{"session_id":["x"],"tool_name":"Read","' 0 '' ''
+state files ['loop-detect-__x__.json', 'loop-detect-a.json', 'loop-detect-b.json', 'loop-detect-c.json'] 9
+sess traversal ['loop-detect-.._.._evil.json']
+corrupt state ['-', '-', 'ADV']
+wrong-type state ['-', '-', 'ADV']
+huge 8MB input rc 0 0.75s
+unicode input ['-', '-', 'ADV']
+ro runtime dir rc 0 ''
+race: advisories emitted 2 calls recorded 9 of 12

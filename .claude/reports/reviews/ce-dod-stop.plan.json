@@ -1,0 +1,32 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-dod-stop/.claude/plans/plan-ce-dod-stop.md",
+  "plan_sha256": "73b17643072bc2cc72fa6b382b3affd8728de72e2c29a884879516590f0736d3",
+  "files": [
+    ".claude/hooks/dod-stop-gate.py",
+    "tests/test_dod_stop_gate.py",
+    "tests/test_dod_stop_gate_mutants.py",
+    "tests/_dod_stop_fixtures.py",
+    "tests/test_structure.py",
+    ".claude/hooks/README.md",
+    "changelog.d/ce-dod-stop.md",
+    "AGENTS.md",
+    "README.md",
+    "docs/HOOKS.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] M6 mutant `TAIL_BYTES = 1 << 40` can hit MemoryError on `read(1<<40)` and exit 0 via fail-open, so C13 would not flip; use a value just above the fixture file size (Step 3)",
+    "[MINOR] C12/M7 depend on CK_CONTEXT_WARN env; pin or clear it in the subprocess env (Step 2/3)",
+    "[MINOR] tests/test_dod_stop_gate_mutants.py holds 8 mutants plus C13-C16 under a 200-line cap; use a table-driven helper (Step 3)",
+    "[MINOR] Latest-receipt-only verdict lets a passing lint after a failed test allow the stop; accepted fail-open heuristic"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T16:14:44Z",
+  "rounds": [],
+  "round": 1
+}

@@ -1,0 +1,4 @@
+## Isolation proof (PYTHONPATH=<root>/src/src set in mut.sh)
+default (no PYTHONPATH): /Users/omarmokhtar/IdeaProjects/claudekit/src/claudekit/__init__.py
+with PYTHONPATH=/private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/src/src: /private/tmp/claude-501/s/350828731679/scratchpad/audit-ce/C/src/src/claudekit/__init__.py
+Every mutation row below records import= from the same env. Prior-tester findings were run without PYTHONPATH, so they are re-run from <root>/fresh with PYTHONPATH=<root>/fresh/src.

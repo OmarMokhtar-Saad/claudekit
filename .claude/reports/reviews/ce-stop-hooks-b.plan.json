@@ -1,0 +1,46 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-stop-hooks/.claude/plans/plan-ce-stop-hooks-b.md",
+  "plan_sha256": "7520fcb9756bc1472856bc4bbf7756356af4867b193b0bd8c4daae282e231552",
+  "files": [
+    ".claude/hooks/read-dedupe.py",
+    ".claude/hooks/loop-detect.py",
+    ".claude/hooks/memory-budget.py",
+    ".claude/hooks/batch-reads-nudge.py",
+    "tests/audit_state_helpers.py",
+    "tests/test_read_dedupe_audit.py",
+    "tests/test_loop_detect_audit.py",
+    "tests/test_memory_budget_audit.py",
+    "tests/test_memory_budget_audit_validation.py",
+    "tests/test_memory_budget_audit_gaps.py",
+    "tests/test_read_dedupe_audit_race.py",
+    "tests/test_batch_reads_nudge_audit.py",
+    "changelog.d/fix-ce-stop-hooks-state.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Plan Risk Assessment \"Prior art\" bullet still says the rejection and knowledge searches were not run (UNVERIFIED); it contradicts the measured Phase 0 section. Update it to cite that section.",
+    "[MINOR] Plan Locking design: add one small test for CK_STATE_LOCK_TIMEOUT parsing (garbage falls back to 2.0, clamp to 0.1-30). Also ensure the held-lock tests run with the variable unset."
+  ],
+  "recorded_utc": "2026-12-15T12:28:42Z",
+  "rounds": [
+    {
+      "score": 84,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] Plan Steps 6-8: tests/test_memory_budget_audit.py will exceed the 200-line G-040 cap; pre-split into _audit/_audit_validation/_audit_gaps in Files: now (also check test_read_dedupe_audit.py), and drop",
+        "[MAJOR] Plan Steps 4-6: 16-process parallel tests against a 2.0 s lock timeout flake on a loaded runner, and \"passes if every trial records all 16\" contradicts the 3-trial retry; assert only the deterministic",
+        "[MAJOR] Plan \"Agreed rules checked\" and Phase 0: `ck decide match` and the prior-rejection searches were not run, so a rule contradiction is unexcluded; the parent must run them before recording the approval ",
+        "[MINOR] Plan Step 7 (memory-budget.py:20-24): the A-F22 fallback-to-80 versus the audit row's clamp is an open owner decision and the tests hard-code it; get the pick first or label the tests.",
+        "[MINOR] Plan Step 0 and Testing Strategy: scratchpad path 799206094838 is another session's; use the implementer's own scratchpad.",
+        "[MINOR] Plan Step 6 (memory-budget.py:99-112): moving the write to atomic_write_text adds fsync and directory fsync latency to the Stop hook, which has no settings timeout; note it in the risk section."
+      ],
+      "recorded_utc": "2026-12-15T12:09:10Z",
+      "verdict_origin": "rubric"
+    }
+  ],
+  "round": 2
+}
