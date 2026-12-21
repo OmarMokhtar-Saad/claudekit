@@ -69,10 +69,11 @@ Failures, each re-run alone (stop rule 2):
   already `serial`): median 4880 ms against the 4550 ms ceiling; passed alone (27.7 s). This is
   host load, not xdist.
 
-Largest file by pass-1 time among the 60 slowest: `tests/test_install_overrides.py`, 444 s, 29% of
-the pass-1 wall (under the 40% line, so it is not a finding).
+Largest file by pass-1 time: `tests/test_install_overrides.py`, at least 444 s (its tests among the
+60 slowest only), so at least 29% of the pass-1 wall. Whether it crosses the 40% line (614 s) is
+undetermined; the quiet rerun of step 1 records `--durations=0` to get real per-file totals.
 
-### Ten heaviest files (sum over the 60 slowest tests, pass 1)
+### Ten heaviest files (lower bounds: sum over the 60 slowest tests only, pass 1)
 
 | Seconds | File |
 |--------:|------|
