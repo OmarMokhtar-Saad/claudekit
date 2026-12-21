@@ -14,6 +14,7 @@ from claudekit.queue import dispatch_config as dc
 from claudekit.queue import forge_fixture
 from claudekit.queue.dispatch import Deps, Dispatcher
 from claudekit.queue.dispatch_ports import ForgeError, scrub_env
+from claudekit.queue.github_surface import GhApi, GithubSurface
 from claudekit.queue.inbox import Inbox
 from claudekit.queue.reaper_git import GitReaper
 from claudekit.queue.store import Store, StoreError
@@ -45,17 +46,21 @@ def _git_for(cfg: dc.DispatchConfig, env: Dict[str, str]) -> Callable[[str], Any
 
 def _deps(cfg: dc.DispatchConfig, inbox_dir: Path, store: Store,
           forge: Any, env: Dict[str, str], pro: Any, oracle: Any = None,
-          lander: Any = None) -> Deps:
+          lander: Any = None, dry_run: bool = False) -> Deps:
     def render_board() -> None:
         from claudekit.queue.board import render, write_atomic
 
         write_atomic(cfg.board_path(), render([(r, store.load(r)) for r in store.repos()], _now()))
 
-    return Deps(cfg, store, Inbox(inbox_dir, _now, _uuid), forge, _git_for(cfg, env), pro,
+    inbox = Inbox(inbox_dir, _now, _uuid)
+    github = (GithubSurface(GhApi(run_env, env, dry_run=dry_run), cfg.state_dir / "github",
+                            cfg.github_owner_logins, lambda p: inbox.drop("grant", p))
+              if dry_run or cfg.bot_token_path else None)  # no bot token = no GitHub surface
+    return Deps(cfg, store, inbox, forge, _git_for(cfg, env), pro,
                 _now, _uuid, render_board=render_board,
                 allow_paths=lambda repo: load_allow_paths(cfg.repos[repo].clone),
                 reaper_for=lambda repo: GitReaper(cfg.repos[repo].clone, run_env, env),
-                oracle=oracle, lander=lander)
+                oracle=oracle, lander=lander, github=github)
 
 
 def _dry_run_dispatcher(store: Store, root: Path, config: Optional[str]) -> Dispatcher:
@@ -73,7 +78,7 @@ def _dry_run_dispatcher(store: Store, root: Path, config: Optional[str]) -> Disp
             raise dc.DispatchConfigError("fixture needs a clone path")
         cfg = _with_clone(cfg, store, root / clone)
         forge = forge_fixture.FixtureForge(raw)
-    return Dispatcher(_deps(cfg, root.parent / "inbox", store, forge, env, None))
+    return Dispatcher(_deps(cfg, root.parent / "inbox", store, forge, env, None, dry_run=True))
 
 
 def _with_clone(cfg: dc.DispatchConfig, store: Store, clone: Path) -> dc.DispatchConfig:
