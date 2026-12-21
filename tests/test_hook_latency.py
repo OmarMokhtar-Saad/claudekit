@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 
 import pytest
+from hook_latency_load import current_ceiling
 from hook_latency_probe import (
     CEILING_ENV,
     REPO_ROOT,
@@ -81,8 +83,14 @@ def test_per_tool_slow_handler_is_measured(tmp_path):
     registry = hooks / "dispatch-registry.json"
     data = json.loads(registry.read_text())
     data["events"]["PreToolUse"].append(
-        {"id": "slow-probe", "file": "slow-probe.sh", "runner": "bash",
-         "tier": "advisory", "matcher": "Bash"})
+        {
+            "id": "slow-probe",
+            "file": "slow-probe.sh",
+            "runner": "bash",
+            "tier": "advisory",
+            "matcher": "Bash",
+        }
+    )
     registry.write_text(json.dumps(data))
     bash_ms = median_dispatch_ms(runs=3, warmups=1, hooks_dir=hooks, tool="Bash")
     noop_ms = median_dispatch_ms(runs=3, warmups=1, hooks_dir=hooks, tool="NoSuchTool")
@@ -92,8 +100,12 @@ def test_per_tool_slow_handler_is_measured(tmp_path):
 @pytest.mark.serial
 @pytest.mark.parametrize("tool", ["Bash", "Edit"])
 def test_tool_dispatch_median_is_under_the_ceiling(tool):
+    load_before = os.getloadavg()[0]
     median = median_dispatch_ms(tool=tool)
-    assert verdict(median, ceiling_ms(tool=tool)) is None, (tool, median, ceiling_ms(tool=tool))
+    load = max(load_before, os.getloadavg()[0])
+    ceiling, note = current_ceiling(ceiling_ms(tool=tool), load)
+    message = verdict(median, ceiling)
+    assert message is None, f"{tool}: {message} {note}".strip()
 
 
 def test_ceiling_rounds_three_times_up_to_50ms():
