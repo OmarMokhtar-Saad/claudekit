@@ -24,7 +24,7 @@ def _facts(item: Dict[str, Any], state: str) -> PrFacts:
         raise ForgeError("bad_facts") from exc
 
 
-def _pages(text: str) -> List[Any]:
+def decode_pages(text: str) -> List[Any]:
     """Decode back-to-back JSON documents (``gh api --paginate`` prints one per page)."""
     decoder = json.JSONDecoder()
     out: List[Any] = []
@@ -83,7 +83,7 @@ class GhForge:
     def label_actor(self, slug: str, pr: int, label: str) -> Optional[str]:
         text = self._gh(["api", "--paginate", f"repos/{slug}/issues/{pr}/events"])
         best: Optional[tuple] = None
-        for page in _pages(text):
+        for page in decode_pages(text):
             if not isinstance(page, list):
                 raise ForgeError("bad_json")
             for event in page:

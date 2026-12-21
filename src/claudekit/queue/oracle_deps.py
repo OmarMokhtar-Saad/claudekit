@@ -1,0 +1,19 @@
+"""The oracle's injected dependencies in one frozen bundle."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Callable
+
+
+@dataclass(frozen=True)
+class OracleDeps:
+    store: Any
+    journal: Any
+    pro: Any
+    git_for: Callable[[str], Any]
+    reaper_for: Callable[[str], Any]
+    ci: Any
+    clock: Callable[[], Any]
+    heartbeat_s: int
+    cap_for: Callable[[str], Any]
+    enabled: bool = True
