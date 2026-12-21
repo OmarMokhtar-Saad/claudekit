@@ -1,0 +1,33 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-p4-git-guards/.claude/plans/plan-ce-p4-git-guards.md",
+  "plan_sha256": "5189801dbfb168dce0b67173dfca46e6a6468f2d76f786a1114a5a03e8c2898a",
+  "files": [
+    ".claude/hooks/concurrency-guard.py",
+    ".claude/hooks/git_state.py",
+    "tests/test_concurrency_guard.py",
+    "tests/_git_state_fixtures.py",
+    "tests/test_git_state_stash.py",
+    "tests/test_git_state_rebase.py",
+    "tests/test_git_state_branch.py",
+    "tests/test_hook_delivery.py",
+    "tests/test_hook_count.py",
+    ".ai/CONCURRENCY.md",
+    "CHANGELOG.md",
+    ".ai/SESSION_STATE.md",
+    ".ai/CHANGELOG_AI.md",
+    ".claude/plans/plan-ce-p4-git-guards.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Add a test row for the subshell form `(cd x; git stash pop)` against `state-cwd-changed`; the tokenizer's subshell segmentation was not verified",
+    "[MINOR] `test_hook_delivery.py:97` loop only asserts is_file for helpers, so adding git_state.py there is safe; keep the executable assertion on the wired hook only",
+    "[MINOR] `state-cwd-changed` also denies cd-prefixed state commands in a single-worktree repo; accepted tightening, already open decision 4"
+  ],
+  "recorded_utc": "2026-12-13T10:09:34Z",
+  "rounds": [],
+  "round": 1
+}

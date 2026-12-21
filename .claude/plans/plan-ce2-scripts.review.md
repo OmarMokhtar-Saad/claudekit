@@ -1,0 +1,13 @@
+I found no CRITICAL or MAJOR problems. Every file and line anchor the plan cites matches the files on disk.
+
+=== REVIEW ===
+SCORE: 93
+DECISION: APPROVED
+CRITICAL_MAJOR_COUNT: 0
+ISSUES:
+- [MINOR] The new `_refuse_unsafe_target` runs before `read_bytes`. A missing CHANGELOG.md will therefore fail at `target.stat()` with FileNotFoundError, not at `read_bytes` as the plan says. It is still caught as an OSError at `scripts/build-changelog.py:236` and returns 1, so the `missing` test at `tests/test_changelog_release.py:88-99` stays green. Only the plan's wording is wrong. — Location: plan D-D14 row, line 75 — Fix: either change the wording to "stat raises OSError, caught by the same handler", or have the helper return early when `not target.exists()`.
+- [MINOR] `build-changelog.py` is 273 lines and the plan expects it to grow by about 30, plus a docstring line, which puts it past 300. The fallback is to move helpers into a sibling `scripts/` module, but that module is not in `Files:`, so plan-gate would block the edit. No lint rule enforces 300 lines here (pyproject.toml has none). — Location: plan Code Quality, line 154 — Fix: say that going past 300 is accepted for this batch, or that the split would need a new plan revision.
+- [MINOR] Step 6 offers "`git stash` of the single hunk" for the mutant checks. The stash stack is shared across worktrees and concurrent sessions, so this risks popping someone else's entry. — Location: Step 6, line 138 — Fix: allow only a scratch copy or a temporary WIP commit, or a tagged `git stash push -m` applied by SHA.
+- [MINOR] The flag-before-words order (`match --path x merge main`) will almost certainly fail with exit 2 on argparse. The `id`/`words` positionals bind as empty to "match" before `--path`, so "merge main" becomes unrecognized arguments. The plan already accepts either outcome. — Location: E-F2 row, line 81 — Fix: in the PR body, record it as a documented limitation rather than an open question.
+- [MINOR] The hard-link test's "twin bytes equal BASE" check would also pass on the old code, because `os.replace` breaks the link and leaves the twin as it was. The test only goes red through the return code and stderr. It does still fail, so the test is sound, but that check proves nothing. — Location: Step 1, line 113 — Fix: also assert `os.stat(root/"CHANGELOG.md").st_nlink == 2` after the refused run (the link is kept).
+=== END REVIEW ===

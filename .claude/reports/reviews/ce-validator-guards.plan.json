@@ -1,0 +1,40 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-validator-guards/.claude/plans/plan-ce-validator-guards.md",
+  "plan_sha256": "7afd6109c8d5055f9a5d52501b2df9355ed4c072a5e84ff588949f0dba828807",
+  "files": [
+    ".claude/hooks/git_state_victims.py",
+    "src/claudekit/security/entropy.py",
+    "src/claudekit/security/git_checks.py",
+    "src/claudekit/security/cli.py",
+    "src/claudekit/security/command_rules.py",
+    ".claude/hooks/retry-receipt-gate.py",
+    "scripts/check-validator-differential.py",
+    "tests/test_validator_restore_linear.py",
+    "tests/test_validator_credential_gaps.py",
+    "tests/test_entropy_cli.py",
+    "tests/test_entropy_limits.py",
+    "tests/test_validator_push_delete_main.py",
+    "tests/test_validator_linear_patterns.py",
+    "tests/test_retry_receipt_gate.py",
+    "tests/test_git_state_branch.py",
+    "tests/gate_red_proof.py",
+    "tests/gate_red_cases.py",
+    "tests/test_gate_proven_red.py",
+    "changelog.d/ce-validator-guards.md",
+    ".claude/plans/plan-ce-validator-guards.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Plan \"Agreed rules checked\" section: `ck decide match` and the prior-rejection and knowledge searches were still not run. Run them before step 1.",
+    "[MINOR] Step 3 cite: also check tests/test_entropy_precommit.py:62-70, which asserts no \"entropy-advisory\" output with an old package. The new \"scan aborted\" print only happens inside the entropy CLI, so it s"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-15T12:08:23Z",
+  "rounds": [],
+  "round": 1
+}

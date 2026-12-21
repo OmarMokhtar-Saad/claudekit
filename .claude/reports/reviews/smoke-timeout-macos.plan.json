@@ -1,0 +1,21 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-smoke/.claude/plans/plan-smoke-timeout-macos.md",
+  "plan_sha256": "6fb73930410de4e52d046786ca34754f66d03ddb1379b5f046e55d7a0d6c6bab",
+  "files": [
+    ".claude/hooks/session-start.sh",
+    "tests/test_startup_smoke.py",
+    "CHANGELOG.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The claim that `ck decide match` is unavailable in this checkout is unverified. Re-run it where it exists and record the result.",
+    "[MINOR] Whether the SC2016 disable directive silences shellcheck is unverified (no execution)."
+  ],
+  "recorded_utc": "2026-11-28T22:48:29Z",
+  "rounds": [],
+  "round": 1
+}

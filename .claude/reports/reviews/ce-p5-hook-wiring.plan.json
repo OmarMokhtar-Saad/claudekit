@@ -1,0 +1,31 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-p5-hook-wiring/.claude/plans/plan-ce-p5-hook-wiring.md",
+  "plan_sha256": "1260886f1cd501d3b850ced962782853946549b76ef13d4bc2b205cee7d0cbce",
+  "files": [
+    "tests/test_hook_inventory.py",
+    "tests/test_fail_closed_events.py",
+    "tests/test_structure.py",
+    ".claude/hooks/README.md",
+    "docs/HOOKS.md",
+    ".ai/HOOKS.md",
+    ".ai/SESSION_STATE.md",
+    ".ai/BACKLOG.md",
+    "CHANGELOG.md",
+    ".claude/plans/plan-ce-p5-hook-wiring.md"
+  ],
+  "score": 91,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 5 Done-when requires a README FAIL_OPEN-name test that no Step 3 bullet defines (plan line 85)",
+    "[MINOR] Step 4 matrix filters tier==blocking, so a blocking row mis-typed to advisory is not detected; gap 4 overclaims (plan line 36); real count is about 16 blocking rows, not 14",
+    "[MINOR] FAIL_OPEN behavior test exercises the dispatcher only; non-PreToolUse events are invoked directly in production, so their fail-open status is unverified by test",
+    "[MINOR] Step 2 line cite 367 should be 368; only lines 361 and 368 need .keys()",
+    "[MINOR] Step 1 mutants are validated by a one-time manual check only"
+  ],
+  "recorded_utc": "2026-12-13T10:00:16Z",
+  "rounds": [],
+  "round": 1
+}

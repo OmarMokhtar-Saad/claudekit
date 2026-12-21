@@ -1,0 +1,30 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-p10-map/.claude/plans/plan-ce-p10-map.md",
+  "plan_sha256": "147b5ff9527e08410b14e05208a41b4306c6199413b3ea0c715036fd222ebe23",
+  "files": [
+    ".claude/operations/scripts/project-map.py",
+    ".claude/operations/scripts/project_map_extract.py",
+    "tests/test_project_map.py",
+    "tests/test_project_map_budget.py",
+    "tests/_project_map_helpers.py",
+    ".gitignore",
+    ".claude/agents/explore.md",
+    ".claude/skills/codebase-mapping/SKILL.md",
+    ".claude/commands/index.md",
+    "CHANGELOG.md",
+    ".ai/CHANGELOG_AI.md"
+  ],
+  "score": 94,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 1 \"Done when\" and its size target mention only project-map.py \u2014 Location: plan Step 1 \u2014 Fix: add a size check for project_map_extract.py (under 300 lines).",
+    "[MINOR] No test runs project-map.py from a different cwd, which would prove the sys.path import of project_map_extract works \u2014 Location: plan Step 2 test 9 or 6 \u2014 Fix: state that test 9 or 6 runs from a diffe",
+    "[MINOR] Step 3 does not state that install.sh copies operations/scripts/*.py, so the extractor module ships with no install.sh change \u2014 Location: plan Step 3 \u2014 Fix: add one line."
+  ],
+  "recorded_utc": "2026-12-13T10:06:27Z",
+  "rounds": [],
+  "round": 1
+}

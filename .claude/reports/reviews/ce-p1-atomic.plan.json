@@ -1,0 +1,30 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-p1-atomic/.claude/plans/plan-ce-p1-atomic.md",
+  "plan_sha256": "f7924665e743e9b4f9f107e579aad81adac4b1020eb99a793870853e974a584a",
+  "files": [
+    ".claude/operations/scripts/atomic_io.py",
+    ".claude/operations/scripts/fleet-sync.py",
+    "src/claudekit/adapt.py",
+    "tests/test_atomic_io.py",
+    "tests/test_fleet_sync_atomic.py",
+    "tests/test_adapt.py",
+    "CHANGELOG.md",
+    ".ai/CHANGELOG_AI.md"
+  ],
+  "score": 90,
+  "decision": "CONDITIONAL",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Lock file in shared temp dir: use O_NOFOLLOW|O_CREAT 0600, no truncate, and handle PermissionError/OSError as \"lock busy\" in carry_autocompact_window",
+    "[MINOR] ck decide match not run; run it before step 1 and record the result",
+    "[MINOR] locked_update lacks a timeout parameter that fleet test 3 needs",
+    "[MINOR] code-reviewer.md block (fleet-sync.py:280-303) is better served by file_lock than by a locked_update closure",
+    "[MINOR] fleet test 2 simulates install_overrides with a locking writer, which overstates real protection",
+    "[MINOR] confirm no manifest or doctor test enumerates operations/scripts for the new atomic_io.py"
+  ],
+  "recorded_utc": "2026-12-13T10:00:16Z",
+  "rounds": [],
+  "round": 1
+}

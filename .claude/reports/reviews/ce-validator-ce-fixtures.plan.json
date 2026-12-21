@@ -1,0 +1,35 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-validator-ce-fixtures/.claude/plans/plan-ce-validator-ce-fixtures.md",
+  "plan_sha256": "8a3a00a1f23bae13c721cffc1db04fd3e32d638fdc7fae98b79a1007fe1236e3",
+  "files": [
+    "tests/test_validator_differential.py",
+    "tests/test_validator_differential_widenings.py",
+    "tests/test_validator_differential_baseline.py",
+    "tests/test_validator_vs_bash.py",
+    "tests/test_validator_vs_bash_containment.py",
+    "tests/test_validator_vs_bash_cli.py",
+    "tests/validator_helpers/__init__.py",
+    "tests/validator_helpers/gate_scripts.py",
+    "tests/validator_helpers/ce_heredoc_cases.py",
+    "tests/test_validator_ce_heredoc.py",
+    "tests/test_validator_ce_heredoc_mutation.py",
+    "tests/test_hooks_ce_live_tasks.py",
+    "changelog.d/ce-validator-ce-fixtures.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] pre-commit.sh:82 comment says quote, digit or env var, but patterns :99/:102 require a quote; word the owner decision around the patterns",
+    "[MINOR] BSD grep \\s support is untested; the quoted positive control will expose it, so note how to diagnose that case",
+    "[MINOR] Named P2 tests disclose a default-mode validator gap in a public repo; do not leave the follow-up open",
+    "[MINOR] split-ids.sh is in the scratchpad, which is purged; run before and after in one session"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T16:14:51Z",
+  "rounds": [],
+  "round": 1
+}

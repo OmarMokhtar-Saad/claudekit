@@ -1,0 +1,25 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-skip-mac/.claude/plans/plan-ci-skip-mac-on-main.md",
+  "plan_sha256": "a1d8200dc9494cc6d513306e7de898dade2081bdec5b4795879efa93e25f3701",
+  "files": [
+    ".github/workflows/ci.yml",
+    "tests/test_ci_workflow_gates.py",
+    "tests/test_ci_job_layout.py",
+    ".ai/ARCHITECTURE.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The new `test_only_ci_ok_needs_the_test_job` goes in `test_ci_workflow_gates.py`. That file has no `_jobs_text` helper; `CI` is a text string and `_job(text, name)` takes the text first. The plan says",
+    "[MINOR] The Step 1 comment goes above `group:`. The existing test does `re.search(r\"group:\\s*(.+)\", block)` on the whole concurrency block, so a comment line containing the literal text `group:` would be capt",
+    "[MINOR] The Testing section is still headed \"Validation commands\", as in round 1. \u2014 Location: plan structure \u2014 Fix: optional rename."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T12:33:45Z",
+  "rounds": [],
+  "round": 1
+}

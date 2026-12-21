@@ -1,0 +1,47 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-advisory-timeouts/.claude/plans/plan-ce-advisory-timeouts.md",
+  "plan_sha256": "222dd9e9928e6f78e859d4e812e4c77f0936769feb8755b36fa19f4f8113a1d9",
+  "files": [
+    ".claude/plans/plan-ce-advisory-timeouts.md",
+    "tests/test_advisory_hook_timeouts.py",
+    "tests/test_apply_advisory_timeouts.py",
+    "tests/test_structure.py",
+    ".claude/operations/scripts/apply_advisory_timeouts.py",
+    ".claude/settings.json",
+    ".claude/hooks/read-dedupe.py",
+    ".claude/hooks/README.md",
+    "docs/HOOKS.md",
+    "README.md",
+    "changelog.d/ce-advisory-timeouts.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] AST scan only flags a literal exit code 2; consider also flagging raise SystemExit(2), and rely on the --advise assertion for indirect returns",
+    "[MINOR] Shell comment stripping at first unquoted # can hide a real exit 2 after a $# on the same line (false negative only)",
+    "[MINOR] New script under .claude/operations/scripts/ must pass the ruff and mypy CI coverage; I did not check test_structure.py for an install-manifest test that would flag it",
+    "[MINOR] Hook timeout semantics and the settings.json commit guard remain UNVERIFIED (acknowledged in the plan)"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T17:51:18Z",
+  "rounds": [
+    {
+      "score": 86,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] Step 1 test_every_post_tool_use_hook_is_advisory regex `\\bexit 2\\b` matches docstring text at context-budget-gate.py:44 and :78, so it fails today; the plan's \"green today\" claim and the \"exactly two ",
+        "[MAJOR] Intentionally red tests (two in test_structure, two repo-state tests) are committed before Step 6 with no stated ordering against CLAUDE.md's zero-failures rule and main's CI (plan l.130, l.145). Stat",
+        "[MINOR] Plan is internally inconsistent about the ledger searches: Status l.3 and Prerequisites l.59 say to run them, Phase 0 l.27 says done, Risk l.146 says not searched.",
+        "[MINOR] Hook timeout semantics and which guard might refuse the settings.json commit are UNVERIFIED (plan l.102, l.142); acknowledged."
+      ],
+      "recorded_utc": "2026-12-14T17:50:10Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

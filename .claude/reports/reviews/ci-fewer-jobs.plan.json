@@ -1,0 +1,36 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-fast-guards/.claude/plans/plan-ci-fewer-jobs.md",
+  "plan_sha256": "d68b8a28af944bbc4c7a6083abcb0e8721842113fdbde7bc7b931475b593db3b",
+  "files": [
+    "tests/test_concurrency_guard.py",
+    ".github/workflows/ci.yml",
+    ".github/workflows/security.yml",
+    ".github/workflows/release.yml",
+    "tests/test_ci_parallel_suite.py",
+    "tests/test_ci_job_layout.py",
+    "tests/test_shell_lint.py",
+    ".ai/ARCHITECTURE.md",
+    ".ai/DEPENDENCIES.md",
+    "CHANGELOG.md",
+    ".claude/plans/plan-ci-fewer-jobs.md",
+    ".claude/plans/INDEX.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] .ai/ARCHITECTURE.md:136 lists the merged jobs and is not in Step 4; add it.",
+    "[MINOR] Job counts in ARCHITECTURE.md:32 and DEPENDENCIES.md:13 count ids (12 today); state 6 ids after PR 2 and 7 after PR 3.",
+    "[MINOR] Keep the new coverage comment above the exclude row, not between its two lines, or _exclude_rows (test_ci_parallel_suite.py:79) breaks.",
+    "[MINOR] The new layout tests must parse the last job (ci-ok) with a \\Z-terminated regex; _job_block (test_ci_parallel_suite.py:26) cannot.",
+    "[MINOR] Coverage gate steps (ci.yml:106-130) lack !cancelled(), so a red gate hides later gates. This is unchanged from today and is a follow-up.",
+    "[MINOR] test_concurrency_guard.py stays over the 200-line limit (G-040); the plan defers the split explicitly."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T05:46:06Z",
+  "rounds": [],
+  "round": 1
+}

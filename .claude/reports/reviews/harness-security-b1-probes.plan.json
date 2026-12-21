@@ -1,0 +1,32 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-sec-b/.claude/plans/plan-harness-security-b1-probes.md",
+  "plan_sha256": "6c15c87ef8f020504f927fe3bab21e1edc57b7fa1c90e3d626d62fbf52c1d5ec",
+  "files": [
+    "scripts/check-validator-differential.py"
+  ],
+  "score": 88,
+  "decision": "REVISE",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MAJOR] The plan's precondition does not match the worktree. Lines 214-223 of `scripts/check-validator-differential.py` already hold all 10 probes in the plan's order. Lines 192 and 240 already say \"twenty-se",
+    "[MINOR] The comment at line 192 still says \"deleting sixteen dangerous patterns\", which doesn't fit the new count of 27. The plan allows only the count word to change. \u2014 Location: `scripts/check-validator-dif",
+    "[MINOR] `ck decide match` was unavailable, so the agreed-rules check was done by hand against injected rules. The plan discloses this and the check is plausible, but it is not reproducible. \u2014 Location: \"Agree",
+    "[MINOR] The docstrings in `tests/test_validator_differential.py` that say \"17\" are knowingly left stale. This is acceptable, but add a follow-up note. \u2014 Location: plan, last paragraph of \"Change\"."
+  ],
+  "recorded_utc": "2026-11-28T17:36:25Z",
+  "rounds": [
+    {
+      "score": 92,
+      "decision": "APPROVED",
+      "findings": [
+        "[MINOR] Plan line 22 now reads `Files: \\`scripts/check-validator-differential.py\\``. It sits directly under the Overview text at line 18-20. `_FILES_RE` (review-record.py:1136) matches it: `\\s*` then optional",
+        "[MINOR] The diff touches only the Files header: `## Files`, a blank line and a bullet become one `Files:` line, and nothing else changed. Grep shows line 22 is the only line matching `_FILES_RE`, so there is "
+      ],
+      "recorded_utc": "2026-11-28T14:54:38Z",
+      "verdict_origin": "rubric"
+    }
+  ],
+  "round": 2
+}

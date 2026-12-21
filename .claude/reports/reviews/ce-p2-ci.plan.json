@@ -1,0 +1,37 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-p2-ci/.claude/plans/plan-ce-p2-ci.md",
+  "plan_sha256": "e68d874e188469f3048ed7f9536ee91ad37669dd4b65561948958c2d6ee9bdcd",
+  "files": [
+    ".github/workflows/security.yml",
+    ".github/workflows/ci.yml",
+    "scripts/check-ceiling-raise.py (NEW)",
+    "tests/test_ceiling_raise.py (NEW)",
+    "tests/test_ceiling_raise_base.py (NEW)",
+    "tests/ceiling_raise_helpers.py (NEW)",
+    "tests/test_ci_workflow_gates.py (NEW)",
+    ".bandit-baseline.json (NEW",
+    "always created in Step 1; an empty-results baseline is valid)",
+    "CHANGELOG.md",
+    ".ai/SESSION_STATE.md",
+    ".ai/CHANGELOG_AI.md",
+    ".claude/plans/plan-ce-p2-ci.md",
+    "tests/ceiling_raise_helpers.py",
+    "tests/test_ceiling_raise.py",
+    "tests/test_ceiling_raise_base.py"
+  ],
+  "score": 91,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Conditional Files entry .bandit-baseline.json can become an orphan; create it unconditionally or amend Files.",
+    "[MINOR] Step 2 adds -b .bandit-baseline.json unconditionally; a missing file breaks bandit on day one; make it conditional.",
+    "[MINOR] Safety/pip-audit choice is unverified; resolve in Step 1 before editing security.yml.",
+    "[MINOR] Marker is per file rather than per key (self-grantable, documented); use re.escape on the path and validate --base before git show.",
+    "[MINOR] Sibling packages that raise budgets will need Ceiling-Raise trailers; note the merge order."
+  ],
+  "recorded_utc": "2026-12-13T10:05:24Z",
+  "rounds": [],
+  "round": 1
+}

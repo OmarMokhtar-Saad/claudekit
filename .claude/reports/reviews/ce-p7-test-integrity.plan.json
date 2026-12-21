@@ -1,0 +1,43 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-p7-test-integrity/.claude/plans/plan-ce-p7-test-integrity.md",
+  "plan_sha256": "492621a182d8e5dcc05c69cffc66a4138d26a5e95dcafbec6f1f0a5a3c0cb045",
+  "files": [
+    ".claude/operations/scripts/tri_state_outcome.py",
+    ".claude/operations/scripts/flake_triage.py",
+    "tests/test_tri_state_outcome.py",
+    "tests/test_flake_triage.py",
+    "tests/helpers_outcome.py",
+    ".claude/skills/verification-before-completion/SKILL.md",
+    ".claude/skills/defect-pinning/SKILL.md",
+    ".claude/skills/ci-cd-pipeline/SKILL.md",
+    "CHANGELOG.md",
+    ".ai/CHANGELOG_AI.md",
+    ".claude/plans/plan-ce-p7-test-integrity.md",
+    "run_cli(text, *args)",
+    "python3 scripts/check-context-floor.py --check",
+    "python3 scripts/gen-docs.py --check",
+    "[Unreleased]",
+    "gen-registry.py",
+    "gen-docs.py",
+    ".claude/operations/scripts/*.py"
+  ],
+  "score": 86,
+  "decision": "REVISE",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MAJOR] quarantine add refusal on stable-failure/unmeasured has no verdict source: triage is stateless and --verdict-from-run is undefined (plan lines 50, 92)",
+    "[MAJOR] Agreed-rules check (ck decide match) and Phase 0 searches deferred to the implementer; must be run and recorded before approval (lines 19, 126)",
+    "[MAJOR] Classifier rule 2 maps nonzero exit with passed>0 and no failure summary to unmeasured (e.g. coverage-threshold rc 1); no test or decision (line 40)",
+    "[MINOR] flake_triage has no per-run timeout; hung test blocks, timeout should map to unmeasured",
+    "[MINOR] test_id starting with \"-\" can be parsed as a runner option; validate or use \"--\"",
+    "[MINOR] expiry tests (29/31 days) need an injected clock, not in the design",
+    "[MINOR] CLI behaviour with stdin only and no --exit-code is undefined",
+    "[MINOR] no tests for input truncation (200 KB / 2000 chars) or the jest/vitest parser",
+    "[MINOR] quarantine dedup/expiry semantics for repeated rows are ambiguous"
+  ],
+  "recorded_utc": "2026-12-13T10:09:29Z",
+  "rounds": [],
+  "round": 1
+}

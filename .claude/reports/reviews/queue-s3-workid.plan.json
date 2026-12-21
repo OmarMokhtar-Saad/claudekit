@@ -1,0 +1,72 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-queue-s3-workid/.claude/plans/plan-queue-s3-workid.md",
+  "plan_sha256": "0b5580e686de71ea9de59f6f3c07965412b899fcdffc3a3430018838d291ac33",
+  "files": [
+    "src/claudekit/queue/workid.py",
+    "src/claudekit/queue/sessions.py",
+    "src/claudekit/queue/session_start.py",
+    ".claude/hooks/queue-session.py",
+    ".claude/hooks/dispatch-registry.json",
+    ".claude/profiles/minimal/profile.json",
+    "src/claudekit/profiles.py",
+    "tests/fixtures/owner_settings_pending.json",
+    "scripts/queue-register-hooks.py",
+    "tests/queue_flow/helpers/hook_runner.py",
+    "tests/queue_flow/test_workid.py",
+    "tests/queue_flow/test_sessions.py",
+    "tests/queue_flow/test_sessions_follow.py",
+    "tests/queue_flow/test_session_start.py",
+    "tests/queue_flow/test_session_hook.py",
+    "tests/queue_flow/test_register_hooks.py",
+    "tests/queue_flow/test_register_roundtrip.py",
+    "changelog.d/queue-s3-session.md",
+    ".ai/HOOKS.md",
+    "README.md",
+    "AGENTS.md",
+    "docs/AGENTS.md",
+    "docs/ARCHITECTURE.md",
+    "docs/SKILLS.md",
+    "docs/HOOKS.md",
+    "src/claudekit/cli/main.py",
+    "tests/test_hook_behavioral_coverage.py"
+  ],
+  "score": 94,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Round 2 had one MINOR (the `upsert` re-read-then-replace window is narrowed, not closed). It is unchanged by this delta and is still disclosed in the plan, so it does not block."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-20T09:46:33Z",
+  "rounds": [
+    {
+      "score": 90,
+      "decision": "APPROVED",
+      "findings": [
+        "[MINOR] Files list entries cli/main.py, README, AGENTS, docs/* are justified only by a generic gen-docs sentence (plan :19, :27-29); name them and say why.",
+        "[MINOR] No ordered Steps section; registry row and pending fixture must land together or the parity test fails (plan :166, :204).",
+        "[MINOR] \"one writer per session id\" (plan :119) is contradicted by mark_followed (:121) once S8 writes last_event_id.",
+        "[MINOR] Crash-leftover adopt .taken.<pid> files are not stated to be swept (plan :131).",
+        "[MINOR] Manual Verify hook run (plan :293-295) has no assertion; pytest covers it.",
+        "[MINOR] ck decide match and Phase-0 searches unexecuted (plan :38, :53)."
+      ],
+      "recorded_utc": "2026-12-20T07:57:46Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    },
+    {
+      "score": 93,
+      "decision": "APPROVED",
+      "findings": [
+        "[MINOR] The `upsert` re-read-then-replace window is narrowed, not closed. The plan states this openly and S8 is told to use `update_fields`, so no action is needed now."
+      ],
+      "recorded_utc": "2026-12-20T08:09:39Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 3
+}

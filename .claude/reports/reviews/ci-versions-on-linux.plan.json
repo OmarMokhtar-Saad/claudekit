@@ -1,0 +1,41 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-versions/.claude/plans/plan-ci-versions-on-linux.md",
+  "plan_sha256": "87651c0d8a61b53523288dec57176bebfc4de43bc9686d2817f8818c1b37ad6d",
+  "files": [
+    ".github/workflows/ci.yml",
+    "tests/test_ci_parallel_suite.py",
+    "tests/test_ci_job_layout.py",
+    "tests/test_ci_versions_job.py",
+    ".ai/ARCHITECTURE.md",
+    ".ai/DEPENDENCIES.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The plan covers the new `versions` job in the `ci-ok` comment (ci.yml:358-359). It would also help to say that Step 3 rewrites that one long line (359) into two comment lines, so the implementer does ",
+    "[MINOR] I could not execute anything. The Linux py3.9/3.10/3.13 suite passing is unproven. The plan gates this on a pre-merge `workflow_dispatch` run, which is the right control. Location: Validation \u2014 Fix: n"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T16:47:30Z",
+  "rounds": [
+    {
+      "score": 84,
+      "decision": "REJECTED",
+      "findings": [
+        "[CRITICAL] Plan has no `## Agreed rules checked` section (mandatory auto-reject: decision-ledger / `ck decide match`). Active global rules G-040 (new-project gates, 200-line test limit) and G-016 are in play, an",
+        "[MAJOR] The count bump `7 jobs -> 8 jobs` is incomplete. ARCHITECTURE.md line 32 (mermaid node `7 CI jobs`) is not mentioned in step 5, so it stays stale. `.ai/DEPENDENCIES.md:13` says \"`ci.yml` (7 jobs)\" and",
+        "[MINOR] ci.yml line 359 comment says only `test` on push may skip; after step 3 `versions` also may. Line 24 (\"The Linux suite is the `coverage` job\") also becomes incomplete. \u2014 Location: ci.yml:24, 358-359 \u2014",
+        "[MINOR] The plan has no \"Testing\" heading; \"Validation\" covers it, which is acceptable. It does not state that existing `test_ci_ok_is_green_only_when_every_job_succeeded` (needs only test+checks, EVENT unset",
+        "[MINOR] Linux py3.9/3.10/3.13 suite passing is untested. The plan correctly gates this on a `workflow_dispatch` run before merge. I could not execute that."
+      ],
+      "recorded_utc": "2026-12-14T16:44:43Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

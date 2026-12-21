@@ -1,0 +1,27 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ci-nightly/.claude/plans/plan-ci-nightly-macos.md",
+  "plan_sha256": "e9dd6fd7108948080dac65be512ff0d6c615c9557cda5d4ab0c1682df2020f6d",
+  "files": [
+    ".github/workflows/ci.yml",
+    "tests/test_ci_parallel_suite.py",
+    "tests/test_ci_workflow_gates.py",
+    "CHANGELOG.md",
+    ".claude/plans/plan-ci-nightly-macos.md",
+    ".claude/plans/INDEX.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The new `on:` test is described only as \"exactly one cron entry plus workflow_dispatch\". The suite reads ci.yml as text, because PyYAML is not a test dependency. The plan does not say how the cron ent",
+    "[MINOR] The `none` side of the new expression (scheduled and manual runs keep all 8 legs) is only pinned as text. It is proven at runtime by a manual `gh workflow run` after the merge, not before. The plan st",
+    "[MINOR] A nightly run that fails raises no alert, and GitHub disables schedules after 60 days of repo inactivity. The Risks section already names both and the owner accepted them. \u2014 Location: Risks \u2014 Fix: Non"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-13T20:25:15Z",
+  "rounds": [],
+  "round": 1
+}

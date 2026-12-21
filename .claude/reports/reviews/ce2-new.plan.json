@@ -1,0 +1,39 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce2-new/.claude/plans/plan-ce2-new.md",
+  "plan_sha256": "73e722e1512bdc322c4f32e482beacf69e5c8b11feb9ad5fd7f2d58167b35028",
+  "files": [
+    ".claude/hooks/team-edit-gate.py",
+    ".claude/hooks/README.md",
+    ".claude/hooks/checkpoint-gate.sh",
+    ".claude/hooks/lib.sh",
+    ".claude/hooks/command-guard.sh",
+    ".claude/hooks/file-guard-gate.sh",
+    ".claude/hooks/injection-scan-gate.sh",
+    "src/claudekit/adapt/commands.py",
+    "tests/test_failure_policy.py",
+    "tests/test_team_edit_gate_payload.py",
+    "tests/test_adapt_non_utf8_sources.py",
+    "tests/test_checkpoint_gate_race.py",
+    "tests/test_hook_log_foreign_cwd.py",
+    "tests/_workflow_policy.py",
+    "tests/test_workflow_policy.py",
+    ".ai/BACKLOG.md",
+    "changelog.d/fix-ce2-new.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "asserted",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 5 and Step 3 take the mutant triples and the race recipe from `w/wf_mut.sh:13-30` and `w/race.sh:3-8`. Neither file is in the repo (Grep of `w/*` found nothing), and the red-first path `/private/",
+    "[MINOR] The Step 1 count is wrong: \"the first six non-object cases\" lists five that raise AttributeError (`[]`, `null`, `42`, `\"x\"`, `true`). The sixth, `{not json`, exits 0. \u2014 Location: Step 1, test bullet 1",
+    "[MINOR] Importing the `project` fixture and `ck()` from `tests/test_adapt.py` by name can set off ruff F401/F811 (unused import / redefinition), which pytest fixture imports commonly do. \u2014 Location: Step 2, e",
+    "[MINOR] Row 7 gives the owner a one-liner that edits settings, which nobody asked for, and it rests on timeout behaviour the plan itself marks UNVERIFIED. \u2014 Location: Row 7 \u2014 Fix: drop the one-liner or move i"
+  ],
+  "reviewer_model": "opus",
+  "model_source": "asserted",
+  "recorded_utc": "2026-12-16T09:58:14Z",
+  "rounds": [],
+  "round": 1
+}

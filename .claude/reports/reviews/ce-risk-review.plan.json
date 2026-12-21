@@ -1,0 +1,35 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-risk-review/.claude/plans/plan-ce-risk-review.md",
+  "plan_sha256": "da274ef9c9b6791b983dc212634bbe17caf31d0c0384e90b2d4af77486642629",
+  "files": [
+    ".claude/operations/scripts/review-risk.py",
+    ".claude/commands/code-review.md",
+    ".claude/agents/code-reviewer.md",
+    ".claude/agents/_shared/reviewer-reference.md",
+    "tests/test_review_risk.py",
+    "tests/test_review_lenses.py",
+    "CHANGELOG.md",
+    ".claude/plans/plan-ce-risk-review.md",
+    "evals/cassettes/long-horizon-loop.json",
+    "evals/cassettes/multi-step-refactor.json",
+    "evals/cassettes/oracle-solution-check.json",
+    "evals/cassettes/planner-delivers-artifacts.json",
+    "evals/cassettes/reviewer-refutes-and-formats.json",
+    "evals/cassettes/verifier-ground-truth.json"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Agreed rules section defers the `ck decide match` run to the implementer; paste its output into the plan before Step 1",
+    "[MINOR] State file under `.claude/hooks/.state/` is runtime-only; add one line saying so, given the no-hook-edits rule",
+    "[MINOR] `prompt_surface` coverage of `.claude/commands/` not verified; the stale-only re-record rule covers it"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T08:54:48Z",
+  "rounds": [],
+  "round": 1
+}

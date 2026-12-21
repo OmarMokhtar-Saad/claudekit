@@ -1,0 +1,58 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-resumable-tasks/.claude/plans/plan-ce-resumable-tasks.md",
+  "plan_sha256": "1a7b0c8f69d851ce92952c73e50c91534749d3868b78cec7509e1d85a1907a63",
+  "files": [
+    ".claude/operations/scripts/task-checkpoint.py",
+    ".claude/hooks/session-start.sh",
+    ".claude/skills/autonomous-loop/SKILL.md",
+    ".claude/skills/context-keeper/SKILL.md",
+    ".claude/skills/context-keeper/references/save-resume.md",
+    ".claude/commands/resume-session.md",
+    ".claude/agents/verifier.md",
+    "tests/test_task_checkpoint.py",
+    "tests/test_task_checkpoint_cli.py",
+    "tests/test_session_start_resume.py",
+    "CHANGELOG.md",
+    "evals/cassettes/long-horizon-loop.json",
+    "evals/cassettes/multi-step-refactor.json",
+    "evals/cassettes/oracle-solution-check.json",
+    "evals/cassettes/planner-delivers-artifacts.json",
+    "evals/cassettes/reviewer-refutes-and-formats.json",
+    "evals/cassettes/verifier-ground-truth.json",
+    ".claude/plans/plan-ce-resumable-tasks.md"
+  ],
+  "score": 91,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] No literal Overview heading \u2014 Location: plan top \u2014 Fix: add a one-line Overview to match the plan template.",
+    "[MINOR] session-start wiring test must copy task-checkpoint.py into the temp tree, or fail-open masks a broken script \u2014 Location: tests/test_session_start_resume.py \u2014 Fix: assert the script is present and run",
+    "[MINOR] verifier Bash allowlist and INVOCATION scoping for task-checkpoint.py unverified \u2014 Location: .claude/agents/verifier.md \u2014 Fix: confirm during Step 4."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T08:59:34Z",
+  "rounds": [
+    {
+      "score": 58,
+      "decision": "REJECTED",
+      "findings": [
+        "[CRITICAL] Mandatory rejection: no Rollback section or strategy anywhere in the plan (grep for \"rollback\" only hits line 20, a description of existing autonomous-loop behaviour). Add how to undo: revert the comm",
+        "[CRITICAL] Mandatory rejection: no `## Agreed rules checked` section (decision-ledger). Run `ck decide match` and record the result. G-028, G-036 and G-041 were injected into this review context, and the plan sh",
+        "[CRITICAL] Phantom step 7 files. Step 7 commits re-recorded eval cassettes, whose directory is `CASSETTES_DIR` in `scripts/evalcassette.py:29` (overridable by `CK_EVAL_CASSETTES`). No cassette file is in `Files:",
+        "[MAJOR] No Code Quality section for a code-changing Tier 3 plan. Missing are the function-size and complexity budget for a six-subcommand CLI, a dispatch table instead of an if/elif chain, and the split of gi",
+        "[MAJOR] Security and input handling are missing for `slug`. The slug becomes a filename under `.claude/state/tasks/<slug>.json` with no validation (`../x`, absolute paths, separators, length), a path-traversa",
+        "[MAJOR] Unverified generator gates. The \"Done when\" requires `gen-docs.py --check` and the registry check, but `Files:` names no docs, registry or `.ai/` file. State whether a new ops script changes any gener",
+        "[MINOR] Step 3 says `list --max 3` but the `list` subcommand spec has no `--max` flag. Align the two.",
+        "[MINOR] Edge cases are unspecified: a detached HEAD or non-git work root for `verify`, `verify` semantics for \"pushed head\" versus the work-root HEAD, and `step` on a slug with no `start`.",
+        "[MINOR] Cause line: macOS `sysctl kern.boottime` parsing is untested in the Tests section. Add a stubbed-command test."
+      ],
+      "recorded_utc": "2026-12-14T08:53:23Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

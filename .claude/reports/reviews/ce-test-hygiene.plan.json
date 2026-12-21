@@ -1,0 +1,59 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-test-hygiene/.claude/plans/plan-ce-test-hygiene.md",
+  "plan_sha256": "78a5ee1fcabfc96158ba6a7e73da051599f0d424b4b1ee274b1b141f3f865300",
+  "files": [
+    "install.sh",
+    ".github/workflows/security.yml",
+    ".claude/hooks/dod-stop-gate.py",
+    ".claude/hooks/README.md",
+    "docs/HOOKS.md",
+    ".ai/BACKLOG.md",
+    ".claude/plans/plan-ce-known-red.md",
+    "changelog.d/ce-docs-round2.md",
+    "changelog.d/ce-test-hygiene.md",
+    "tests/test_install_receipts.py",
+    "tests/test_install_git_locks.py",
+    "tests/_dispatch_sandbox.py",
+    "tests/test_dispatch_sandbox.py",
+    "tests/test_context_budget_gate.py",
+    "tests/test_security_workflow_concurrency.py",
+    "tests/test_ci_guard_bodies.py",
+    "tests/test_project_map_bidi.py",
+    "tests/test_concurrency_guard.py",
+    "tests/test_concurrency_guard_hygiene.py",
+    "tests/test_install_signals.py",
+    "tests/test_conftest_src_path.py",
+    ".claude/plans/plan-ce-test-hygiene.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Plan step 6, second test: `run_guard(\"git add -A\", profile=\"minimal\")` \"returns 0\" and `profile=\"strict\"` \"returns 2\". Assert `.returncode` instead, because `run_guard` returns a `CompletedProcess` (t",
+    "[MINOR] install.sh:966: `--no-optional-locks` on git older than 2.15 makes the `|| true` pipeline report a clean source. Add a version guard or a changelog note.",
+    "[MINOR] Step 2: the \"not a git repo\" assertion (`git -C proj rev-parse` fails) holds only if `tmp_path` is not inside a repo. Say so, or pass `GIT_CEILING_DIRECTORIES`."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-15T12:08:59Z",
+  "rounds": [
+    {
+      "score": 88,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] Step 7 test only exercises the _restore_sigint helper, so removing preexec_fn= from the real Popen (tests/test_install_signals.py:71) leaves it green; bind the test to the real signalled install under",
+        "[MINOR] Step 2 test_sandbox_project_cannot_take_a_checkpoint passes trivially (no .claude/plans so checkpoint-gate.sh:42 exits 0) and its live tag-set compare is racy.",
+        "[MINOR] Step 2 sandbox completeness unverified (planner spawn through the Agent gates without .claude/plans; copy .claude/model-policy.json defensively).",
+        "[MINOR] Step 6 asserts run_guard \"returns 0/2\" but it returns CompletedProcess (tests/test_concurrency_guard.py:685); assert .returncode.",
+        "[MINOR] D2 BACKLOG.md:38 PR #154 merged claim is unverifiable from the repo; require the no-PR-claim wording unless gh pr view 154 confirms.",
+        "[MINOR] --no-optional-locks on git older than 2.15 silently reports a clean source (install.sh:966 pipeline ends in || true); consider a version guard or a note."
+      ],
+      "recorded_utc": "2026-12-15T11:57:09Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

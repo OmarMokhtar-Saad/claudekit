@@ -1,0 +1,25 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-remote-cred/.claude/plans/plan-ce-remote-cred.md",
+  "plan_sha256": "45b5c131a9433e39b2ed56ed7fd91977817bc69b8e2aad29c4d196fe5df62eba",
+  "files": [
+    "src/claudekit/security/remote_credentials.py",
+    "src/claudekit/security/command_validator.py",
+    "tests/test_validator_remote_credentials.py",
+    "CHANGELOG.md",
+    ".claude/plans/plan-ce-remote-cred.md",
+    ".claude/plans/INDEX.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The quote-lead change makes quoted text such as `git commit -m \"x\" \"git push https://u:p@h\"` count as a git piece. That is an over-refusal on a rare input, and it is consistent with the plan's documen"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T07:28:31Z",
+  "rounds": [],
+  "round": 1
+}

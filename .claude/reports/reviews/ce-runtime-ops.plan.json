@@ -1,0 +1,56 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-runtime-ops/.claude/plans/plan-ce-runtime-ops.md",
+  "plan_sha256": "f22bf45828ae367794b1c5ede83862054d6ab9c80ba9d64d1303a1ac41980cb1",
+  "files": [
+    ".claude/operations/scripts/failure-classify.py",
+    ".claude/plans/plan-ce-runtime-ops.md",
+    ".claude/operations/scripts/review-risk.py",
+    ".claude/operations/scripts/review_risk_input.py",
+    ".claude/operations/scripts/fleet_sync_carry.py",
+    ".claude/operations/scripts/fleet_sync_config.py",
+    ".claude/operations/scripts/fleet-sync.py",
+    ".claude/operations/scripts/project-map.py",
+    "src/claudekit/instruction_conflicts.py",
+    "src/claudekit/instruction_conflicts.json",
+    "tests/_review_risk_helpers.py",
+    "tests/test_src_no_test_hook.py",
+    "tests/test_src_no_test_mutants.py",
+    "tests/_fleet_fake_fleet.py",
+    "tests/test_review_risk_names.py",
+    "tests/test_review_risk_plan_files.py",
+    "tests/test_review_risk_state.py",
+    "tests/test_fleet_sync_carry_errors.py",
+    "tests/test_fleet_sync_whole_run.py",
+    "tests/test_fleet_sync_config_private.py",
+    "tests/test_instruction_conflicts_gaps.py",
+    "tests/test_project_map_excludes.py",
+    "tests/test_failure_classify_cap.py",
+    "changelog.d/fix-ce-runtime-ops.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] plan-ce-runtime-ops.md (the note after `Files:`, ~l.13) says \"23 paths\", but the list has 24 entries. Fix the count; Tier 3 is unaffected.",
+    "[MINOR] Step 6 leaves `fleet-sync.py` near the ~300-line G-040 limit. Confirm the post-edit length or split the file.",
+    "[MINOR] Phase 0 `ck decide match` and the prior searches are still unrun. Run them and record \"Agreed rules checked\" before implementation."
+  ],
+  "recorded_utc": "2026-12-15T12:28:41Z",
+  "rounds": [
+    {
+      "score": 92,
+      "decision": "APPROVED",
+      "findings": [
+        "[MINOR] plan-ce-runtime-ops.md (the note after `Files:`, ~l.13) still says \"21 paths\"; the list now has 22 with `failure-classify.py` (mutation-only). Fix the count and add the mutation-only note.",
+        "[MINOR] Step 1 test `test_src_no_test_counts_both_rename_paths` (\"2 source file(s)\") was not checked against `src-no-test.py:46-67`; confirm that script counts a rename's old path before implementing.",
+        "[MINOR] Step 6 leaves `fleet-sync.py` near the ~300-line G-040 split limit (283 lines plus the new function). Confirm the post-edit length or split the file.",
+        "[MINOR] Phase 0 `ck decide match` and the prior searches are still unrun; run them and record \"Agreed rules checked\" before implementation."
+      ],
+      "recorded_utc": "2026-12-15T12:08:56Z",
+      "verdict_origin": "rubric"
+    }
+  ],
+  "round": 2
+}

@@ -1,0 +1,25 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-versions/.claude/plans/plan-ci-macos-nightly-only.md",
+  "plan_sha256": "322be6738e73d986b80be2f0ae7f8c37992bd0a7d9bf01624975dd3f7818cd54",
+  "files": [
+    ".github/workflows/ci.yml",
+    "tests/test_ci_workflow_gates.py",
+    "tests/test_ci_job_layout.py",
+    ".ai/ARCHITECTURE.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The Validation block hardcodes `PY=/private/tmp/claude-501/s/540706034639/scratchpad/venv/bin/python`. That is another session's scratchpad, which routine cleanup can purge. The plan names a fallback ",
+    "[MINOR] The macOS failure statistics (7 of 100 runs, run 49236180338) and the nightly failure e-mail claim are not checkable from the repo. I could not verify them, and they only motivate the change. \u2014 Locati",
+    "[MINOR] The step 3 rows `(\"pull_request\",\"test\",\"failure\",1)` and `(\"pull_request\",\"test\",\"cancelled\",1)` already pass on the current code. They are regression pins, not tests of the change. The `(\"pull_reque"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T17:32:30Z",
+  "rounds": [],
+  "round": 1
+}

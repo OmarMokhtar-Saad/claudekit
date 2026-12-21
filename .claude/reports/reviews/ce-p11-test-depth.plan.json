@@ -1,0 +1,29 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-p11-test-depth/.claude/plans/plan-ce-p11-test-depth.md",
+  "plan_sha256": "940e65157f9bd0dfc3dc9c19248dc4424ac0cc7c34c5ecf7319f14585d453884",
+  "files": [
+    ".claude/skills/test-driven-development/SKILL.md",
+    ".claude/agents/tester.md",
+    ".claude/skills/writing-plans/SKILL.md",
+    ".claude/agents/_shared/planner-reference.md",
+    ".claude/agents/_shared/reviewer-reference.md",
+    "tests/test_test_depth_by_tier.py",
+    "CHANGELOG.md",
+    ".ai/SESSION_STATE.md",
+    ".ai/CHANGELOG_AI.md",
+    ".claude/plans/plan-ce-p11-test-depth.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 5(c) assumes no pre-existing `Tier 3 (security` text in the other four files; grep before relying on it",
+    "[MINOR] Step 5(f) install recipe (test_skill_roles.py L291-296) and install.sh runtime not re-verified by this review",
+    "[MINOR] The \"any tier\" exemption row is guarded only by the \"no executable code in the diff\" condition"
+  ],
+  "recorded_utc": "2026-12-13T10:05:24Z",
+  "rounds": [],
+  "round": 1
+}

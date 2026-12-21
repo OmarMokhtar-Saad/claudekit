@@ -1,0 +1,27 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ps-width/.claude/plans/plan-session-model-wide-ps.md",
+  "plan_sha256": "0877ff7faf71279e785e0cfc3a0465feb3bd2aea193790451652819dcb4efdfb",
+  "files": [
+    ".claude/hooks/session-model.py",
+    "tests/test_delegation_layer.py",
+    "CHANGELOG.md",
+    ".claude/plans/plan-session-model-wide-ps.md",
+    ".claude/plans/INDEX.md"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The new test cannot fail on macOS, because macOS `ps` does not cut at COLUMNS. The red/green proof exists only in Linux CI (Linux ps behaviour and run 49207812019 not checked by me). \u2014 Location: plan ",
+    "[MINOR] The plan has no section headed \"Testing\". Test strategy is in Step 1 and \"Validation commands\", which is enough, but the heading is non-standard. \u2014 Location: plan lines 35-62 \u2014 Fix: Rename \"Validation",
+    "[MINOR] The plan grows `tests/test_delegation_layer.py`, which is already 637 lines against the 200-line G-040 limit. The plan notes this and defers the split. \u2014 Location: plan lines 77-78 \u2014 Fix: File a follo",
+    "[MINOR] The plan cites G-001/G-004 as agreed rules, but I could not check those IDs. Only G-040 was in the rules shown to me. \u2014 Location: plan \"Agreed rules checked\" \u2014 Fix: Run `ck decide match` before record"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-14T03:51:55Z",
+  "rounds": [],
+  "round": 1
+}

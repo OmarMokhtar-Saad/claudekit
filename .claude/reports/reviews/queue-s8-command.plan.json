@@ -1,0 +1,72 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-queue-s8-command/.claude/plans/plan-queue-s8-command.md",
+  "plan_sha256": "beaf9ed9a2d824daf8af82ab0439c2f3154d5ccb990ef61ca74f0df37e761ba4",
+  "files": [
+    "src/claudekit/queue/grants.py",
+    "src/claudekit/queue/grant_prompt.py",
+    "src/claudekit/queue/grant_send.py",
+    "src/claudekit/queue/events_inject.py",
+    "src/claudekit/queue/events_run.py",
+    "src/claudekit/queue/handlers.py",
+    "src/claudekit/queue/sessions.py",
+    "src/claudekit/cli/queue/__init__.py",
+    "src/claudekit/cli/queue/command.py",
+    "src/claudekit/cli/queue/grant.py",
+    "src/claudekit/profiles.py",
+    ".claude/hooks/queue-events.py",
+    "src/claudekit/queue/transport.py",
+    "tests/queue_flow/test_transport.py",
+    "tests/queue_flow/test_sessions_follow.py",
+    ".claude/hooks/block-no-verify.sh",
+    "tests/queue_flow/test_block_receipt_write.py",
+    ".claude/hooks/dispatch-registry.json",
+    ".claude/profiles/minimal/profile.json",
+    ".claude/commands/queue.md",
+    "scripts/queue-register-hooks.py",
+    "tests/fixtures/owner_settings_pending.json",
+    "tests/queue_flow/helpers/events_rig.py",
+    "tests/queue_flow/test_grants.py",
+    "tests/queue_flow/test_grant_prompt.py",
+    "tests/queue_flow/test_grant_send.py",
+    "tests/queue_flow/test_events_inject.py",
+    "tests/queue_flow/test_events_hook.py",
+    "tests/queue_flow/test_command_cli.py",
+    "tests/queue_flow/test_grant_recv.py",
+    "tests/queue_flow/test_register_events.py",
+    "changelog.d/queue-s8-command.md",
+    "docs/HOOKS.md",
+    ".ai/HOOKS.md",
+    "docs/queue-flow/COMMAND.md",
+    "README.md",
+    "AGENTS.md",
+    "docs/AGENTS.md",
+    "docs/ARCHITECTURE.md",
+    "docs/SKILLS.md",
+    "src/claudekit/cli/main.py"
+  ],
+  "score": 94,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] The \"advances once\" test still counts mtime/inode (outside this delta); prefer the call-counting SessionStore double."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-20T16:07:43Z",
+  "rounds": [
+    {
+      "score": 93,
+      "decision": "APPROVED",
+      "findings": [
+        "[MINOR] The \"advances once\" test still counts mtime/inode (not seen changed in the delta); prefer the call-counting SessionStore double.",
+        "[MINOR] The Run seam is cited at transport.py:16 but is at :17."
+      ],
+      "recorded_utc": "2026-12-20T15:05:36Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

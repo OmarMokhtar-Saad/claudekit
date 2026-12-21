@@ -1,0 +1,48 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-queue-s6-mcp/.claude/plans/plan-queue-s6-mcp.md",
+  "plan_sha256": "4dd2003d15ba2d6ee9834cde933fffd6f1ee0b9054d263ddd86c890b95ae7920",
+  "files": [
+    "src/claudekit/queue/mcp_server.py",
+    "src/claudekit/queue/mcp_tools.py",
+    "src/claudekit/queue/mcp_render.py",
+    "src/claudekit/cli/queue/__init__.py",
+    "src/claudekit/cli/queue/mcp.py",
+    "docs/queue-flow/MCP.md",
+    "tests/queue_flow/helpers/mcp_driver.py",
+    "tests/queue_flow/test_mcp_server.py",
+    "tests/queue_flow/test_mcp_tools.py",
+    "tests/queue_flow/test_mcp_render.py",
+    "tests/queue_flow/test_mcp_readonly.py",
+    "tests/queue_flow/test_mcp_cli.py",
+    "changelog.d/queue-s6-mcp.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] docs/queue-flow/ index or link-test rejection still unverified (plan lines 482-483 already say to amend Files if Verify trips it)"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-20T08:00:26Z",
+  "rounds": [
+    {
+      "score": 92,
+      "decision": "APPROVED",
+      "findings": [
+        "[MINOR] :210/:85 readline(MAX_LINE+1) counts chars not bytes; align the oversized-line test wording or read bytes",
+        "[MINOR] :151-154 attempts>=3 predicate matches cancelled/removed entries; restrict to non-terminal or failed",
+        "[MINOR] :143-145 queue_status hides failed (terminal) PRs; add a failed count; unreadable reason can carry an OS path (store.py:54), strip or quote it",
+        "[MINOR] :212-213 source-guard substrings (Inbox, transaction, open() must also be kept out of docstrings and comments",
+        "[MINOR] :27-29 record the ck decide match result (none matched) in Agreed rules checked",
+        "[MINOR] :283-284 docs/queue-flow/ index or link-test risk unverified"
+      ],
+      "recorded_utc": "2026-12-20T07:53:15Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

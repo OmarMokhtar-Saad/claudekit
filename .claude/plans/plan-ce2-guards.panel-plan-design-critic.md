@@ -1,0 +1,10 @@
+Permission deny rule (../../.claude-acct-personal2/settings.json): Bash(git push * main:*) mixes * with the trailing :* prefix syntax, so it is matched as a literal prefix (the * is not expanded) and will likely never match. Use Bash(git push * main*) for wildcard matching.
+[Major] Step 2a, `any_move_loses` / `branch_move_loses` (plan lines 84, 98-99, 170). The algorithm contradicts the decision table. The table promises that a fully pushed or merged X is allowed, and `state-unreadable` applies only when X holds unique commits. The design calls `rev-list X --not <newrev> …` for every existing branch, so `$NEW`, `$(git commit-tree …)` or an empty value raises `StateUnreadable` even when X is pushed. That is a new false deny of harmless plumbing, and no test covers it (test 3 uses only a unique-commit branch). Fix: return False unless `only_on_branch(cwd, name)`, before looking at `newrev`, and add a pushed-branch `$NEW` case that expects rc 0.
+
+[Major] Step 2 tests (lines 111, 125), missing-helper path. `_maybe_destructive` gains `push --delete`, a `d` cluster and `:X`, but the only missing-helper cases are `update-ref` (deny) and `push origin main` (allow). Both pass if the push change is absent or wrong, so remote deletes could fail open without the helper and the suite would stay green. Fix: in the copied-alone hook, assert rc 2 `state-unreadable` for `push origin --delete x`, `push -d origin x` and `push origin :x`.
+
+[Major] Step 3 and 2e "Done when" (lines 134-141). `gen-docs.py --check` and the existing changelog tests would pass with no `changelog.d/fix-ce2-guards.md` and no `.ai/CONCURRENCY.md` edit. Either could be skipped or incomplete while the step reads as done, leaving new denials unannounced and the old "`update-ref` move is a residual" text in place. Fix: assert that the fragment exists and names `CK_ALLOW_BROAD_GIT`, that CONCURRENCY.md has a `history-erase` row, and that the old residual phrase is gone. Manual grep checks in "Done when" are enough.
+
+Not verified: `ck decide match`, because I have no shell here.
+
+PANEL: 0 blocker, 3 major

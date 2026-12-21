@@ -1,0 +1,51 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-ce-stop-hooks/.claude/plans/plan-ce-stop-hooks-a.md",
+  "plan_sha256": "1246f127e5def475b6fa54a85bac39cb1119b8178ea2800471f07dc5ccc16169",
+  "files": [
+    ".claude/hooks/dod-stop-gate.py",
+    ".claude/hooks/delegation-report.py",
+    ".claude/hooks/brief-contract-gate.py",
+    ".claude/hooks/session-model.py",
+    "tests/hook_latency_probe.py",
+    "tests/test_hook_latency.py",
+    "tests/test_dod_stop_gate_runner.py",
+    "tests/test_dod_stop_gate_edits.py",
+    "tests/test_dod_stop_gate_config.py",
+    "tests/test_brief_contract_gate_audit.py",
+    "tests/test_session_model_quoted.py",
+    "changelog.d/fix-ce-stop-hooks.md",
+    ".claude/hooks/dod_cmd.py",
+    "tests/_dod_stop_fixtures.py",
+    "tests/test_hook_inventory.py",
+    "tests/test_dod_stop_gate_mutants_audit.py"
+  ],
+  "score": 92,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Stale `Count: 12` line next to a 16-entry `Files:` list. Fix: update the count and the breakdown.",
+    "[MINOR] Off-by-one cites: `tests/_dod_stop_fixtures.py:85-94` and `tests/test_hook_inventory.py:26-29`. The `plan-lib.sh:57-60` cite is unconfirmed (the comment is at `:55`). Fix: correct the line numbers and",
+    "[MINOR] `decide` now reads `config.json`, so it is no longer pure. Fix: note it in the docstring and keep the fail-open behaviour."
+  ],
+  "recorded_utc": "2026-12-15T12:28:42Z",
+  "rounds": [
+    {
+      "score": 88,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] Plan line 236 vs Step 3 (plan line 109): `decide` at dod-stop-gate.py:140 gets a 6th parameter, breaking the stated 5-parameter limit. Fix: bundle into one context argument, or compute the configured ",
+        "[MAJOR] dod-stop-gate.py grows from 207 to about 275-295 lines (G-040 cap 300), with a stop rule that forbids the only escape (a helper module outside `Files:`). Fix: add the helper module to `Files:` now, or",
+        "[MINOR] Plan line 142: the \"12-file cap\" claim is unfounded. Add a second test file to `Files:` so `test_dod_stop_gate_edits.py` stays at or under 200 lines.",
+        "[MINOR] Step 1 wrapper list (plan line 73) misses `timeout`, `if/then` and `caffeinate`, so recall regresses.",
+        "[MINOR] Step 9 (plan lines 173 and 178): ceilings are unspecified, and `test_ceiling_is_three_times_baseline` compares constants only.",
+        "[MINOR] Step 3: `config.json` is session-editable and the minimum length is only 3.",
+        "[MINOR] `ck decide match` and the Phase 0 searches are unrun and must run before Step 1."
+      ],
+      "recorded_utc": "2026-12-15T12:09:09Z",
+      "verdict_origin": "rubric"
+    }
+  ],
+  "round": 2
+}

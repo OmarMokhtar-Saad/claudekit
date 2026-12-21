@@ -1,0 +1,14 @@
+I found no critical or major problems, so the plan is approved at 92. Every anchor I checked matches the files: `session-start.sh:394-407`, `review_risk_input.py:35-41`, `review-risk.py:17,27,35,40,44-46`, `flake_triage.py:35-46`, `failure-classify.py:31,163-169`, and the `rv._match`/`rv.DOCS` use in `src-no-test.py:71` that the plan's re-export protects. I worked through each "red on main" claim from the code and it holds, but I could not run anything, so the tests themselves are unexecuted.
+
+=== REVIEW ===
+SCORE: 92
+DECISION: APPROVED
+CRITICAL_MAJOR_COUNT: 0
+ISSUES:
+- [MINOR] R2 test 7's fallback is presented as optional ("if `_env(repo / "src")` is not valid"), but it is certain to be needed. `_env(cwd)` sets `GIT_CEILING_DIRECTORIES=cwd.parent` (`tests/src_no_test_helpers.py:35`), so from `repo/src` git cannot find `repo/.git` without entering the ceiling directory. `read_range` would then raise InputError instead of returning `[]`. `read_range_in` does not remove the ceiling the way `rr` does (`tests/_review_risk_helpers.py:16` vs `:39`) — Location: R2 test 7 — Fix: always use a local helper that applies `_env(repo)` and `chdir(repo/"src")`.
+- [MINOR] R3 restores the old handler with `signal.signal(signum, saved[signum])`. `signal.getsignal` can return `None` (a handler not installed from Python), and passing `None` to `signal.signal` raises TypeError. That error would come from inside the signal handler and the `finally` block — Location: R3 `_on_signal` and the `finally` restore — Fix: map a `None` saved handler to `SIG_DFL` before restoring.
+- [MINOR] R3 installs the handlers after `Popen`. A SIGTERM that arrives between those two calls kills flake_triage but not the child's new process group, so the child is left running — Location: R3 Flow — Fix: install the handlers right after `Popen` inside the same `try`, or note this window as a limit next to the SIGKILL limit.
+- [MINOR] Step 7 has no conventional commit subject, unlike every other step — Location: Implementation step 7 — Fix: add `test(failure-classify): pin bounded tail read`.
+- [MINOR] R4 test 2's limit (peak < 1 MiB) relies on the fake stream's 5 MiB of data being created before `tracemalloc.start()`. If the data is created inside the traced window, the peak will be about 5 MiB — Location: R4 test 2 — Fix: create the data before tracing starts, or generate chunks lazily.
+FOLLOW_UPS: I did not check that `scripts/build-changelog.py` exists or that the prompt-injection scanner exits 1 on "ignore all previous instructions". No `.claude/domain-skills.md` Trigger matches the plan, so the missing Domain skills line is fine.
+=== END REVIEW ===
