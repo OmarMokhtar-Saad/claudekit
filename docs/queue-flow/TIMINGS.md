@@ -91,6 +91,8 @@ C_ns 15706 + C_s 132; 0 failed, 0 errors.
 - Set on the Pro: suite_workers 4, `suite_timeout_s` **3750**, not 3480: `ck queue oracle
   preflight` has a hard floor `FLOOR_S = 3750` (`oracle_preflight.py:13`), sized for the old
   one-process suite. Preflight: `suite_timeout_s 3750 >= required 3750`.
+- 2026-12-21: `FLOOR_S` lowered to 2800 (about 1.5x the slowest loaded parallel batch, 1862 s).
+  The preflight still demands 1.5x the median of recent batches when that is higher.
 
 ## Two-pass measuring run (suite speed-up step 1)
 

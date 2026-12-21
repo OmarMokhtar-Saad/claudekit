@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from claudekit.queue.oracle_preflight import check_timeout
+from claudekit.queue.oracle_preflight import FLOOR_S, check_timeout
 from claudekit.queue.schema_types import Batch, Queue
 
 
@@ -41,8 +41,8 @@ def test_no_runner_config_is_skipped_not_failed(tmp_path):
 
 
 def test_fewer_than_three_batches_use_the_floor_alone(tmp_path):
-    res = check_timeout(cfg(tmp_path, 3750), queue_of([120, 120]))
-    assert res.ok and res.required_s == 3750
+    res = check_timeout(cfg(tmp_path, 2800), queue_of([120, 120]))
+    assert res.ok and res.required_s == FLOOR_S == 2800
 
 
 def test_a_malformed_config_is_reported_never_raised(tmp_path):

@@ -10,7 +10,7 @@ from claudekit.queue import batch as bt
 from claudekit.queue import runner_config
 from claudekit.queue.schema_types import Queue
 
-FLOOR_S = 3750
+FLOOR_S = 2800  # ~1.5x the slowest loaded parallel run (1862 s, 2026-12-21); the median rule raises it
 _RECENT = 10
 _MIN_BATCHES = 3
 _REACHED = ("would_land", "green", "landed")
