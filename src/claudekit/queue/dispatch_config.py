@@ -12,7 +12,7 @@ from claudekit.queue import config as queue_config
 HOST_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$")
 SLOW_SUITE_S = 480
 _KEYS = (
-    "owner_login", "bot_login", "batch_cap", "setup_s", "seed_suite_s", "heartbeat_s",
+    "owner_login", "bot_login", "batch_cap", "batch_linger_s", "setup_s", "seed_suite_s", "heartbeat_s",
     "max_diff_lines", "max_diff_files", "pro_host", "pro_user", "pro_key", "bot_token_path",
     "board_out", "repos", "oracle", "land", "app_credentials_path", "github_owner_logins",
 )
@@ -36,6 +36,7 @@ class DispatchConfig:
     state_dir: Path
     bot_login: str = ""
     batch_cap: int = 4
+    batch_linger_s: int = 0  # 0 = build as soon as one entry is ready
     setup_s: int = 0
     seed_suite_s: Optional[int] = None
     heartbeat_s: int = 600
@@ -162,6 +163,7 @@ def parse(raw: Any, state_dir: Path) -> DispatchConfig:
         state_dir=state_dir,
         bot_login=_text(raw, "bot_login") or "",
         batch_cap=_int(raw, "batch_cap", 4, 1, 8) or 4,
+        batch_linger_s=_int(raw, "batch_linger_s", 0, 0, 86400) or 0,
         setup_s=_int(raw, "setup_s", 0, 0, 86400) or 0,
         seed_suite_s=_int(raw, "seed_suite_s", None, 1, 86400),
         heartbeat_s=_int(raw, "heartbeat_s", 600, 1, 86400) or 600,

@@ -37,11 +37,29 @@ def members_of(queue: Queue, batch: Batch) -> List[Entry]:
     return [by_pr[p] for p in prs if p in by_pr]
 
 
+def _waiting(queue: Queue, excluded: Collection[int]) -> List[Entry]:
+    return [e for e in queue.entries
+            if e.state == "ready" and e.batch_id is None and e.pr not in excluded]
+
+
 def select(queue: Queue, excluded: Collection[int], cap: int) -> List[Entry]:
     """Waiting ready entries (hotfix first, then ready_at), at most ``cap``."""
-    waiting = [e for e in queue.entries
-               if e.state == "ready" and e.batch_id is None and e.pr not in excluded]
-    return order_waiting(waiting)[:max(0, cap)]
+    return order_waiting(_waiting(queue, excluded))[:max(0, cap)]
+
+
+def should_linger(queue: Queue, excluded: Collection[int], cap: int, linger_s: int,
+                  now: datetime) -> bool:
+    """True while the oldest waiting entry is younger than ``linger_s`` and the batch is not
+    full. Hotfix, a full batch, or any entry with an unparsable ``ready_at`` never linger."""
+    waiting = _waiting(queue, excluded)
+    if linger_s <= 0 or not waiting or len(waiting) >= cap:
+        return False
+    if any("hotfix" in e.labels for e in waiting):
+        return False
+    stamps = [parse_iso(e.ready_at) for e in waiting]
+    if any(t is None for t in stamps):
+        return False
+    return (now - min(stamps)).total_seconds() < linger_s
 
 
 def make_ids(now: datetime, uuid: Callable[[], str]) -> Tuple[str, str]:
