@@ -1,0 +1,3 @@
+### Added
+- The queue dispatcher now shows each PR on GitHub: a `ck-queue` commit status (waiting, testing, green, failed), a `needs-owner` label while it waits for you, and one bot comment per PR that is edited in place for each batch. A GitHub error is logged and retried next dispatch; it never blocks a batch. `ck queue dispatch --dry-run` prints the planned calls as `DRY gh ...`.
+- `dispatch.github_owner_logins` allow-lists GitHub logins whose `/queue retry`, `/queue drop` and `/queue pause` PR comments become grants. An empty list (the default) means comments are never read. See `docs/queue-flow/GITHUB-APP.md`.

@@ -5,7 +5,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 from claudekit.queue import config as queue_config
 
@@ -14,7 +14,7 @@ SLOW_SUITE_S = 480
 _KEYS = (
     "owner_login", "bot_login", "batch_cap", "setup_s", "seed_suite_s", "heartbeat_s",
     "max_diff_lines", "max_diff_files", "pro_host", "pro_user", "pro_key", "bot_token_path",
-    "board_out", "repos", "oracle", "land", "app_credentials_path",
+    "board_out", "repos", "oracle", "land", "app_credentials_path", "github_owner_logins",
 )
 _REPO_KEYS = ("slug", "clone")
 _SLUG = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
@@ -50,6 +50,7 @@ class DispatchConfig:
     oracle: int = 1
     land: int = 0
     app_credentials_path: Optional[Path] = None
+    github_owner_logins: Tuple[str, ...] = ()  # empty = PR comment commands never read
 
     def board_path(self) -> Path:
         return self.board_out or self.state_dir.parent / "board.html"
@@ -115,6 +116,17 @@ def _repos(raw: Dict[str, Any]) -> Dict[str, RepoCfg]:
     return out
 
 
+_LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
+
+
+def _logins(raw: Dict[str, Any]) -> Tuple[str, ...]:
+    value = raw.get("github_owner_logins", [])
+    if not isinstance(value, list) or not all(
+            isinstance(v, str) and _LOGIN.match(v) for v in value):
+        raise DispatchConfigError("dispatch.github_owner_logins must be a list of GitHub logins")
+    return tuple(value)
+
+
 def _check_token_path(token: Optional[Path], state_dir: Path, key: str = "bot_token_path") -> None:
     if token is None:
         return
@@ -159,6 +171,7 @@ def parse(raw: Any, state_dir: Path) -> DispatchConfig:
         pro_key=_abs(raw, "pro_key"), bot_token_path=token,
         board_out=_abs(raw, "board_out"), repos=_repos(raw),
         oracle=oracle, land=land, app_credentials_path=creds,
+        github_owner_logins=_logins(raw),
     )
 
 

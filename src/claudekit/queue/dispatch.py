@@ -24,6 +24,7 @@ from claudekit.queue.dispatch_ports import (
 )
 from claudekit.queue.dispatch_reconcile import Reconciler
 from claudekit.queue.dispatch_stats import load_times, record_time, refresh
+from claudekit.queue.github_surface import GithubSurface
 from claudekit.queue.handlers import HANDLERS
 from claudekit.queue.inbox import Inbox
 from claudekit.queue.pro_client import ProUnreachable
@@ -48,6 +49,7 @@ class Deps:
     oracle: Optional[OraclePort] = None  # None = no G1 oracle
     lander: Optional[LandPort] = None  # None = never land (dispatch.land 0)
     handlers: Mapping[str, Callable[..., Any]] = field(default_factory=lambda: HANDLERS)
+    github: Optional[GithubSurface] = None  # None = no GitHub status, label or comment
 
 
 @dataclass
@@ -232,10 +234,21 @@ class Dispatcher:
             refresh(queue, self.d.clock(), times, cfg.setup_s, cfg.seed_suite_s, cap,
                     count_would_land=keeps_would_land(self.d, repo, repo_cfg))
         alerts_step(self.d, repo, repo_cfg, report)
+        self._github(repo, repo_cfg.slug, report)
         try:
             self.d.render_board()
         except Exception as exc:  # the board is cosmetic; never lose the tick over it
             report.notes.append(f"board_failed:{type(exc).__name__}")
+
+    def _github(self, repo: str, slug: str, report: TickReport) -> None:
+        """GitHub surface after the state change; a failure is only a note, never a block."""
+        if self.d.github is None:
+            return
+        try:
+            self.d.github.step(repo, slug, self.d.store.load(repo), self.d.clock(),
+                               report.notes.append)
+        except Exception as exc:
+            report.notes.append(f"github_failed:{type(exc).__name__}")
 
     def plan(self, repo: str) -> Dict[str, Any]:
         """Dry run: the batch the next tick would build. Reads only; no store write, no push."""
@@ -259,6 +272,9 @@ class Dispatcher:
         out: Dict[str, Any] = {"repo": repo, "trunk": snap.trunk, "base_sha": None, "cap": cap,
                                "batch": None, "excluded": excluded, "conflicts": [],
                                "blocked": "bisecting" if Bisector.pending(snap) else None}
+        if self.d.github is not None:
+            out["github_calls"] = self.d.github.plan(
+                repo, repo_cfg.slug if repo_cfg else repo, snap, self.d.clock())
         if not picked or out["blocked"]:
             return out
         git = self.d.git_for(repo)
