@@ -11,7 +11,7 @@ median against a fixed ceiling (Bash 4550 ms, Edit 5700 ms). Under parallel suit
 New pure helper `load_scaled_ceiling(base, load, cores)` returning `(ceiling, note)`:
 - load <= cores (or cores < 1): factor 1.0, ceiling == base exactly (quiet machine, real slowdowns still fail).
 - load > cores: factor = min(load / cores, LOAD_FACTOR_CAP) with cap 4.0; ceiling = base * factor.
-- note is "" when unscaled, else "load-widened ceiling: base X ms * Y (load L on C cores, cap 4.0)".
+- note is "" when unscaled, else "load-widened ceiling: base X ms x Y (load L on C cores, cap 4.0)".
 No skip: the cap keeps a genuine regression (>4x) failing even under extreme load.
 Only the load-aware test uses it; `ceiling_ms` and the env-override test are untouched.
 The ceiling logic in tests/hook_latency_probe.py is not changed (shared module stays as is).
@@ -19,7 +19,7 @@ The ceiling logic in tests/hook_latency_probe.py is not changed (shared module s
 ## Files:
 - tests/hook_latency_load.py (new, helper; not a test module)
 - tests/test_hook_latency_load.py (new, unit tests)
-- tests/test_hook_latency.py (edit the per-tool test at :92-96 to use the helper; failure message includes the note)
+- tests/test_hook_latency.py (edit the per-tool test at :100-108 to use the helper; failure message includes the note)
 
 ## Steps
 1. Add helper with a thin wrapper `current_ceiling(base)` reading os.getloadavg()[0] and os.cpu_count().
@@ -33,7 +33,7 @@ Mutation: make the helper ignore the load check (always factor 1, or always scal
 confirm the quiet/high tests fail. Lint: ruff check + ruff format --check on the three files.
 
 ## Revisions after review
-- base = ceiling_ms(tool=tool), so the CK_HOOK_LATENCY_CEILING_MS override still sets the base.
+- base = ceiling_ms(tool=tool), so the CK_HOOK_LATENCY_CEILING_MS override still sets the base (and is widened under load like the default).
 - Load is read before and after the median measurement; the larger value feeds current_ceiling(base, load).
 
 ## Agreed rules checked
