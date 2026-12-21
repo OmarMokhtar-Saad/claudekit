@@ -137,11 +137,11 @@ class Rig:
         return SuiteLock(c.lock_path, self.clock, host, self.pids.alive, self.pids.start,
                          stale_grace_s=c.stale_grace_s)
 
-    def work_deps(self, cancelled: Callable[[], bool] = lambda: False) -> WorkDeps:
+    def work_deps(self, cancelled: Callable[[], bool] = lambda: False, git: bool = False) -> WorkDeps:
         return WorkDeps(cfg=self.cfg, lock=self.lock, clock=self.clock, sleep=self.clock.advance,
                         spawn=self.spawn, kill_group=self.kill, log=self.log, cancelled=cancelled,
                         environ={"PATH": "/bin", "HOME": "/h", "SSH_AUTH_SOCK": "x", "GH_TOKEN": "t"},
-                        pid=START_PID)
+                        pid=START_PID, exec=self.exec if git else None)
 
     def run_dir(self, batch: str = BATCH) -> Path:
         return self.cfg.run_dir(batch)
