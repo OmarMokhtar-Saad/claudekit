@@ -83,6 +83,8 @@ Result: PASS (5/6 checks passed, 1 warning)
 
 Run the project test suite and evaluate coverage.
 
+In a merge-queue repo (Stage 6 action 0), `ck receipt` re-runs the test command itself, so the queue always gets a tested receipt, even with `--skip-tests`.
+
 **Checks:**
 1. **Unit tests**: Run unit test suite.
 2. **Integration tests**: Run integration tests if available.
@@ -160,6 +162,13 @@ Result: PASS
 Create a pull request with a comprehensive description.
 
 **Actions:**
+0. **Merge queue check.** Run `ck ship --dry-run` and read its exit code and stderr:
+   - exit 0 -> run `ck ship`, then `ck queue status`; report the PR number and queue line; skip actions 1-5.
+   - stderr contains "run `ck receipt` first" -> run `ck receipt --scope affected --cmd "<the Stage 3 test command>"`
+     (`--scope none` only when the diff is docs-only), then `ck ship` and `ck queue status`; skip actions 1-5.
+   - `ck` not found, a usage error, or stderr contains "repo not in the queue config" -> not queued; continue with action 1.
+   - any other `ship:` refusal -> FAIL this stage and show the line; never fall back to `gh pr create`.
+   Never run `gh pr merge` or push the trunk: the queue lands after the owner's grant.
 1. Determine the target branch (auto-detect or use `--target`).
 2. Generate PR title from the commit(s).
 3. Generate PR body with:
@@ -215,6 +224,7 @@ When `--dry-run` is specified:
 - Skip Stage 5 (git operations) and Stage 6 (PR creation).
 - Report what would have been committed and pushed.
 - Useful for validating before actually shipping.
+- Stage 6 runs only `ck ship --dry-run` and reports its result in place of the `would create PR` line.
 
 ## Behavior
 
@@ -222,7 +232,7 @@ When `--dry-run` is specified:
 2. Execute stages 1 through 6 sequentially.
 3. Stop immediately on any critical failure (exit code 1).
 4. Accumulate warnings and include them in the final report.
-5. If `--dry-run`, stop after Stage 4 with a summary of what would happen.
+5. If `--dry-run`, stop after Stage 4, then run only `ck ship --dry-run` for Stage 6, with a summary of what would happen.
 6. If `--skip-tests`, skip Stage 3 (add a warning to the PR description).
 7. On failure, report which stage failed, what went wrong, and how to fix it.
 8. The universal flags (`--depth`, `--format`, `--persona`, `--save`) apply as usual.

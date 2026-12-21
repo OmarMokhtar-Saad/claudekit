@@ -43,6 +43,20 @@ session's work id, else a new one.
 If the enqueue fails after the push, the message says `pushed, PR #N is open, enqueue failed`. Re-running
 `ck ship` is safe: the push is a no-op, the PR is reused and the queue handler is idempotent per PR.
 
+## For agents
+
+Agents decide with `ck ship --dry-run` (exit code, stderr):
+
+| Result | Meaning | Agent does |
+|---|---|---|
+| `ck` not found, or stderr has `repo not in the queue config`, or a usage error (no `ship:` prefix) | not queued | old path (`gh pr create`) |
+| exit 0 | queued, ready | `ck ship` |
+| stderr has ``run `ck receipt` first`` | queued, no receipt for HEAD | `ck receipt ...` then `ck ship` |
+| any other `ship:` refusal (dirty tree, trunk, detached, transport, closed PR, malformed config) | queued or broken | stop, show the line to the user; never fall back to `gh pr create` |
+
+Never `gh pr merge`, never push the trunk: the queue lands after the owner's grant. The rule also lives in
+CLAUDE.md (Merge) and `/ship` Stage 6.
+
 ## Where the enqueue goes
 
 - On the dispatcher host (role `air`), the payload is dropped straight into the inbox.
