@@ -129,6 +129,7 @@ and wrong types are refused):
     "owner_login": "<github-login>",
     "bot_login": "<bot-login>",
     "batch_cap": 4,
+    "batch_linger_s": 0,
     "setup_s": 0,
     "seed_suite_s": null,
     "heartbeat_s": 600,

@@ -100,3 +100,14 @@ def test_oracle_default_and_values(tmp_path):
 def test_bad_oracle(tmp_path, bad):
     with pytest.raises(dc.DispatchConfigError):
         parse(tmp_path, oracle=bad)
+
+
+@pytest.mark.parametrize("value", [-1, 86401, True, "5", 1.5])
+def test_bad_batch_linger(tmp_path, value):
+    with pytest.raises(dc.DispatchConfigError):
+        parse(tmp_path, batch_linger_s=value)
+
+
+def test_batch_linger_default_and_set(tmp_path):
+    assert parse(tmp_path).batch_linger_s == 0
+    assert parse(tmp_path, batch_linger_s=600).batch_linger_s == 600

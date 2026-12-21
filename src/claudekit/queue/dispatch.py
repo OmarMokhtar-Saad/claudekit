@@ -145,6 +145,8 @@ class Dispatcher:
             return
         if self.d.oracle is not None and self.d.oracle.holds_runner(repo):
             return
+        if bt.should_linger(snap, (), cap, self.d.cfg.batch_linger_s, self.d.clock()):
+            return
         picked = bt.select(snap, (), cap)
         if not picked:
             return
