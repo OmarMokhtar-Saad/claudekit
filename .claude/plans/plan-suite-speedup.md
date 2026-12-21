@@ -594,3 +594,16 @@ are four commits). Conventional commits.
    restarts from run 1. Alternative you may choose instead: approve now a standing amendment
    "add `serial` to any xdist-only failing test, in any file", at the cost of a wider Tier 3
    file list that the plan-gate would then bind.
+
+## Amendment 1 (owner-approved 2026-12-21): load-safe signal test, gate restart
+
+Finding: stability run 4 went RED in pass 2 (serial) on
+`tests/test_install_signals_window.py::test_signal_after_success_releases_lock[HUP]`
+(`proc.wait(timeout=30)` timeout). It passed 5/5 alone, even at load 139: load-sensitive, not xdist.
+Cause: the BASH_ENV `echo` hook blocks with one `sleep 30`. A HUP that reaches the forked child
+before exec can be lost there; bash then waits out the full 30 s before its `exit 129` trap runs,
+which equals the test's 30 s wait.
+Files: `tests/test_install_signals_window.py` (the hook sleeps in 0.1 s steps, so bash's trap runs
+within one step). No other file changes; coverage unchanged (same ids, same assertions).
+Verify: that file run 10 times under load, all green; then the stability gate restarts from run 1
+(first of 2 allowed restarts, open question 5), five sequential runs, same parsing as step 7.

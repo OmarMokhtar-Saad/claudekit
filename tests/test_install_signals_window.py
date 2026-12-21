@@ -38,14 +38,18 @@ def test_signal_inside_swap_window_is_ignored(tmp_path, sig, _code):
 
 
 def _echo_hook(tmp_path):
-    """BASH_ENV file: `echo` blocks (after writing the marker) on the final banner line."""
+    """BASH_ENV file: `echo` blocks (after writing the marker) on the final banner line.
+
+    The block is a loop of short sleeps, not one `sleep 30`: a HUP that lands in a child
+    between fork and exec can be lost there, and bash then waits for the whole sleep before
+    its own trap runs. With 0.1 s sleeps bash runs its trap within one step (load-safe)."""
     marker = tmp_path / "marker"
     hook = tmp_path / "echo_hook.sh"
     hook.write_text(
         "echo() {\n"
         '  case "$*" in\n'
         '    *"Start using ClaudeKit"*) /bin/ls -1 "$TMPDIR" > "%s.tmp" && /bin/mv "%s.tmp" "%s"\n'
-        "      sleep 30 ;;\n"
+        "      i=0; while [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done ;;\n"
         "  esac\n"
         '  builtin echo "$@"\n'
         "}\n" % (marker, marker, marker)
