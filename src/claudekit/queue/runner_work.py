@@ -137,6 +137,10 @@ class Worker:
     def _env(self) -> Dict[str, str]:
         env = {k: self.d.environ[k] for k in _ENV_KEYS if k in self.d.environ}
         env["GIT_TERMINAL_PROMPT"] = "0"
+        venv_bin = os.path.dirname(self.d.cfg.python)
+        if venv_bin:  # sshd's bare PATH lacks the venv tools (ruff) the suite shells out to
+            rest = [p for p in env.get("PATH", "").split(os.pathsep) if p and p != venv_bin]
+            env["PATH"] = os.pathsep.join([venv_bin, *rest])
         return env
 
     def _argvs(self, job: Job) -> List[List[str]]:
