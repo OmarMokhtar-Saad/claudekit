@@ -74,7 +74,8 @@ expand `~`, so every path is absolute. Run the owner commands over ssh for the A
 1. Create `<queue-user>` (a standard, non-admin user) and its home `__QUEUE_HOME__`.
 2. Bot token file: mode 0600, owned by `<queue-user>`, and OUTSIDE the state directory
    (`bot_token_path` inside the state dir is refused: the mirror serves that directory).
-3. The GitHub PAT for `gh` needs: Contents RW, Pull requests R, Commit statuses R, Metadata R, **and
+3. The GitHub PAT for `gh` is for fetch and `queue/batch-*` pushes only; ruleset 29496345 refuses it for
+   `main` (landing uses the App identity, A6). It needs: Contents RW, Pull requests R, Commit statuses R, Metadata R, **and
    Checks R (required: without it the G1 oracle cannot PASS)**.
 4. Clone every queued repo under `<queue-user>` and run `gh auth setup-git` as `<queue-user>` so
    `git push` of `queue/batch-*` works with the token.
@@ -112,10 +113,14 @@ and wrong types are refused):
     "bot_token_path": "/absolute/path/outside/state/bot-token",
     "board_out": "/absolute/path/to/board.html",
     "oracle": 1,
+    "land": 0,
+    "app_credentials_path": "/absolute/path/outside/state/app.json",
     "repos": {"<repo>": {"slug": "<owner>/<repo>", "clone": "/absolute/path/to/clone"}}
   }
 }
 ```
+
+Set `land` to 1 only after G1 PASS and the A6 smoke test. `0` (the default) never pushes to `main`.
 
 ### A4. Start the dispatcher
 
@@ -157,6 +162,54 @@ ck queue mirror-key --check ~/.ssh/authorized_keys
    `__CK_PATH__`, `__AIR_HOST__`, `__MIRROR_KEY__`, `__AIR_STATE_DIR__`, `__MIRROR_DIR__`,
    `__PIPX_BIN__`, `__HOME__` and `__LOG_DIR__`, then
    `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.claudekit.queue-mirror.plist`.
+
+### A6. Landing identity (GitHub App)
+
+Landing pushes with a short-lived GitHub App token, never the PAT. Owner-run commands:
+
+1. On the Pro, build a stripped credentials file (only `id` and `pem`) and install it for `<queue-user>`
+   as `__APP_JSON__`: mode 0600, owner `<queue-user>`, outside the state directory. The secret is read
+   from a file and never appears on a command line:
+
+```
+! python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); json.dump({"id":d["id"],"pem":d["pem"]},sys.stdout)' ~/.config/ck-queue/app.json | ssh <air-admin>@<air-host> "sudo install -m 600 -o <queue-user> /dev/stdin __APP_JSON__"
+```
+
+2. Key-names-only check (prints key names, never values), then the tool versions:
+
+```
+! ssh <air-admin>@<air-host> "sudo -u <queue-user> python3 -c 'import json,sys; print(sorted(json.load(open(sys.argv[1]))))' __APP_JSON__"
+! ssh <air-admin>@<air-host> "sudo -u <queue-user> openssl version"
+! ssh <air-admin>@<air-host> "sudo -u <queue-user> gh --version"
+```
+
+3. **Smoke test (prerequisite for `land` = 1).** As `<queue-user>`, mint one App token, then run
+   `git push --dry-run origin <trunk-sha>:refs/heads/main` in the dispatcher clone, first with the helper
+   env (`credential.helper` cleared, then `!gh auth git-credential`), then with the extraheader env
+   (`http.https://github.com/.extraheader`). Record which one works and set the module constant
+   `PUSH_AUTH` in `land_git.py` to match (`"helper"` default, or `"extraheader"`) before `land` is 1.
+4. Force-push ruleset (required before `land` is 1; see LANDING.md): create it with
+
+```
+! gh api -X POST repos/<owner>/<repo>/rulesets --input - <<'JSON'
+{"name":"main: no force push","target":"branch","enforcement":"active","bypass_actors":[],
+ "conditions":{"ref_name":{"include":["refs/heads/main"],"exclude":[]}},
+ "rules":[{"type":"non_fast_forward"}]}
+JSON
+```
+
+Rollback: set `land` to 0 (or `/queue pause`) and delete `__APP_JSON__`.
+
+### A7. Shared inbox and the owner-user `ck`
+
+Set up by hand on 12-21. A shared directory (for example `/Users/Shared/ck-queue/inbox`) owned by
+`<queue-user>`, group `staff`, mode 770, is set as `inbox_dir` in the Air `config.json`, together with
+the `trunk` map `{"<repo>": "main"}`. The owner-user `ck ship` / `ck queue enqueue` and the
+`<queue-user>` dispatcher then read and write the same inbox. The Pro's `CK_QUEUE_REMOTE_CK` points at the
+owner user's `ck` binary.
+
+Values set on 12-21: inbox dir owner `ckqueue`, group `staff`, parent mode 750, inbox mode 770;
+owner-user ck at `~/.local/ck-queue/venv/bin/ck`, pinned ea6395d.
 
 ### Air rollback
 

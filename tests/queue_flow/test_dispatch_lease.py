@@ -100,8 +100,8 @@ def test_red_with_cap_4_holds_batch(tmp_path):
         assert (entry.state, entry.failure_reason) == ("bisecting", "red_batch")
         assert entry.failed_tests == ["tests/a.py::t"]
         assert "needs-owner" not in entry.labels
-        assert (entry.events[-1].state, entry.events[-1].note) == (
-            "bisecting", "batch red; searching for the culprit")
+        assert ("bisecting", "batch red; searching for the culprit") in [
+            (event.state, event.note) for event in entry.events]
 
 
 def test_red_alone_fails_with_tests(tmp_path):

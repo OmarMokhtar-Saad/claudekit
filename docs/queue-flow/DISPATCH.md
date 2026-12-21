@@ -91,6 +91,27 @@ and are rebatched. A Pro fault, a merge conflict, no fresh reply for `heartbeat_
 tests ends in an abort: the batch is `cancelled` and every member is charged one attempt.
 `dispatch --dry-run` reports `blocked: bisecting`.
 
+## Landing (S13)
+
+Landing runs only for repos in the landable set with `dispatch.land` = 1. After the oracle and follow-up
+steps the lander runs once per tick (at most one landing), then the alerts, in one failure-contained block.
+
+1. Not allowed: nothing. Queue `paused`: nothing, note `land_paused`.
+2. Pick the oldest `would_land` batch whose oracle journal entry is `match` with verdict `ok`.
+3. Already on trunk (crash recovery): record it as landed, note `land_recovered:<batch_id>`.
+4. Recheck (members, heads, labels, trunk, journal sha, branch sha, fast-forward); a failing check
+   cancels the batch: `land_stale:<reason>`.
+5. Mint the App token and push the exact argv; success marks the batch `landed`, appends to `land.log`,
+   note `landed:<batch_id>`.
+
+Notes: `landed:`, `land_stale:`, `land_paused`, `land_push_failed` (batch unchanged, retried next tick),
+`land_token:`, `land_failed:` (the lander raised), `alerts_failed:` (the alert pass raised).
+
+Alerts: an open entry over 20 minutes gets one event `over 20 min: <reason>` (re-added only when the
+reason changes). Reasons, in order: `paused`, `red`, `pro_unreachable` (no Pro reply for `heartbeat_s`),
+`waiting_for_suite`. For repos that cannot land, a `would_land` batch's members get one event
+"green, ready for your merge" and the `needs-owner` label.
+
 ## Reaper
 
 A dispatcher-created batch in `red`, `would_land`, `landed` or `cancelled`, finished more than an
