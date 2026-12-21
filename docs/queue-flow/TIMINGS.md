@@ -80,6 +80,17 @@ C_ns 15706 + C_s 132; 0 failed, 0 errors.
   suite_timeout_s 5200.
 - A quiet green run takes about **12 min** (701-706 s) against S = 3467 s for the one-process
   suite: about 4.9x faster.
+- Run 6 (the real runner path, batch b-20261221-ba0da6, PR #228, suite_workers 4): both passes
+  in `suite.log`, counts match (pass 1: 15706, pass 2: 132), 1346 s at a 5-min load near 200
+  against about 3460 s for the three serial batches before it. exit 1 with 3 failures, none from
+  the workers: `test_fleet_skill_phase_a.py::...::test_the_ops_engine_is_actually_clean_under_that_scope`
+  (`FileNotFoundError: 'ruff'`, the ssh forced command hands the runner sshd's bare PATH; the
+  three serial batches before it failed the same way) and
+  `test_hook_latency.py::test_tool_dispatch_median_is_under_the_ceiling[Bash|Edit]` (median
+  5674/7908 ms against 4550/5700 under that load; it also failed serial batch b-20261221-b398d3).
+- Set on the Pro: suite_workers 4, `suite_timeout_s` **3750**, not 3480: `ck queue oracle
+  preflight` has a hard floor `FLOOR_S = 3750` (`oracle_preflight.py:13`), sized for the old
+  one-process suite. Preflight: `suite_timeout_s 3750 >= required 3750`.
 
 ## Two-pass measuring run (suite speed-up step 1)
 
