@@ -118,11 +118,14 @@ def _reap_batch(batch: Batch, git: ReaperGit, clone: Path,
 
 def reap(queue: Queue, git: ReaperGit, clone: Path, now: datetime, grace_s: int = 3600,
          max_age_s: int = 604800,
-         branches_of: Callable[[Batch], Sequence[Target]] = default_targets) -> ReapReport:
+         branches_of: Callable[[Batch], Sequence[Target]] = default_targets,
+         keep_would_land: bool = False) -> ReapReport:
     rep = ReapReport()
     for batch in queue.batches:
         if batch.created_by != "dispatcher" or batch.state not in REAPABLE:
             continue
+        if keep_would_land and batch.state == "would_land":
+            continue  # landing still needs its branch and worktree
         done = _finished(batch)
         if done is None:
             continue

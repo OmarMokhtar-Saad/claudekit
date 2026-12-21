@@ -1,8 +1,9 @@
 """Post-reconcile follow-up of a tick: one bisect step, then the branch/worktree reaper."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Protocol
 
+from claudekit.queue import alerts, land_rules
 from claudekit.queue import batch as bt
 from claudekit.queue.bisect import Bisector, StepResult
 from claudekit.queue.bisect_state import StateStore
@@ -12,6 +13,15 @@ from claudekit.queue.schema_types import Batch
 if TYPE_CHECKING:  # dispatch imports this module; avoid the import cycle at runtime
     from claudekit.queue.dispatch import Deps, TickReport
     from claudekit.queue.dispatch_config import RepoCfg
+
+
+class LandPort(Protocol):
+    def step(self, repo: str, repo_cfg: Any, report: Any) -> None: ...
+
+
+def keeps_would_land(d: "Deps", repo: str, repo_cfg: "RepoCfg") -> bool:
+    """True when this dispatcher will land this repo: its would_land batches are still needed."""
+    return d.lander is not None and land_rules.allowed(repo, repo_cfg.slug)
 
 
 def _step_notes(d: "Deps", repo: str, res: StepResult) -> List[str]:
@@ -51,6 +61,27 @@ def _oracle_step(d: "Deps", repo: str, repo_cfg: "RepoCfg", report: "TickReport"
         report.notes.append(f"oracle_failed:{type(exc).__name__}")
 
 
+def _land_step(d: "Deps", repo: str, repo_cfg: "RepoCfg", report: "TickReport") -> None:
+    if d.lander is None:
+        return
+    try:
+        d.lander.step(repo, repo_cfg, report)
+    except Exception as exc:
+        report.notes.append(f"land_failed:{type(exc).__name__}")
+
+
+def alerts_step(d: "Deps", repo: str, repo_cfg: "RepoCfg", report: "TickReport") -> None:
+    """Over-20-min and ready-for-merge items in one transaction; a failure is only a note."""
+    landable = d.cfg.land == 1 and land_rules.allowed(repo, repo_cfg.slug)
+    try:
+        now = d.clock()
+        with d.store.transaction(repo) as queue:
+            alerts.apply(queue, now, d.cfg.heartbeat_s)
+            alerts.ready_for_merge(queue, now, landable=landable)
+    except Exception as exc:
+        report.notes.append(f"alerts_failed:{type(exc).__name__}")
+
+
 def follow_up(d: "Deps", repo: str, repo_cfg: Optional["RepoCfg"], report: "TickReport") -> None:
     """Never raises: a failure becomes a note on the report."""
     if repo_cfg is None:
@@ -65,12 +96,14 @@ def follow_up(d: "Deps", repo: str, repo_cfg: Optional["RepoCfg"], report: "Tick
         _oracle_step(d, repo, repo_cfg, report, False)
         return
     _oracle_step(d, repo, repo_cfg, report, True)
+    _land_step(d, repo, repo_cfg, report)
     if d.reaper_for is None:
         return
     try:
         git = d.reaper_for(repo)
         rep = reap(d.store.load(repo), git, repo_cfg.clone, d.clock(),
-                   branches_of=_targets(bisector, git))
+                   branches_of=_targets(bisector, git),
+                   keep_would_land=keeps_would_land(d, repo, repo_cfg))
         if rep.removed:
             report.notes.append(f"reaped:{len(rep.removed)}")
     except Exception as exc:

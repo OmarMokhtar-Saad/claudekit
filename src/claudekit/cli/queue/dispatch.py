@@ -44,7 +44,8 @@ def _git_for(cfg: dc.DispatchConfig, env: Dict[str, str]) -> Callable[[str], Any
 
 
 def _deps(cfg: dc.DispatchConfig, inbox_dir: Path, store: Store,
-          forge: Any, env: Dict[str, str], pro: Any, oracle: Any = None) -> Deps:
+          forge: Any, env: Dict[str, str], pro: Any, oracle: Any = None,
+          lander: Any = None) -> Deps:
     def render_board() -> None:
         from claudekit.queue.board import render, write_atomic
 
@@ -54,7 +55,7 @@ def _deps(cfg: dc.DispatchConfig, inbox_dir: Path, store: Store,
                 _now, _uuid, render_board=render_board,
                 allow_paths=lambda repo: load_allow_paths(cfg.repos[repo].clone),
                 reaper_for=lambda repo: GitReaper(cfg.repos[repo].clone, run_env, env),
-                oracle=oracle)
+                oracle=oracle, lander=lander)
 
 
 def _dry_run_dispatcher(store: Store, root: Path, config: Optional[str]) -> Dispatcher:
@@ -113,6 +114,23 @@ def _oracle(cfg: dc.DispatchConfig, store: Store, pro: Any, env: Dict[str, str])
         GhCi(run_env, env), _now, cfg.heartbeat_s, cap_for, enabled=bool(cfg.oracle)))
 
 
+def _lander(cfg: dc.DispatchConfig, store: Store, forge: Any, env: Dict[str, str]) -> Any:
+    """The lander, only when ``dispatch.land`` is 1; the push token never comes from ``env``."""
+    if cfg.land != 1 or cfg.app_credentials_path is None:
+        return None
+    from claudekit.queue.app_token import AppTokens
+    from claudekit.queue.app_token_io import openssl_sign, urllib_http
+    from claudekit.queue.land import LandDeps, Lander
+    from claudekit.queue.land_git import LandGit
+    from claudekit.queue.oracle_store import OracleStore
+
+    tokens = AppTokens(cfg.app_credentials_path, openssl_sign(run_env), urllib_http,
+                       lambda: _now().timestamp())
+    return Lander(LandDeps(store, OracleStore(cfg.state_dir / "oracle"), forge,
+                           lambda repo: LandGit(cfg.repos[repo].clone, run_env, env), tokens,
+                           _now, cfg.state_dir / "land"))
+
+
 def _tick(args) -> int:
     path = Path(args.config) if args.config else None
     cfg = dc.load(path)
@@ -126,7 +144,9 @@ def _tick(args) -> int:
     store = Store(cfg.state_dir, _now)
     pro = ProClient(run_env, cfg.pro_host, cfg.pro_key, scrub_env(), cfg.pro_user)
     oracle = _oracle(cfg, store, pro, env)
-    disp = Dispatcher(_deps(cfg, qcfg.inbox_dir, store, GhForge(run_env, env), env, pro, oracle))
+    forge = GhForge(run_env, env)
+    disp = Dispatcher(_deps(cfg, qcfg.inbox_dir, store, forge, env, pro, oracle,
+                            _lander(cfg, store, forge, env)))
     for repo in sorted(cfg.repos):
         if args.repo and args.repo != repo:
             continue

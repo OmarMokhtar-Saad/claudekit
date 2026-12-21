@@ -55,4 +55,8 @@ If the enqueue fails after the push, the message says `pushed, PR #N is open, en
    direction). `ck` must be on the Air's non-login ssh `PATH`, or set `CK_QUEUE_REMOTE_CK=/path/to/ck` on
    the Pro.
 2. The Pro's `~/.claude/queue/config.json` needs `"role": "pro"` and `"air_host"`; the Air's needs the repo
-   in `trunk`.
+   in `trunk` (`{"<repo>": "main"}`) and `inbox_dir`.
+3. Shared inbox: `inbox_dir` is a directory owned by `<queue-user>`, group `staff`, mode 770, so the
+   owner-user `ck ship` and the `<queue-user>` dispatcher use the same inbox (INSTALL A7).
+4. `CK_QUEUE_REMOTE_CK` on the Pro must point at the owner-user `ck` on the Air, not the `<queue-user>`
+   pipx one. If it is missing you see `ck: command not found` over the non-login ssh.

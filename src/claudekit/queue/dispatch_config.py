@@ -14,7 +14,7 @@ SLOW_SUITE_S = 480
 _KEYS = (
     "owner_login", "bot_login", "batch_cap", "setup_s", "seed_suite_s", "heartbeat_s",
     "max_diff_lines", "max_diff_files", "pro_host", "pro_user", "pro_key", "bot_token_path",
-    "board_out", "repos", "oracle",
+    "board_out", "repos", "oracle", "land", "app_credentials_path",
 )
 _REPO_KEYS = ("slug", "clone")
 _SLUG = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
@@ -48,6 +48,8 @@ class DispatchConfig:
     board_out: Optional[Path] = None
     repos: Mapping[str, RepoCfg] = field(default_factory=dict)
     oracle: int = 1
+    land: int = 0
+    app_credentials_path: Optional[Path] = None
 
     def board_path(self) -> Path:
         return self.board_out or self.state_dir.parent / "board.html"
@@ -113,12 +115,21 @@ def _repos(raw: Dict[str, Any]) -> Dict[str, RepoCfg]:
     return out
 
 
-def _check_token_path(token: Optional[Path], state_dir: Path) -> None:
+def _check_token_path(token: Optional[Path], state_dir: Path, key: str = "bot_token_path") -> None:
     if token is None:
         return
     base, real = state_dir.resolve(), token.resolve()
     if real == base or base in real.parents:
-        raise DispatchConfigError("dispatch.bot_token_path must not be inside the state dir")
+        raise DispatchConfigError(f"dispatch.{key} must not be inside the state dir")
+
+
+def _check_land(land: int, creds: Optional[Path], oracle: int) -> None:
+    if land != 1:
+        return
+    if creds is None:
+        raise DispatchConfigError("dispatch.land needs dispatch.app_credentials_path")
+    if oracle == 0:
+        raise DispatchConfigError("dispatch.land needs dispatch.oracle 1 (the landing gate)")
 
 
 def parse(raw: Any, state_dir: Path) -> DispatchConfig:
@@ -129,6 +140,11 @@ def parse(raw: Any, state_dir: Path) -> DispatchConfig:
         raise DispatchConfigError(f"unknown dispatch key: {unknown[0]}")
     token = _abs(raw, "bot_token_path")
     _check_token_path(token, state_dir)
+    creds = _abs(raw, "app_credentials_path")
+    _check_token_path(creds, state_dir, "app_credentials_path")
+    land = _int(raw, "land", 0, 0, 1) or 0
+    oracle = _int(raw, "oracle", 1, 0, 1) or 0
+    _check_land(land, creds, oracle)
     return DispatchConfig(
         owner_login=_text(raw, "owner_login", required=True) or "",
         state_dir=state_dir,
@@ -142,7 +158,7 @@ def parse(raw: Any, state_dir: Path) -> DispatchConfig:
         pro_host=_host(raw, "pro_host"), pro_user=_host(raw, "pro_user"),
         pro_key=_abs(raw, "pro_key"), bot_token_path=token,
         board_out=_abs(raw, "board_out"), repos=_repos(raw),
-        oracle=_int(raw, "oracle", 1, 0, 1) or 0,
+        oracle=oracle, land=land, app_credentials_path=creds,
     )
 
 

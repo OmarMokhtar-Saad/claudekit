@@ -75,24 +75,24 @@ def _rank(queue: Queue, suite_s: Optional[int], setup_s: int, cap: int, now: dat
             _clear(entry)
 
 
-def _flag_slow(queue: Queue, now: datetime) -> None:
+def _flag_slow(queue: Queue, now: datetime, count_would_land: bool = False) -> None:
     for entry in queue.entries:
         ready = parse_iso(entry.ready_at)
         slow = (ready is not None and entry.state not in TERMINAL and entry.state != "queued"
-                and not _is_would_land(queue, entry) and now - ready > OVER)
+                and (count_would_land or not _is_would_land(queue, entry)) and now - ready > OVER)
         if slow and not entry.over_20min:
             queue.stats.over_20min_total += 1
         entry.over_20min = slow
 
 
 def refresh(queue: Queue, now: datetime, times: List[int], setup_s: int,
-            seed_suite_s: Optional[int], cap: int) -> None:
+            seed_suite_s: Optional[int], cap: int, *, count_would_land: bool = False) -> None:
     """Recompute positions, ETAs, over-20-min flags and the stats block (no events)."""
     stats = queue.stats
     stats.median_suite_s = median_suite(times, seed_suite_s)
     stats.setup_s = setup_s
     _rank(queue, stats.median_suite_s, setup_s, cap, now)
-    _flag_slow(queue, now)
+    _flag_slow(queue, now, count_would_land)
     finished = [b for b in queue.batches if b.state in _DONE][-KEEP:]
     stats.red_rate_last20 = (sum(b.state == "red" for b in finished) / len(finished)
                              if finished else 0.0)

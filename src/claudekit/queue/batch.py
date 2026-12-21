@@ -133,6 +133,20 @@ def apply_lost(queue: Queue, batch: Batch, now: datetime) -> None:
             append_event(queue, entry, "ready", "runner heartbeat lost, requeued", now)
 
 
+def apply_stale(queue: Queue, batch: Batch, now: datetime, note: str) -> None:
+    """Trunk moved under a green batch: cancel it and requeue every member for a rebuild."""
+    for entry in _cancel(queue, batch, now):
+        append_event(queue, entry, "ready", note, now)
+
+
+def apply_landed(queue: Queue, batch: Batch, sha: str, now: datetime) -> None:
+    batch.state = "landed"
+    for entry in members_of(queue, batch):
+        append_event(queue, entry, "merged", f"landed {sha[:7]} on main", now)
+        entry.merged_at = iso_utc(now)
+        entry.batch_id = None
+
+
 def apply_busy(queue: Queue, batch: Batch, now: datetime,
                note: str = "runner busy, retry next tick") -> None:
     for entry in _cancel(queue, batch, now):

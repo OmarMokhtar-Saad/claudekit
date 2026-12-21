@@ -13,7 +13,7 @@ from claudekit.queue import staging
 from claudekit.queue.bisect import Bisector
 from claudekit.queue.checks import append_event, iso_utc
 from claudekit.queue.dispatch_config import DispatchConfig, effective_cap
-from claudekit.queue.dispatch_follow import follow_up
+from claudekit.queue.dispatch_follow import LandPort, alerts_step, follow_up, keeps_would_land
 from claudekit.queue.dispatch_ports import (
     Forge,
     ForgeError,
@@ -46,6 +46,7 @@ class Deps:
     allow_paths: Callable[[str], Sequence[str]] = lambda repo: ()
     reaper_for: Optional[Callable[[str], ReaperGit]] = None  # None = skip reaping
     oracle: Optional[OraclePort] = None  # None = no G1 oracle
+    lander: Optional[LandPort] = None  # None = never land (dispatch.land 0)
     handlers: Mapping[str, Callable[..., Any]] = field(default_factory=lambda: HANDLERS)
 
 
@@ -228,7 +229,9 @@ class Dispatcher:
         if out.kind in ("idle", "green", "red", "lost"):
             self._build(repo, cap, report)
         with store.transaction(repo) as queue:
-            refresh(queue, self.d.clock(), times, cfg.setup_s, cfg.seed_suite_s, cap)
+            refresh(queue, self.d.clock(), times, cfg.setup_s, cfg.seed_suite_s, cap,
+                    count_would_land=keeps_would_land(self.d, repo, repo_cfg))
+        alerts_step(self.d, repo, repo_cfg, report)
         try:
             self.d.render_board()
         except Exception as exc:  # the board is cosmetic; never lose the tick over it
