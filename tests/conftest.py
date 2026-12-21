@@ -32,6 +32,7 @@ import pytest
 
 
 def pytest_configure(config):
+    pin_tests_package()  # see _tests_pin.py: a foreign `tests` must not shadow ours
     config.addinivalue_line(
         "markers", "serial: timing-bound; CI runs it outside the parallel pass"
     )
@@ -105,4 +106,5 @@ def reflection_env(tmp_path):
         yield active
 
 # the lifecycle fixture shared by tests/test_worktree_*.py
+from _tests_pin import pin_tests_package  # noqa: E402
 from _worktree_fixtures import wt_env  # noqa: E402,F401
