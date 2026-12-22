@@ -29,6 +29,7 @@ from claudekit.queue.runner_docs import DocsOnly, reader_targets
 from claudekit.queue.runner_git import Exec
 from claudekit.queue.runner_log import RunnerLog
 from claudekit.queue.runner_passes import PassEnv, build_passes, read_segment_tail, run_passes
+from claudekit.queue.runner_suspend import SuspendWatch, fault_flags, settle, watch_for
 
 GRACE_S = 10
 TAIL_BYTES = 2 * 1024 * 1024
@@ -89,6 +90,8 @@ class Outcome:
     changed: Tuple[str, ...] = ()  # docs readers mode: the doc files the batch changed
     readers: Tuple[str, ...] = ()  # ... and the reader test files run instead of the suite
     infra_fault: bool = False  # the checks could not be trusted: not a red batch
+    slept_s: int = 0
+    suspended: bool = False
 
 
 def load_job(path: Path, cfg: RunnerConfig) -> Job:
@@ -132,11 +135,13 @@ class Worker:
     def run(self, job_path: Path) -> int:
         job = load_job(job_path, self.d.cfg)
         started = self.d.clock()
+        watch = watch_for(self.d, job)
         try:
-            out = self._execute(job)
+            out = self._execute(job, watch)
         except Exception as exc:  # the worker must always write a result and free the lock
             self.d.log.write("alert", "worker_fault", job.batch_id, type(exc).__name__)
             out = Outcome(EXIT_FAULT)
+        out = settle(out, watch.slept_s, EXIT_FAULT)
         try:
             self._write_result(job, out, started)
         finally:
@@ -171,7 +176,7 @@ class Worker:
         except OSError:
             return
 
-    def _execute(self, job: Job) -> Outcome:
+    def _execute(self, job: Job, watch: SuspendWatch) -> Outcome:
         d, run_dir = self.d, self.d.cfg.run_dir(job.batch_id)
         log_path = run_dir / self._names(job)[1]
         self._keep_awake()
@@ -179,7 +184,7 @@ class Worker:
             start=lambda argv: d.spawn(argv, job.worktree, self._env(), log_path),
             kill=self._kill,
             renew=lambda: d.lock.renew(job.batch_id, job.nonce, d.cfg.lease_s),
-            clock=lambda: d.clock().timestamp(), sleep=d.sleep, cancelled=d.cancelled,
+            clock=watch.clock, sleep=watch.sleep, cancelled=d.cancelled,
             budget_s=d.cfg.suite_timeout_s, renew_s=d.cfg.renew_s, log_path=log_path,
             fault_exit=EXIT_FAULT,
             note=lambda m: d.log.write("alert", "suite_pass", job.batch_id, m))
@@ -282,10 +287,9 @@ class Worker:
         body: Dict[str, Any] = {
             "version": 1, "batch_id": job.batch_id, "nonce": job.nonce, "sha": job.sha,
             "kind": job.kind, "exit": out.exit, "failed_tests": failed,
-            "duration_s": int((self.d.clock() - started).total_seconds()),
+            "duration_s": int((self.d.clock() - started).total_seconds()) - out.slept_s,
             "timed_out": out.timed_out, "cancelled": out.cancelled, "lost": out.lost}
-        if out.infra_fault:
-            body["infra_fault"] = True
+        body.update(fault_flags(out))
         if out.readers:
             body.update(docs_readers_run=True, changed_count=len(out.changed),
                         changed_files=list(out.changed[:50]), reader_files=list(out.readers))

@@ -7,6 +7,7 @@ from claudekit.queue import alerts, land_rules
 from claudekit.queue import batch as bt
 from claudekit.queue.bisect import Bisector, StepResult
 from claudekit.queue.bisect_state import StateStore
+from claudekit.queue.dispatch_reconcile import Waits
 from claudekit.queue.reaper import ReaperGit, Target, default_targets, reap
 from claudekit.queue.schema_types import Batch
 
@@ -89,7 +90,7 @@ def follow_up(d: "Deps", repo: str, repo_cfg: Optional["RepoCfg"], report: "Tick
     cfg = d.cfg
     try:
         bisector = Bisector(d.store, d.pro, d.git_for(repo), StateStore(cfg.state_dir / "bisect"),
-                            d.clock, cfg.heartbeat_s)
+                            d.clock, Waits(cfg.heartbeat_s, cfg.unreachable_cap_s))
         report.notes.extend(_step_notes(d, repo, bisector.step(repo)))
     except Exception as exc:
         report.notes.append(f"bisect_failed:{type(exc).__name__}")

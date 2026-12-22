@@ -5,6 +5,7 @@ import subprocess
 
 from claudekit.queue.bisect import Bisector
 from claudekit.queue.bisect_state import StateStore
+from claudekit.queue.dispatch_reconcile import Waits
 from claudekit.queue.schema_types import Batch
 from tests.queue_flow.helpers.bisect_rig import FakeFailingPro
 from tests.queue_flow.helpers.fakes import FixedClock, make_entry, seed_queue
@@ -41,7 +42,7 @@ def test_real_git_bisect_finds_pr3(tmp_path):
         return 0 if probe.returncode else 1
 
     bisector = Bisector(store, FakeFailingPro(exit_for), fix.staging(),  # type: ignore[arg-type]
-                        StateStore(tmp_path / "bisect"), FixedClock(), 600)
+                        StateStore(tmp_path / "bisect"), FixedClock(), Waits.of(600))
     for _ in range(40):
         result = bisector.step("demo")
         if result.kind != "wait":

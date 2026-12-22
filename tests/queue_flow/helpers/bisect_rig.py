@@ -7,6 +7,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from claudekit.queue.bisect import Bisector
 from claudekit.queue.bisect_state import StateStore
+from claudekit.queue.dispatch_reconcile import Waits
 from claudekit.queue.schema_types import Batch
 from tests.queue_flow.helpers.fakes import FixedClock, make_entry, seed_queue
 
@@ -38,6 +39,7 @@ class FakeFailingPro:
         self.reply_state: Optional[str] = None  # None=done, or running / lost
         self.stale_nonce = False
         self.unreachable = False
+        self.suspended = False
 
     def failing(self, batch_id: str, sha: str, nonce: str, tests: Sequence[str]) -> Dict[str, Any]:
         self.calls.append((batch_id, sha, nonce, tuple(tests)))
@@ -64,6 +66,8 @@ class FakeFailingPro:
         if state == "done":
             code = self.exit_for(batch_id, sha)
             result = {"nonce": run_nonce, "sha": sha, "exit": code, "failed_tests": list(TESTS[:1])}
+            if self.suspended:
+                result.update(exit=125, suspended=True, infra_fault=True, failed_tests=[])
         reported = "0" * 32 if self.stale_nonce else run_nonce
         return {"ok": True, "kind": "ok",
                 "failing": {"state": state, "nonce": reported, "sha": sha, "result": result}}
@@ -117,7 +121,8 @@ class RecordingGit:
 class Rig:
     def __init__(self, tmp_path: Path, exit_for: Optional[Callable[[str, str], int]] = None,
                  attempts: Sequence[int] = (0, 0, 0, 0), tests: Sequence[str] = TESTS,
-                 heartbeat_s: int = 600) -> None:
+                 heartbeat_s: int = 600,
+                 unreachable_cap_s: Optional[int] = None) -> None:
         self.clock = FixedClock()
         entries = [make_entry(pr=i + 1, head_sha=head(i + 1), state="ready", batch_id=BID,
                               attempts=a, failure_reason="red_batch", failed_tests=list(tests))
@@ -132,11 +137,12 @@ class Rig:
         self.git = RecordingGit()
         self.sidecar = StateStore(tmp_path / "bisect")
         self.heartbeat_s = heartbeat_s
+        self.unreachable_cap_s = unreachable_cap_s
         self.bisector = self.make()
 
     def make(self) -> Bisector:
         return Bisector(self.store, self.pro, self.git, self.sidecar, self.clock,  # type: ignore[arg-type]
-                        self.heartbeat_s)
+                        Waits(self.heartbeat_s, self.unreachable_cap_s or self.heartbeat_s))
 
     def run(self, bisector: Optional[Bisector] = None, limit: int = 60):
         bisector = bisector or self.bisector
@@ -161,3 +167,9 @@ def bad_pr(pr: int, git: RecordingGit) -> Callable[[str, str], int]:
         merged = next(m for t, m in git.merged.items() if git.heads.get(t.name) == sha)
         return 1 if head(pr) in merged else 0
     return exit_for
+
+
+def red_rig(tmp_path, pr=3, **kw):
+    rig = Rig(tmp_path, **kw)
+    rig.pro.exit_for = bad_pr(pr, rig.git)
+    return rig

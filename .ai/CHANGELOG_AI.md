@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-22 -- unreachable or sleeping Pro: bisect, lease, suite (branch `fix/queue-bisect-unreachable`)
+Claude Opus 5.5, main session + plan-implementer (5 spawns). Plan `.claude/plans/plan-queue-bisect-unreachable.md` (APPROVED 93, round 2). Bisector takes `Waits`; shared `red_rig`, new `lease_rig`/`suite_rig` helpers; new `runner_suspend.py`; `Verdict.why` in dispatch_reconcile. Follow-up: oracle `_lost` ignores `charge` (oracle_hold.py:122-127).
 ## 2026-12-22 -- unreachable Pro runner is not a lost batch (branch `fix/queue-unreachable-not-lost`)
 Claude Sonnet 5.6, via plan-implementer. Plan `.claude/plans/plan-queue-unreachable-not-lost.md` (APPROVED 93). Incident: #238's batch was green on the Pro, but 600 s of silence made the Air call it lost, start two more batches and fail it `runner_lost`. Fix in `dispatch_config.py`, `dispatch_reconcile.py`, `dispatch.py`, `oracle_deps.py`, `oracle_hold.py`, `cli/queue/dispatch.py` plus tests: `unreachable_cap_s` (heartbeat + 3750), build-gate probe, `merged` sync for hand-merged entries. Follow-up (question): bisect aborts still charge every member (`bisect.py`); keep or change?
 ## 2026-12-22 -- runner CI checks pre-pass (branch `feat/runner-ci-checks`)

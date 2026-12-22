@@ -54,8 +54,11 @@ def apply_culprit(queue: Queue, parent: Batch, index: int, failed_tests: Sequenc
         append_event(queue, entry, "failed", f"bisect culprit (prefix {prefix})", now)
 
 
-def apply_abort(queue: Queue, parent: Batch, now: datetime, why: str) -> None:
+def apply_abort(queue: Queue, parent: Batch, now: datetime, why: str,
+                charge: bool = True) -> None:
     _finish(parent, "cancelled", now)
     for entry in members_of(queue, parent):
-        _charge(entry)
-        _release(queue, entry, f"bisect aborted: {why}", now)
+        if charge:
+            _charge(entry)
+        suffix = "" if charge else " (no attempt charged)"
+        _release(queue, entry, f"bisect aborted: {why}{suffix}", now)
