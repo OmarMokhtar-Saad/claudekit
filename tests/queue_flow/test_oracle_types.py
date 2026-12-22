@@ -62,6 +62,20 @@ def test_from_dict_rejects_unknown_key_and_bad_types():
         ot.OracleEntry.from_dict({**raw, "state": "nope"})
 
 
+def test_free_losses_round_trip_and_default():
+    entry = _entry(free_losses=2)
+    assert ot.OracleEntry.from_dict(entry.to_dict()) == entry
+    old = _entry().to_dict()
+    old.pop("free_losses", None)
+    assert ot.OracleEntry.from_dict(old).free_losses == 0
+
+
+def test_from_dict_rejects_bad_free_losses():
+    raw = _entry().to_dict()
+    with pytest.raises(ValueError, match="bad type for free_losses"):
+        ot.OracleEntry.from_dict({**raw, "free_losses": "x"})
+
+
 def test_deps_frozen():
     deps = OracleDeps(None, None, None, None, None, None, None, 1, None)
     with pytest.raises(dataclasses.FrozenInstanceError):

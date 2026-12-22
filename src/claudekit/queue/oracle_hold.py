@@ -13,6 +13,7 @@ from claudekit.queue.oracle_enrol import Ctx
 from claudekit.queue.oracle_store import Journal
 from claudekit.queue.oracle_types import (
     CANCEL_RETRY_S,
+    MAX_FREE_LOSSES,
     MAX_TIMEOUTS,
     MAX_TRIES,
     OracleEntry,
@@ -119,12 +120,27 @@ def _red(entry: OracleEntry, ctx: Ctx, result: Dict[str, Any]) -> None:
         entry.confirming, entry.state, entry.cancel_sent_at = True, "pending", None
 
 
-def _lost(deps: OracleDeps, entry: OracleEntry, ctx: Ctx) -> None:
+def _free_loss(entry: OracleEntry, verdict: Verdict, ctx: Ctx) -> bool:
+    """An uncharged loss requeues free while the bound lasts; True when it did."""
+    if verdict.charge:
+        return False
+    if entry.free_losses >= MAX_FREE_LOSSES:
+        entry.note = "free_loss_cap"
+        return False
+    entry.free_losses += 1
+    entry.state, entry.cancel_sent_at = "pending", None
+    entry.note = verdict.why or "Pro unreachable"
+    ctx.notes.append(f"oracle_free_loss:{entry.parent_id}")
+    return True
+
+
+def _lost(deps: OracleDeps, entry: OracleEntry, verdict: Verdict, ctx: Ctx) -> None:
     if entry.state == "yielding":
         entry.state, entry.cancel_sent_at = "pending", None
         return
     _cancel(deps, entry.run_id)
-    _charge(entry, "lost", ctx.now, {})
+    if not _free_loss(entry, verdict, ctx):
+        _charge(entry, "lost", ctx.now, {})
 
 
 def _apply(deps: OracleDeps, repo: str, entry: OracleEntry, verdict: Verdict, ctx: Ctx) -> None:
@@ -136,7 +152,7 @@ def _apply(deps: OracleDeps, repo: str, entry: OracleEntry, verdict: Verdict, ct
     elif verdict.kind == "red":
         _red(entry, ctx, result)
     else:
-        _lost(deps, entry, ctx)
+        _lost(deps, entry, verdict, ctx)
 
 
 def poll(deps: OracleDeps, repo: str, journal: Journal, entry: OracleEntry, ctx: Ctx) -> None:

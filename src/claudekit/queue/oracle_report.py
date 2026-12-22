@@ -38,6 +38,7 @@ class Report:
     flake_rows: Rows
     ci_rows: Rows
     unresolved_rows: Rows
+    free_losses: int = 0
 
 
 def _days(since: str, now: datetime) -> float:
@@ -59,8 +60,8 @@ def _rows(entries: List[OracleEntry], kind: str) -> Rows:
     if kind == "ci":
         return tuple({"parent": e.parent_id, "verdict": e.ci_verdict,
                       "checks": _failed_checks(e), "note": e.note} for e in entries)
-    return tuple({"parent": e.parent_id, "reason": e.note or "unresolved", "tries": e.tries}
-                 for e in entries)
+    return tuple({"parent": e.parent_id, "reason": e.note or "unresolved", "tries": e.tries,
+                  "free_losses": e.free_losses} for e in entries)
 
 
 def _blockers(days: float, counted: int, undecided: int, unresolved: int,
@@ -101,7 +102,8 @@ def summarize(journal: Journal, now: datetime) -> Report:
         () if passing else blocked, tuple(journal.restarts[-1:]),
         "FAIL" if failing else "PASS" if passing else "COUNTING",
         _rows(mism, "mismatch"), _rows(flakes, "flake"), _rows(ci_bad + ci_pend + ci_unk, "ci"),
-        _rows(unresolved, "unresolved"))
+        _rows(unresolved, "unresolved"),
+        free_losses=sum(e.free_losses for e in mine))
 
 
 def as_dict(report: Report) -> Dict[str, Any]:
@@ -117,12 +119,16 @@ def render(report: Report) -> str:
              f"matches {r.matches}  mismatches {r.mismatches}  flakes {r.flakes}  "
              f"unresolved {r.unresolved}  undecided {r.undecided}",
              f"ci failed {r.ci_failed}  pending {r.ci_pending}  unknown {r.ci_unknown}"]
+    if r.free_losses:
+        lines.append(f"free re-runs {r.free_losses}")
     lines += [f"mismatch {x['parent']} exit {x['exit']} {', '.join(x['failed_tests'])}"
               for x in r.mismatch_rows]
     lines += [f"flake {x['parent']} (first failed run {x['first_fail']})" for x in r.flake_rows]
     lines += [f"ci {x['verdict']} {x['parent']} {', '.join(x['checks'])} {x['note']}".rstrip()
               for x in r.ci_rows]
-    lines += [f"unresolved {x['parent']}: {x['reason']}" for x in r.unresolved_rows]
+    lines += [f"unresolved {x['parent']}: {x['reason']}"
+              + (f" (free re-runs {x['free_losses']})" if x["free_losses"] else "")
+              for x in r.unresolved_rows]
     if r.blocked_by:
         lines.append("blocked_by: " + "; ".join(r.blocked_by))
     if r.g1 == "FAIL":

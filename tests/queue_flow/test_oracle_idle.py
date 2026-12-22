@@ -3,24 +3,12 @@ from __future__ import annotations
 
 import pytest
 
-from tests.queue_flow.helpers.fakes import make_entry
-from tests.queue_flow.helpers.oracle_rig import entry, make, step
-
-
-def add_ready(rig):
-    with rig.store.transaction("demo") as queue:
-        queue.entries.append(make_entry(pr=900, head_sha="9" * 40, state="ready"))
+from tests.queue_flow.helpers.oracle_rig import add_ready, entry, make, running_status, step
 
 
 def drop_ready(rig):
     with rig.store.transaction("demo") as queue:
         queue.entries = [e for e in queue.entries if e.pr != 900]
-
-
-def running_status(rig, state="running"):
-    e = entry(rig)
-    rig.pro.set_status(e.run_id, {"kind": "ok", "suite": {
-        "nonce": e.nonce, "sha": e.staging_sha, "state": state}})
 
 
 @pytest.mark.parametrize("blocker", ["testing", "bisecting", "ready", "paused"])

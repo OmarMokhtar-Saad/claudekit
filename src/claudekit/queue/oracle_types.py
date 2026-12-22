@@ -9,6 +9,7 @@ from claudekit.queue import bisect_state
 
 STATES = ("pending", "running", "yielding", "match", "mismatch", "unresolved")
 MAX_TRIES = 3
+MAX_FREE_LOSSES = 3
 MAX_TIMEOUTS = 2
 CI_RECHECK_S = 600
 CI_WAIT_S = 21600
@@ -59,6 +60,7 @@ class OracleEntry:
     ci_not_counted: List[str] = field(default_factory=list)
     cleaned: bool = False
     stuck: int = 0
+    free_losses: int = 0
     note: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
@@ -95,7 +97,7 @@ _STR = ("parent_id", "staging_sha", "base_sha", "seed", "would_land_at", "state"
         "note")
 _OPT_STR = ("run_id", "nonce", "started_at", "fresh_at", "cancel_sent_at", "decided_at",
             "ci_checked_at")
-_INT = ("attempts", "yields", "stuck")
+_INT = ("attempts", "yields", "stuck", "free_losses")
 _OPT_INT = ("exit",)
 _BOOL = ("confirming", "flake", "cleaned")
 _LIST = ("members", "run_ids", "tries", "failed_tests", "ci_not_counted", "ci_members")

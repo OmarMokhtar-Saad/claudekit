@@ -114,3 +114,19 @@ def test_text_prints_the_last_restart_row():
                        "ci_failed": 0, "by": "owner", "reason": "b-x"})
     text = render(summarize(j, NOW))
     assert "last retry" in text and "by owner" in text
+
+
+def test_free_losses_are_reported():
+    lost = ent(95, "unresolved", free_losses=3, note="free_loss_cap", tries=["lost"] * 3)
+    r = report([ent(94, "pending", free_losses=2), lost,
+                ent(96, landed="2026-11-30T00:00:00Z", free_losses=4)])
+    out = as_dict(r)
+    assert (r.free_losses, out["free_losses"], out["unresolved_rows"][0]["free_losses"]) == (5, 5, 3)
+    text = render(r)
+    assert "free re-runs 5" in text
+    assert f"unresolved {lost.parent_id}: free_loss_cap (free re-runs 3)" in text
+
+
+def test_no_free_losses_no_line():
+    r = report([ent(97, "unresolved", free_losses=0)])
+    assert "free re-runs" not in render(r)

@@ -127,6 +127,36 @@ def ent(n: int, state: str = "match", **kw: Any) -> OracleEntry:
                        state=state, ci_verdict=kw.pop("ci_verdict", "ok"), **kw)
 
 
+def finish(rig, exit_code=0, **flags):
+    e = entry(rig)
+    rig.pro.finish(e.run_id, e.nonce, e.staging_sha, exit_code, **flags)
+
+
+def add_ready(rig):
+    with rig.store.transaction("demo") as queue:
+        queue.entries.append(make_entry(pr=900, head_sha="9" * 40, state="ready"))
+
+
+def running_status(rig, state="running"):
+    e = entry(rig)
+    rig.pro.set_status(e.run_id, {"kind": "ok", "suite": {
+        "nonce": e.nonce, "sha": e.staging_sha, "state": state}})
+
+
+def suspend(rig):
+    """Start (if pending), finish as suspended, judge without restarting."""
+    step(rig)
+    finish(rig, 1, suspended=True)
+    return step(rig, allow_start=False)
+
+
+def lose(rig):
+    """Start (if pending), report a charged loss, judge without restarting."""
+    step(rig)
+    running_status(rig, "lost")
+    step(rig, allow_start=False)
+
+
 def write_journal(state_dir: Path, entries: list, repo: str = "r") -> Path:
     store = OracleStore(state_dir / "oracle")
     store.save(Journal(repo, SINCE, entries=entries))
