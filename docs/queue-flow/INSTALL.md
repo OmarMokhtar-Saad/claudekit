@@ -98,6 +98,23 @@ If `status` keeps reporting a holder: read the `pid` in `~/.claude/queue-runner/
 is dead (`ps -p <pid>`), then delete `suite.lock`. A crashed worker frees itself about 180 s after its
 last lease renewal. An unreadable lease file is never taken over automatically: delete it by hand.
 
+### 5. Upgrade the runner code
+
+Run on the Pro. `<SHA>` is the commit to install, `<checkout>` a clone that has it,
+`<runner-home>` and `<runner venv>` the runner's directory and virtualenv, and `<runner config>`
+the file from step 1.
+
+```bash
+mkdir <runner-home>/src-<SHA>
+git -C <checkout> archive <SHA> | tar -x -C <runner-home>/src-<SHA>
+<runner venv>/bin/python -m pip install --upgrade <runner-home>/src-<SHA>
+<runner venv>/bin/python -m pip install -r <runner-home>/src-<SHA>/scripts/ci-tool-pins.txt
+<runner venv>/bin/python <runner-home>/src-<SHA>/scripts/ci-checks.py --preflight
+<runner venv>/bin/ck queue oracle preflight --repo <repo> --runner-config <runner config>
+```
+
+Keep the old `src-<SHA>` directory for rollback.
+
 ### Rollback
 
 Delete the `authorized_keys` line. Optionally remove `~/.claude/queue-runner/` and the
@@ -251,6 +268,19 @@ owner user's `ck` binary.
 
 Values set on 12-21: inbox dir owner `ckqueue`, group `staff`, parent mode 750, inbox mode 770;
 owner-user ck at `~/.local/ck-queue/venv/bin/ck`, pinned ea6395d.
+
+### A8. Upgrade the dispatcher
+
+Upgrade the Air first, then the Pro (step 5). Placeholders are replaced locally, as above.
+
+1. Stop the dispatcher (A4): `sudo launchctl bootout system/com.claudekit.queue-dispatch`.
+2. Reinstall `ck` as `<queue-user>` at the new version (A1 step 5):
+   `pipx install --force claudekit-agents==<version>`. For an unreleased merge SHA, pass the path
+   of a `git archive` tree of that SHA instead of `claudekit-agents==<version>`.
+3. Check with `ck queue dispatch --dry-run --root <state-dir>`.
+4. Bootstrap the dispatcher again (A4).
+5. Owner step, needs a terminal:
+   `sudo -u <queue-user> __CK_PATH__ queue oracle restart --yes --repo <repo> --config __CONFIG__`
 
 ### Air rollback
 
