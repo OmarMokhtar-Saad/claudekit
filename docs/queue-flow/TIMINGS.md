@@ -89,8 +89,10 @@ C_ns 15706 + C_s 132; 0 failed, 0 errors.
   `test_hook_latency.py::test_tool_dispatch_median_is_under_the_ceiling[Bash|Edit]` (median
   5674/7908 ms against 4550/5700 under that load; it also failed serial batch b-20261221-b398d3).
 - Set on the Pro: suite_workers 4, `suite_timeout_s` **3750**, not 3480: `ck queue oracle
-  preflight` has a hard floor `FLOOR_S = 3750` (`oracle_preflight.py:13`), sized for the old
-  one-process suite. Preflight: `suite_timeout_s 3750 >= required 3750`.
+  preflight` had a hard floor of 3750 then, sized for the old one-process suite (`FLOOR_S` in
+  `oracle_preflight.py:13` is 2800 now). Preflight: `suite_timeout_s 3750 >= required 3750`.
+- The dispatcher's `unreachable_cap_s` (default `heartbeat_s` + this 3750 = 4350 s) is how long it
+  waits for a silent Pro, so a running suite can finish and be collected.
 - 2026-12-21: `FLOOR_S` lowered to 2800 (about 1.5x the slowest loaded parallel batch, 1862 s).
   The preflight still demands 1.5x the median of recent batches when that is higher.
 

@@ -11,10 +11,12 @@ from claudekit.queue import config as queue_config
 
 HOST_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$")
 SLOW_SUITE_S = 480
+PRO_SUITE_TIMEOUT_S = 3750  # deployed Pro suite_timeout_s, TIMINGS.md
 _KEYS = (
     "owner_login", "bot_login", "batch_cap", "batch_linger_s", "setup_s", "seed_suite_s", "heartbeat_s",
     "max_diff_lines", "max_diff_files", "pro_host", "pro_user", "pro_key", "bot_token_path",
     "board_out", "repos", "oracle", "land", "app_credentials_path", "github_owner_logins",
+    "unreachable_cap_s",
 )
 _REPO_KEYS = ("slug", "clone")
 _SLUG = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
@@ -52,6 +54,7 @@ class DispatchConfig:
     land: int = 0
     app_credentials_path: Optional[Path] = None
     github_owner_logins: Tuple[str, ...] = ()  # empty = PR comment commands never read
+    unreachable_cap_s: int = 600 + PRO_SUITE_TIMEOUT_S
 
     def board_path(self) -> Path:
         return self.board_out or self.state_dir.parent / "board.html"
@@ -145,6 +148,15 @@ def _check_land(land: int, creds: Optional[Path], oracle: int) -> None:
         raise DispatchConfigError("dispatch.land needs dispatch.oracle 1 (the landing gate)")
 
 
+def _cap(raw: Dict[str, Any], heartbeat: int) -> int:
+    """How long a silent Pro is waited for; never shorter than the heartbeat."""
+    default = heartbeat + PRO_SUITE_TIMEOUT_S
+    cap = _int(raw, "unreachable_cap_s", default, 1, 604800) or default
+    if cap < heartbeat:
+        raise DispatchConfigError("dispatch.unreachable_cap_s must be at least heartbeat_s")
+    return cap
+
+
 def parse(raw: Any, state_dir: Path) -> DispatchConfig:
     if not isinstance(raw, dict):
         raise DispatchConfigError("dispatch must be an object")
@@ -158,6 +170,7 @@ def parse(raw: Any, state_dir: Path) -> DispatchConfig:
     land = _int(raw, "land", 0, 0, 1) or 0
     oracle = _int(raw, "oracle", 1, 0, 1) or 0
     _check_land(land, creds, oracle)
+    heartbeat = _int(raw, "heartbeat_s", 600, 1, 86400) or 600
     return DispatchConfig(
         owner_login=_text(raw, "owner_login", required=True) or "",
         state_dir=state_dir,
@@ -166,7 +179,7 @@ def parse(raw: Any, state_dir: Path) -> DispatchConfig:
         batch_linger_s=_int(raw, "batch_linger_s", 0, 0, 86400) or 0,
         setup_s=_int(raw, "setup_s", 0, 0, 86400) or 0,
         seed_suite_s=_int(raw, "seed_suite_s", None, 1, 86400),
-        heartbeat_s=_int(raw, "heartbeat_s", 600, 1, 86400) or 600,
+        heartbeat_s=heartbeat, unreachable_cap_s=_cap(raw, heartbeat),
         max_diff_lines=_int(raw, "max_diff_lines", 2000, 1, 10_000_000) or 2000,
         max_diff_files=_int(raw, "max_diff_files", 200, 1, 2000) or 200,
         pro_host=_host(raw, "pro_host"), pro_user=_host(raw, "pro_user"),

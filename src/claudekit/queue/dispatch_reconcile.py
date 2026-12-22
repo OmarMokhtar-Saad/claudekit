@@ -9,7 +9,7 @@ from claudekit.queue import batch as bt
 from claudekit.queue.checks import iso_utc
 from claudekit.queue.dispatch_ports import ProPort
 from claudekit.queue.pro_client import ProUnreachable
-from claudekit.queue.schema_types import Batch
+from claudekit.queue.schema_types import Batch, Queue
 from claudekit.queue.store import Store
 
 LEASE_GRACE = timedelta(seconds=60)
@@ -23,9 +23,20 @@ class Outcome:
 
 @dataclass(frozen=True)
 class Verdict:
-    kind: str  # wait | green | red | lost
+    kind: str  # wait | started | green | red | lost
     fresh: bool = False  # a reply carrying our nonce arrived: the runner is reachable
     result: Optional[Dict[str, Any]] = None
+    charge: bool = True  # lost only: False requeues without counting an attempt
+
+
+@dataclass(frozen=True)
+class Waits:
+    heartbeat_s: int
+    unreachable_cap_s: int
+
+    @classmethod
+    def of(cls, heartbeat_s: int) -> "Waits":  # callers without a cap: cap = heartbeat
+        return cls(heartbeat_s, heartbeat_s)
 
 
 def _silent(batch: Batch, reachable_at: Optional[str], now: datetime, heartbeat_s: int) -> bool:
@@ -34,10 +45,13 @@ def _silent(batch: Batch, reachable_at: Optional[str], now: datetime, heartbeat_
 
 
 def judge(batch: Batch, reply: Optional[Dict[str, Any]], reachable_at: Optional[str],
-          now: datetime, heartbeat_s: int) -> Verdict:
+          now: datetime, waits: Waits) -> Verdict:
     """Pure decision from one ``status`` reply (None = unreachable) and the clocks."""
-    quiet = Verdict("lost" if _silent(batch, reachable_at, now, heartbeat_s) else "wait")
-    if reply is None or reply.get("kind") == "error":
+    if reply is None:  # unreachable is not lost: only the long cap gives up, and nobody is charged
+        gone = _silent(batch, reachable_at, now, waits.unreachable_cap_s)
+        return Verdict("lost" if gone else "wait", charge=False)
+    quiet = Verdict("lost" if _silent(batch, reachable_at, now, waits.heartbeat_s) else "wait")
+    if reply.get("kind") == "error":
         return quiet
     if reply.get("kind") == "mismatch":
         return Verdict("lost")
@@ -58,6 +72,27 @@ def judge(batch: Batch, reply: Optional[Dict[str, Any]], reachable_at: Optional[
     return Verdict("lost" if _lease_expired(batch, reply, now) else "wait", True)
 
 
+def judge_building(batch: Batch, reply: Optional[Dict[str, Any]], reachable_at: Optional[str],
+                   now: datetime, waits: Waits) -> Verdict:
+    """No start reply yet. Adopt a run that did start; a building batch is never charged."""
+    if reply is None:
+        return judge(batch, None, reachable_at, now, waits)
+    suite = reply.get("suite")
+    if (isinstance(suite, dict) and suite.get("nonce") == batch.nonce
+            and suite.get("sha") == batch.staging_sha):
+        return Verdict("started", True)
+    stuck = _silent(batch, None, now, waits.heartbeat_s)
+    return Verdict("lost" if stuck else "wait", charge=False)
+
+
+def pro_answers(pro: ProPort, batch_id: str) -> bool:
+    try:
+        pro.status(batch_id, None)
+    except ProUnreachable:
+        return False
+    return True
+
+
 def _lease_expired(batch: Batch, reply: Dict[str, Any], now: datetime) -> bool:
     lock = reply.get("lock")
     if not isinstance(lock, dict) or lock.get("batch_id") != batch.id:
@@ -66,11 +101,33 @@ def _lease_expired(batch: Batch, reply: Dict[str, Any], now: datetime) -> bool:
     return until is not None and now > until + LEASE_GRACE
 
 
+def _apply_lost(queue: Queue, batch: Batch, charge: bool, now: datetime) -> None:
+    """A charged loss counts an attempt; an uncharged one (silence, no start) requeues free."""
+    if charge:
+        bt.apply_lost(queue, batch, now)
+        return
+    why = "start never reached the runner" if batch.state == "building" else "Pro unreachable"
+    bt.apply_busy(queue, batch, now, f"{why}, requeued (no attempt charged)")
+
+
+def _apply_verdict(queue: Queue, batch: Batch, verdict: Verdict, now: datetime) -> None:
+    """Move the batch to the state the verdict names; ``wait`` changes nothing."""
+    if verdict.kind == "green":
+        bt.apply_green(queue, batch, now)
+    elif verdict.kind == "red":
+        tests = (verdict.result or {}).get("failed_tests")
+        bt.apply_red(queue, batch, tests if isinstance(tests, list) else [], now)
+    elif verdict.kind == "started" and batch.state == "building":
+        bt.apply_started(queue, batch, now)
+    elif verdict.kind == "lost":
+        _apply_lost(queue, batch, verdict.charge, now)
+
+
 class Reconciler:
     def __init__(self, store: Store, pro: ProPort, clock: Callable[[], datetime],
-                 heartbeat_s: int, record_time: Callable[[int], None]) -> None:
+                 waits: Waits, record_time: Callable[[int], None]) -> None:
         self.store, self.pro, self.clock = store, pro, clock
-        self.heartbeat_s, self.record_time = heartbeat_s, record_time
+        self.waits, self.record_time = waits, record_time
 
     def _poll(self, batch: Batch) -> Optional[Dict[str, Any]]:
         try:
@@ -85,13 +142,8 @@ class Reconciler:
         if batch is None:
             return Outcome("idle")
         now = self.clock()
-        if batch.state == "building":
-            started = bt.parse_iso(batch.started_at)
-            stuck = started is not None and (now - started).total_seconds() > self.heartbeat_s
-            verdict = Verdict("lost" if stuck else "wait")
-        else:
-            verdict = judge(batch, self._poll(batch), snap.stats.pro_reachable_at, now,
-                            self.heartbeat_s)
+        decide = judge_building if batch.state == "building" else judge
+        verdict = decide(batch, self._poll(batch), snap.stats.pro_reachable_at, now, self.waits)
         return self._apply(repo, batch.id, verdict, now)
 
     def _apply(self, repo: str, batch_id: str, verdict: Verdict, now: datetime) -> Outcome:
@@ -102,14 +154,8 @@ class Reconciler:
                 return Outcome("idle")
             if verdict.fresh:
                 queue.stats.pro_reachable_at = iso_utc(now)
+            _apply_verdict(queue, batch, verdict, now)
             result = verdict.result or {}
-            if verdict.kind == "green":
-                bt.apply_green(queue, batch, now)
-            elif verdict.kind == "red":
-                tests = result.get("failed_tests")
-                bt.apply_red(queue, batch, tests if isinstance(tests, list) else [], now)
-            elif verdict.kind == "lost":
-                bt.apply_lost(queue, batch, now)
             if verdict.kind in ("green", "red") and isinstance(result.get("duration_s"), int):
                 duration.append(result["duration_s"])
         if duration:
@@ -119,4 +165,4 @@ class Reconciler:
                 self.pro.cancel(batch_id)  # best effort: the runner may be gone
             except ProUnreachable:
                 pass
-        return Outcome("running" if verdict.kind == "wait" else verdict.kind, batch_id)
+        return Outcome("running" if verdict.kind in ("wait", "started") else verdict.kind, batch_id)

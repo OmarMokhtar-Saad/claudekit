@@ -75,7 +75,8 @@ def make_oracle(tmp_path: Path, **kw: Any) -> OracleRig:
     journal = OracleStore(state_dir / "oracle")
     pro, git, ci, reaper = StrictProPort(), FakeOracleGit(), FakeCi(), FakeReaperGit()
     deps = OracleDeps(store, journal, pro, lambda repo: git, lambda repo: reaper, ci, clock,
-                      kw.pop("heartbeat_s", 600), lambda repo: kw.pop("cap", 3))
+                      kw.pop("heartbeat_s", 600), lambda repo: kw.pop("cap", 3),
+                      unreachable_cap_s=kw.pop("unreachable_cap_s", None))
     return OracleRig(oracle_cls(deps), store, journal, clock, pro, git, ci, reaper, state_dir)
 
 

@@ -15,7 +15,9 @@ period has to prove the suite times, the red rate and the heartbeat before any r
 5. Reconcile the active batch with the Pro (`status` over ssh).
 6. Follow up: one bisect step on a `bisecting` batch (below), then the branch reaper. Never fatal:
    a failure becomes a tick note.
-7. Build a new batch when idle, green, red or lost (never while a bisect is pending): fetch trunk, merge the ready PRs in order into a
+7. Build a new batch when idle, green, red or lost (never while a bisect is pending). A `status` probe
+   runs first: if the Pro is unreachable nothing is built and the tick notes `pro_unreachable`. Then
+   fetch trunk, merge the ready PRs in order into a
    temp worktree, push `queue/batch-<id>`, `start` the suite on the Pro.
 8. Refresh positions, ETAs and stats; render the board.
 
@@ -45,12 +47,24 @@ no ssh) and prints one JSON object:
 ## Heartbeat
 
 The Pro runner has no heartbeat field, so each `status` reply that parses and carries the batch nonce
-sets `pro_reachable_at`. A batch is lost when the suite reports `lost`, the lock lease ran out by more
-than 60 s, nothing was heard for `heartbeat_s` (600 s) since the later of start and last contact,
-the nonce or sha does not match, or it sits in `building` longer than `heartbeat_s`. A `status` with
-no suite yet right after `start` is "starting", not lost. Lost: best-effort `cancel`, members go back
-to `ready` (front of the line) with label `needs-owner`; the third loss of one PR fails it with
-`runner_lost`. ssh exit 255 only means unreachable: nothing changes but the clock.
+sets `pro_reachable_at`.
+
+No reply at all (ssh exit 255) is not a loss. The dispatcher waits up to `unreachable_cap_s` (default
+`heartbeat_s` + 3750 = 4350 s, about 73 min) since the later of start and last contact, and collects a
+result that finished during the outage. Past the cap, a building or testing batch is requeued with no
+attempt charged and no `needs-owner` label.
+
+A testing batch is lost and charged when the suite reports `lost` or an infra fault, the lock lease ran
+out by more than 60 s, or the nonce or sha does not match. An `error` reply, or a reply with no suite,
+proves the Pro answers, so `heartbeat_s` (600 s) applies, measured from the last fresh reply; a `status`
+with no suite yet right after `start` is "starting" until then. Lost and charged: best-effort `cancel`,
+members go back to `ready` (front of the line) with label `needs-owner`; the third loss of one PR fails
+it with `runner_lost`.
+
+A `building` batch (no `start` reply yet) is polled. If the suite did start it is adopted as `testing`;
+if the Pro answers without it `heartbeat_s` after the start, the batch is requeued free.
+
+A `failed` entry whose PR was merged by hand becomes `merged`.
 
 ## Dry-landing
 

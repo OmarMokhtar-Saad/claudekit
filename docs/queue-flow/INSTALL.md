@@ -164,6 +164,7 @@ and wrong types are refused):
     "setup_s": 0,
     "seed_suite_s": null,
     "heartbeat_s": 600,
+    "unreachable_cap_s": 4350,
     "max_diff_lines": 2000,
     "max_diff_files": 200,
     "pro_host": "<pro-host>",
@@ -178,6 +179,9 @@ and wrong types are refused):
   }
 }
 ```
+
+`unreachable_cap_s` (how long a silent Pro is waited for) should be at least the Pro
+`suite_timeout_s` + `heartbeat_s`. It must not be below `heartbeat_s`, and an older `ck` rejects the key.
 
 Set `land` to 1 only after G1 PASS and the A6 smoke test. `0` (the default) never pushes to `main`.
 

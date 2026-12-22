@@ -22,7 +22,7 @@ from claudekit.queue.dispatch_ports import (
     ProPort,
     StagingGit,
 )
-from claudekit.queue.dispatch_reconcile import Reconciler
+from claudekit.queue.dispatch_reconcile import Reconciler, Waits, pro_answers
 from claudekit.queue.dispatch_stats import load_times, record_time, refresh
 from claudekit.queue.github_surface import GithubSurface
 from claudekit.queue.handlers import HANDLERS
@@ -95,7 +95,8 @@ class Dispatcher:
         busy = {m["pr"] for b in queue.batches if b.state in bt.ACTIVE for m in b.members}
         for e in queue.entries:
             f = facts.get(e.pr)
-            if f is None or e.state not in ("queued", "ready") or e.pr in busy:
+            if f is None or e.pr in busy or not (
+                    e.state in ("queued", "ready") or (e.state, f.state) == ("failed", "merged")):
                 continue
             verdict = el.accepted_labels(e, f, rules, self._actor(slug, e.pr))
             if e.batch_id:  # a would_land member only needs the open check
@@ -121,7 +122,8 @@ class Dispatcher:
             if f.state != "open":
                 e.batch_id = None
                 if f.state == "merged":
-                    e.merged_at = iso_utc(now)
+                    e.merged_at, e.failure_reason = iso_utc(now), None
+                    e.labels = [lb for lb in e.labels if lb != bt.NEEDS_OWNER]
                 append_event(queue, e, "merged" if f.state == "merged" else "cancelled",
                              f"PR {f.state} on the forge", now)
             elif reason is None and state == "queued":
@@ -152,6 +154,9 @@ class Dispatcher:
             return
         now = self.d.clock()
         batch_id, nonce = bt.make_ids(now, self.d.uuid)
+        if not pro_answers(self.d.pro, batch_id):
+            report.notes.append("pro_unreachable")
+            return
         git = self.d.git_for(repo)
         base = git.fetch_trunk(snap.trunk)
         res = staging.build(git, snap.trunk,
@@ -223,8 +228,8 @@ class Dispatcher:
         judged = self._judge(repo, snap, repo_cfg.slug, facts)
         with store.transaction(repo) as queue:
             report.promoted = self._apply_judged(queue, judged, now)
-        times_root = cfg.state_dir
-        out = Reconciler(store, self.d.pro, self.d.clock, cfg.heartbeat_s,
+        waits, times_root = Waits(cfg.heartbeat_s, cfg.unreachable_cap_s), cfg.state_dir
+        out = Reconciler(store, self.d.pro, self.d.clock, waits,
                          lambda s: record_time(times_root, s)).run(repo)
         report.outcome = out.kind
         follow_up(self.d, repo, repo_cfg, report)

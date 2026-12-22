@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional
 from claudekit.queue import batch as bt
 from claudekit.queue.bisect import Bisector
 from claudekit.queue.checks import iso_utc
-from claudekit.queue.dispatch_reconcile import Verdict, judge
+from claudekit.queue.dispatch_reconcile import Verdict, Waits, judge
 from claudekit.queue.oracle_deps import OracleDeps
 from claudekit.queue.oracle_enrol import Ctx
 from claudekit.queue.oracle_store import Journal
@@ -141,8 +141,8 @@ def _apply(deps: OracleDeps, repo: str, entry: OracleEntry, verdict: Verdict, ct
 
 def poll(deps: OracleDeps, repo: str, journal: Journal, entry: OracleEntry, ctx: Ctx) -> None:
     """One status read for the holding entry, then the Decision 5 table keyed on its prior state."""
-    verdict = judge(_synthetic(entry), _status(deps, entry), entry.fresh_at, ctx.now,
-                    deps.heartbeat_s)
+    waits = Waits(deps.heartbeat_s, deps.unreachable_cap_s or deps.heartbeat_s)
+    verdict = judge(_synthetic(entry), _status(deps, entry), entry.fresh_at, ctx.now, waits)
     if verdict.fresh:
         entry.fresh_at = iso_utc(ctx.now)
     _apply(deps, repo, entry, verdict, ctx)

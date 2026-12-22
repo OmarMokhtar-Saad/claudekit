@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-22 -- an unreachable Pro runner is not a lost batch (branch `fix/queue-unreachable-not-lost`).**
+Plan `plan-queue-unreachable-not-lost` (APPROVED 93). Incident: #238's batch was green on the Pro, but the Air declared it lost after 600 s of silence, built two more batches into the outage and failed it `runner_lost`. Now silence waits up to `unreachable_cap_s` (default 4350) with no attempt charged, a probe gates each build, hand-merged failed entries sync to `merged`, and the oracle uses the same cap. Open (owner): a bisect still aborts on one unreachable start and charges every member; keep, or plan a follow-up?
+
 **2026-12-22 -- runner CI checks pre-pass (branch `feat/runner-ci-checks`).**
 Plan `plan-runner-ci-checks` (APPROVED 93). The Pro runner runs `scripts/ci-checks.py` before the suite when `checks_script` is set (default empty = off); a red check fails the batch, infra faults requeue and are not bisected. Owner steps after merge: redeploy Air then Pro, install `scripts/ci-tool-pins.txt` into the Pro runner venv, add `"checks_script": "scripts/ci-checks.py"`, then `ck queue oracle restart --yes`.
 

@@ -111,3 +111,17 @@ def test_bad_batch_linger(tmp_path, value):
 def test_batch_linger_default_and_set(tmp_path):
     assert parse(tmp_path).batch_linger_s == 0
     assert parse(tmp_path, batch_linger_s=600).batch_linger_s == 600
+
+
+def test_unreachable_cap_defaults_to_suite_timeout_plus_heartbeat(tmp_path):
+    assert parse(tmp_path).unreachable_cap_s == 4350
+    assert parse(tmp_path, heartbeat_s=100).unreachable_cap_s == 3850
+
+
+def test_unreachable_cap_explicit(tmp_path):
+    assert parse(tmp_path, unreachable_cap_s=7200).unreachable_cap_s == 7200
+
+
+def test_unreachable_cap_below_heartbeat_refused(tmp_path):
+    with pytest.raises(dc.DispatchConfigError, match="unreachable_cap_s must be"):
+        parse(tmp_path, unreachable_cap_s=100)

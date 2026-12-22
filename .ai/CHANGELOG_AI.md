@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-22 -- unreachable Pro runner is not a lost batch (branch `fix/queue-unreachable-not-lost`)
+Claude Sonnet 5.6, via plan-implementer. Plan `.claude/plans/plan-queue-unreachable-not-lost.md` (APPROVED 93). Incident: #238's batch was green on the Pro, but 600 s of silence made the Air call it lost, start two more batches and fail it `runner_lost`. Fix in `dispatch_config.py`, `dispatch_reconcile.py`, `dispatch.py`, `oracle_deps.py`, `oracle_hold.py`, `cli/queue/dispatch.py` plus tests: `unreachable_cap_s` (heartbeat + 3750), build-gate probe, `merged` sync for hand-merged entries. Follow-up (question): bisect aborts still charge every member (`bisect.py`); keep or change?
 ## 2026-12-22 -- runner CI checks pre-pass (branch `feat/runner-ci-checks`)
 Claude Opus 5.5, main session + plan-implementer. Plan `.claude/plans/plan-runner-ci-checks.md` (APPROVED 93). Why: G1 oracle batch b-20261221-ecb372 passed the Pro suite but failed CI `checks` (mypy). New `scripts/ci-checks.py` (+ `ci_checks_registry/tools/guards.py`, pins in `scripts/ci-tool-pins.txt`); `runner_checks.py` pre-pass wired via `checks_script`; `checks:<id>` ids for bisect; infra faults (exit 2/3, missing script) requeue, not red. Follow-up: mypy 2.5 rejects pyproject `python_version = "3.9"` and falls back to the interpreter.
 ## 2026-12-21 -- queue suite speed-up phase 1 + tests shadowing (#222, #221)

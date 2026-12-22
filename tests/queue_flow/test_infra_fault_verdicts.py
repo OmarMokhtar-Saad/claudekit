@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from claudekit.queue.checks import iso_utc
-from claudekit.queue.dispatch_reconcile import judge
+from claudekit.queue.dispatch_reconcile import Waits, judge
 from claudekit.queue.schema_types import Batch
 from tests.queue_flow.helpers.bisect_rig import BASE, BID, NONCE, STAGING, Rig, bad_pr
 from tests.queue_flow.helpers.dispatch_fakes import Rig as DispatchRig
@@ -17,7 +17,7 @@ def judged(result):
     batch = Batch(id=BID, base_sha=BASE, staging_sha=STAGING, state="testing", nonce=NONCE,
                   members=[], started_at=iso_utc(NOW), worktree="")
     suite = {"state": "done", "nonce": NONCE, "sha": STAGING, "result": result}
-    return judge(batch, {"ok": True, "kind": "ok", "suite": suite}, None, NOW, 600)
+    return judge(batch, {"ok": True, "kind": "ok", "suite": suite}, None, NOW, Waits.of(600))
 
 
 def test_judge_infra_fault_is_lost_not_red():
