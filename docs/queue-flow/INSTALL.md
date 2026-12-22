@@ -218,13 +218,27 @@ ck queue mirror-key --check ~/.ssh/authorized_keys
 ```
 
    Exit 2 lists the offending line numbers: delete those lines.
+
+   sshd must let `<queue-user>` log in, or the pull fails with "Connection closed" right after
+   "Server accepts key". On macOS add it to the Remote Login group and give it a real shell (sshd
+   runs even a forced command through the login shell, so `/usr/bin/false` kills it):
+
+```
+sudo dseditgroup -o edit -a <queue-user> -t user com.apple.access_ssh
+sudo dscl . -create /Users/<queue-user> UserShell /bin/zsh
+```
+
+   The key stays forced to `mirror-serve`; any other command is refused with `denied (shape)`.
 3. On the Pro create a dedicated, empty directory `__MIRROR_DIR__` (the pull refuses `/`, your home or
    any non-empty directory it did not create). Seed the Air host key into the Pro user's
    `known_hosts` the same way as in A2, with `__AIR_HOST__`.
 4. Copy `templates/launchd/com.claudekit.queue-mirror.plist` to `~/Library/LaunchAgents/`, replace
    `__CK_PATH__`, `__AIR_HOST__`, `__MIRROR_KEY__`, `__AIR_STATE_DIR__`, `__MIRROR_DIR__`,
-   `__PIPX_BIN__`, `__HOME__` and `__LOG_DIR__`, then
+   `__PIPX_BIN__`, `__HOME__` and `__LOG_DIR__`. If `__AIR_HOST__` is a Pro ssh alias that logs in
+   as another user, add `--user <queue-user>` after the host (and use the host's address, which is
+   what `known_hosts` holds). Then
    `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.claudekit.queue-mirror.plist`.
+5. Check: `ck queue status` on the Pro ends with `mirror: <timestamp>`, not `mirror: unknown`.
 
 ### A6. Landing identity (GitHub App)
 
