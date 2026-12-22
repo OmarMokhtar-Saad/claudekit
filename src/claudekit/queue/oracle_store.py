@@ -103,7 +103,7 @@ class OracleStore:
         if journal is None or entry is None:
             return False
         if entry.state == "unresolved":
-            entry.state, entry.tries, entry.note = "pending", [], ""
+            entry.state, entry.tries, entry.note, entry.free_losses = "pending", [], "", 0
         elif entry.state in _DECIDED and entry.ci_verdict == "unknown":
             entry.ci_verdict, entry.ci_checked_at = "pending", None
         else:

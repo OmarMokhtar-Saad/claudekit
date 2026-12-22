@@ -88,6 +88,10 @@ verb under a new batch id; nothing is merged and no staging branch is pushed.
   flake (`match`), a second failure is `mismatch` (both failure sets kept). Infra results (`cancelled`,
   `timed_out`, `lost`, exit 124/125/126/143) charge a try; three tries end as `unresolved`, which is
   not a mismatch. A start error is charged only when it consumed the id (summary in the code's table).
+  A run lost because the Pro slept or stayed unreachable past the cap is re-run free (no try;
+  counted in the entry's `free_losses` and reported as `oracle_free_loss:<parent>`), up to 3 times
+  per entry; after that such a loss is charged like any other, and an entry that ends `unresolved`
+  this way shows the reason `free_loss_cap`.
 - **CI cross-check:** per member, the latest result of each check name decides; `cancelled` and
   `skipped` are never green; no CI result at all is `unknown` and blocks PASS.
 - **Counter:** `ck queue oracle` shows PASS (10 consecutive matches, CI ok), COUNTING or FAIL, with

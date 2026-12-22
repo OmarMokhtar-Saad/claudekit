@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-22 -- oracle free re-run for a sleeping or unreachable Pro (branch `fix/oracle-suspended-free`)
+Claude Opus 5.5, main session + plan-implementer. Plan `.claude/plans/plan-oracle-suspended-free.md` (APPROVED 93, round 2). `oracle_hold._apply` passes the verdict; uncharged losses re-run free up to `MAX_FREE_LOSSES = 3` (`free_losses` in `oracle_types`, reset by `retry`). Tests: new `test_oracle_suspended.py`, edits in `test_oracle_unreachable.py`, `test_oracle_types.py`.
 ## 2026-12-22 -- unreachable or sleeping Pro: bisect, lease, suite (branch `fix/queue-bisect-unreachable`)
 Claude Opus 5.5, main session + plan-implementer (5 spawns). Plan `.claude/plans/plan-queue-bisect-unreachable.md` (APPROVED 93, round 2). Bisector takes `Waits`; shared `red_rig`, new `lease_rig`/`suite_rig` helpers; new `runner_suspend.py`; `Verdict.why` in dispatch_reconcile. Follow-up: oracle `_lost` ignores `charge` (oracle_hold.py:122-127).
 ## 2026-12-22 -- unreachable Pro runner is not a lost batch (branch `fix/queue-unreachable-not-lost`)
