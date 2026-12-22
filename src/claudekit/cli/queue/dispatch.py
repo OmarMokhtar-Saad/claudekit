@@ -116,7 +116,8 @@ def _oracle(cfg: dc.DispatchConfig, store: Store, pro: Any, env: Dict[str, str])
         store, OracleStore(cfg.state_dir / "oracle"), pro,
         lambda repo: OracleGit(cfg.repos[repo].clone, run_env, env),
         lambda repo: GitReaper(cfg.repos[repo].clone, run_env, env),
-        GhCi(run_env, env), _now, cfg.heartbeat_s, cap_for, enabled=bool(cfg.oracle)))
+        GhCi(run_env, env), _now, cfg.heartbeat_s, cap_for, enabled=bool(cfg.oracle),
+        unreachable_cap_s=cfg.unreachable_cap_s))
 
 
 def _lander(cfg: dc.DispatchConfig, store: Store, forge: Any, env: Dict[str, str]) -> Any:

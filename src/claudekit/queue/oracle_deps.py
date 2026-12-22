@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 
 @dataclass(frozen=True)
@@ -17,3 +17,4 @@ class OracleDeps:
     heartbeat_s: int
     cap_for: Callable[[str], Any]
     enabled: bool = True
+    unreachable_cap_s: Optional[int] = None  # None = heartbeat_s

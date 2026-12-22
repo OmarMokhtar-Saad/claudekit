@@ -18,6 +18,8 @@ def ready(pr=1, **kw):
 def reply(rig, state, nonce=None, lock="same", **result):
     """A fake ``status`` answer for the newest batch."""
     def build(batch_id, _nonce):
+        if not rig.queue().batches:  # build-gate probe before any batch exists
+            return {"ok": True, "kind": "ok", "verb": "status", "suite": None, "lock": None}
         batch = rig.queue().batches[-1]
         suite = {"state": state, "nonce": nonce or batch.nonce, "sha": STAGING,
                  "result": result or None}
