@@ -2,12 +2,7 @@
 from __future__ import annotations
 
 from claudekit.queue.oracle_types import oracle_id
-from tests.queue_flow.helpers.oracle_rig import PARENT, entry, make, step
-
-
-def finish(rig, exit_code=0, **flags):
-    e = entry(rig)
-    rig.pro.finish(e.run_id, e.nonce, e.staging_sha, exit_code, **flags)
+from tests.queue_flow.helpers.oracle_rig import PARENT, entry, finish, make, step
 
 
 def test_green_run_is_a_match_on_the_original_sha(tmp_path):
