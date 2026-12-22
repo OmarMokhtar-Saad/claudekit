@@ -1,11 +1,10 @@
 """The checks pre-pass wired into the runner worker (fakes only)."""
 from __future__ import annotations
 
-import json
-
 from claudekit.queue.runner_docs_readers import READER_TESTS
-from claudekit.queue.runner_work import TAIL_BYTES, Worker
-from queue_flow.helpers.docs_rig import SHAPE, run_batch
+from claudekit.queue.runner_work import TAIL_BYTES
+from queue_flow.helpers.checks_rig import assert_infra, log_lines, pytest_cmd, run, spawned
+from queue_flow.helpers.docs_rig import run_batch
 from queue_flow.helpers.runner_fakes import BATCH, NONCE, START_PID, FakeProcess, make_runner
 
 SCRIPT = "scripts/ci-checks.py"
@@ -27,23 +26,9 @@ def prepared(tmp_path, job=("start", ()), checks=0, suite=0, logs=("", "")):
     return rig, job
 
 
-def run(rig, job, name="result.json", **deps):
-    Worker(rig.work_deps(**deps)).run(job)
-    return json.loads((rig.run_dir() / name).read_text(encoding="utf-8"))
-
-
-def spawned(rig):
-    """Argvs after caffeinate."""
-    return [c["argv"] for c in rig.spawn.calls if c["argv"][0] != "caffeinate"]
-
-
 def checks_cmd(rig, *only):
     argv = [rig.cfg.python, str(rig.cfg.worktree(BATCH) / SCRIPT)]
     return argv + (["--only", *only] if only else [])
-
-
-def pytest_cmd(rig, *targets):
-    return [rig.cfg.python, "-m", "pytest", *targets, *SHAPE]
 
 
 def test_green_checks_then_green_suite_runs_both_in_order(tmp_path):
@@ -59,6 +44,7 @@ def test_red_check_fails_batch_and_skips_the_suite(tmp_path):
     body = run(rig, job)
     assert body["exit"] == 1 and body["failed_tests"] == ["checks:mypy"]
     assert spawned(rig) == [checks_cmd(rig)]
+    assert "ci checks: red (exit 1), suite skipped" in log_lines(rig)
 
 
 def test_two_red_checks_are_both_reported(tmp_path):
@@ -97,15 +83,10 @@ def test_failing_job_pytest_ids_only_is_unchanged(tmp_path):
     assert spawned(rig) == [pytest_cmd(rig, "tests/a.py::t")]
 
 
-def assert_infra(rig, body):
-    assert body["exit"] == 125 and body["infra_fault"] is True and body["failed_tests"] == []
-    assert not any("pytest" in argv for argv in spawned(rig))
-    assert rig.lock.read() is None
-
-
 def test_script_exit_3_is_an_infra_fault_not_red(tmp_path):
     rig, job = prepared(tmp_path, checks=3, logs=("FAILED checks:ruff\n",))
     assert_infra(rig, run(rig, job))
+    assert "ci checks: infra fault, suite skipped" in log_lines(rig)
 
 
 def test_unknown_check_id_exit_2_in_a_bisect_worktree_is_an_infra_fault(tmp_path):

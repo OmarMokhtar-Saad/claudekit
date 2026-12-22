@@ -175,7 +175,6 @@ class Worker:
         d, run_dir = self.d, self.d.cfg.run_dir(job.batch_id)
         log_path = run_dir / self._names(job)[1]
         self._keep_awake()
-        docs = self._docs_readers(job, log_path)
         env = PassEnv(
             start=lambda argv: d.spawn(argv, job.worktree, self._env(), log_path),
             kill=self._kill,
@@ -184,6 +183,7 @@ class Worker:
             budget_s=d.cfg.suite_timeout_s, renew_s=d.cfg.renew_s, log_path=log_path,
             fault_exit=EXIT_FAULT,
             note=lambda m: d.log.write("alert", "suite_pass", job.batch_id, m))
+        docs = self._docs_readers(job, env)
         t0 = env.clock()  # the checks and the suite share one suite_timeout_s
         pre = self._checks(job, env, t0)
         if pre is not None:
@@ -191,8 +191,10 @@ class Worker:
             if stopped:
                 return stopped
             if pre.infra:
+                self._note(env, "ci checks: infra fault, suite skipped")
                 return Outcome(EXIT_FAULT, infra_fault=True, offsets=pre.offsets)
             if pre.exit != 0:
+                self._note(env, f"ci checks: red (exit {pre.exit}), suite skipped")
                 return Outcome(1, offsets=pre.offsets)
         return self._suite(job, env, t0, docs, pre)
 
@@ -206,14 +208,21 @@ class Worker:
             return Outcome(EXIT_LOST, lost=True, offsets=offsets)
         return None
 
+    @staticmethod
+    def _note(env: PassEnv, msg: str) -> None:
+        with open(env.log_path, "a", encoding="utf-8") as fh:
+            fh.write(msg + "\n")
+
     def _checks(self, job: Job, env: PassEnv, t0: float) -> Optional[ChecksResult]:
         """The CI checks pre-pass; None when off or a failing job names no check."""
         cfg = self.d.cfg
         only = split_ids(job.tests)[1] if job.kind == "failing" else []
+        if only and not cfg.checks_script:
+            self._note(env, "ci checks: job names check ids but checks_script is not set")
+            return ChecksResult(None, 1, True, ())
         if not cfg.checks_script or (job.kind == "failing" and not only):
             return None
-        with open(env.log_path, "a", encoding="utf-8") as fh:
-            fh.write(f"ci checks: running {' '.join(only) or 'all'}\n")
+        self._note(env, f"ci checks: running {' '.join(only) or 'all'}")
         if not script_present(job.worktree, cfg.checks_script):
             return ChecksResult(None, 1, True, ())
         argv = checks_argv(cfg.python, job.worktree / cfg.checks_script, only)
@@ -235,7 +244,7 @@ class Worker:
         return self._stop_outcome(res.stop, offsets) or Outcome(
             res.exit, offsets=offsets, changed=tuple(changed or ()), readers=tuple(readers or ()))
 
-    def _docs_readers(self, job: Job, log_path: Path) -> Tuple[List[str], Optional[List[str]]]:
+    def _docs_readers(self, job: Job, env: PassEnv) -> Tuple[List[str], Optional[List[str]]]:
         """(changed doc files, reader tests) when the batch is docs-only, else ([], None)."""
         d = self.d
         if job.kind != "start" or d.exec is None or not d.cfg.docs_only_readers:
@@ -248,9 +257,8 @@ class Worker:
         readers = reader_targets(job.worktree) if changed else None
         if not readers:
             return [], None
-        with open(log_path, "a", encoding="utf-8") as fh:
-            fh.write(f"docs readers mode: {len(changed or [])} doc file(s) changed, "
-                     f"running {len(readers)} reader test file(s)\n")
+        self._note(env, f"docs readers mode: {len(changed or [])} doc file(s) changed, "
+                        f"running {len(readers)} reader test file(s)")
         return list(changed or []), readers
 
     def _kill(self, proc: Proc) -> None:
