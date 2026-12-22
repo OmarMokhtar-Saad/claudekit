@@ -76,7 +76,7 @@ class TestMypyScope:
         scripts.mkdir(parents=True)
         (scripts / "planted.py").write_text("def f() -> int:\n    return 'not an int'\n")
         cfg = tmp_path / "pyproject.toml"
-        cfg.write_text('[tool.mypy]\npython_version = "3.9"\n'
+        cfg.write_text('[tool.mypy]\npython_version = "3.10"\n'
                        'ignore_missing_imports = true\n'
                        'files = [".claude/operations/scripts"]\n')
         proc = _run(["-m", "mypy", "--config-file", str(cfg)], tmp_path)
