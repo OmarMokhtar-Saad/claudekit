@@ -51,8 +51,8 @@ def main():
         session_start, sessions = _load_modules()
         result = session_start.run(
             payload, os.environ, _utc_now, session_start.default_rand,
-            session_start.default_git_remote, local_root=sessions.default_root(),
-            config_path=None)
+            lambda cwd: session_start.default_git_remote(cwd, lambda msg: hlog("WARN", msg)),
+            local_root=sessions.default_root(), config_path=None)
         if result is not None:
             print(json.dumps(result))
     except Exception as exc:
