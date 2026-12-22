@@ -1,0 +1,5 @@
+# Tool versions for the CI `checks` job and the Pro queue runner (single source).
+# Install with: python -m pip install -r scripts/ci-tool-pins.txt
+# Format: one name==version per line.
+ruff==0.16.5
+mypy==2.5.0

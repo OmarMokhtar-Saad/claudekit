@@ -55,6 +55,19 @@ reader file missing from the worktree runs the full suite. `result.json` then al
 oracle and dispatcher ignore these keys. A guard test fails when a test that reads those paths
 is not listed, so keep the list in step with `tests/`. Rollback: remove the key.
 
+**CI checks pre-pass (`checks_script`, default empty).** Empty, the runner behaves exactly as
+above. Set it to `scripts/ci-checks.py` and a `start` job first runs that script in the batch
+worktree: the same static checks as the GitHub CI `checks` job (lint, types, shell and the repo
+guards). A red check fails the batch and the test suite is skipped; its failed ids are reported as
+`checks:<id>`. Docs-readers batches still run the pre-pass. Bisect reruns only the red checks,
+as `checks:<id>` ids passed to the script with `--only`. An infra fault (exit 2 unknown id, exit
+3 tool fault, or the script missing from the worktree) is not red: the job is requeued through
+the lost path, `result.json` carries `infra_fault: true`, and the dispatcher does not bisect it.
+Tool versions come from `scripts/ci-tool-pins.txt`; install them into the runner venv, and
+install `shellcheck` on the Pro. Check the tools with
+`<runner venv>/bin/python scripts/ci-checks.py --preflight` from a checkout. Deploy the Air
+dispatcher first, then the Pro runner, then add the key. Rollback: remove the key.
+
 ### 2. Authorize the dispatcher key
 
 Add one line to `~/.ssh/authorized_keys` of the Pro user. Use the absolute path of `ck`, because the

@@ -20,6 +20,7 @@ import os
 import re
 
 import pytest
+from ci_checks.helpers.ci_commands import ci_commands, lint_source, mypy_args
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS = os.path.join(ROOT, ".claude", "skills")
@@ -561,20 +562,20 @@ class TestTheLintScopesAgreeAndCoverTheOpsEngine:
     }
 
     @pytest.mark.parametrize("label,rel", sorted(SOURCES.items()))
-    def test_the_declared_ruff_scope_covers_the_ops_engine(self, label, rel):
-        body = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+    def test_the_declared_ruff_scope_covers_the_ops_engine(self, label, rel, monkeypatch):
+        body = lint_source(label, rel, monkeypatch)
         line = [ln for ln in body.splitlines() if "ruff check" in ln]
         assert line, f"{label}: no ruff invocation found at all"
         assert any(self.OPS_DIR in ln for ln in line), (
             f"{label} lints a scope excluding {self.OPS_DIR}: {line}")
 
-    def test_ci_runs_mypy_the_way_a_developer_does(self):
+    def test_ci_runs_mypy_the_way_a_developer_does(self, monkeypatch):
         """A path-scoped `mypy <dir>` ignores the project config's file list, so CI
         and local disagree about what is even checked."""
-        body = open(os.path.join(ROOT, ".github/workflows/ci.yml"), encoding="utf-8").read()
-        assert "run: mypy\n" in body or body.rstrip().endswith("run: mypy"), (
-            "CI should invoke bare `mypy` so it reads the same config as the DoD")
-        assert "mypy src/claudekit --ignore-missing-imports" not in body
+        args = mypy_args(monkeypatch)
+        assert all(a.startswith("-") for a in args), (
+            f"CI should run mypy without paths so it reads the same config as the DoD: {args}")
+        assert "mypy src/claudekit --ignore-missing-imports" not in ci_commands(monkeypatch)
 
     def test_the_ops_engine_is_actually_clean_under_that_scope(self):
         """The scope is only worth declaring if it passes."""
@@ -617,13 +618,12 @@ class TestTheCodexMirrorStaysInMembershipParity:
             capture_output=True, text=True, cwd=ROOT)
         assert proc.returncode == 0, proc.stdout + proc.stderr
 
-    def test_the_gate_is_wired_where_it_will_run(self):
+    def test_the_gate_is_wired_where_it_will_run(self, monkeypatch):
         """CI is what enforces it; the checklist is what a human follows. Deliberately
         NOT in CLAUDE.md's command block -- that file is weighted x4 in the context
         floor and was 8 chars from its ceiling, so a 66-char line there costs 264 and
         pushes the row OVER. Enforcement does not depend on it being listed twice."""
-        ci = open(os.path.join(ROOT, ".github/workflows/ci.yml"), encoding="utf-8").read()
-        assert "gen-agents-mirror.py --check" in ci
+        assert "gen-agents-mirror.py --check" in ci_commands(monkeypatch)
         checklist = open(os.path.join(ROOT, ".ai/CHECKLISTS.md"), encoding="utf-8").read()
         assert "gen-agents-mirror.py --check" in checklist
 

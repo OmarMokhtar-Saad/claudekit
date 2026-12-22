@@ -22,7 +22,8 @@ _INT_RANGES = {
     "suite_workers": (0, 32),
 }
 _STR_KEYS = ("repo_dir", "repo_name", "remote", "worktree_parent", "root", "python")
-_KNOWN = frozenset(_STR_KEYS) | frozenset(_INT_RANGES) | {"suite_paths", "docs_only_readers", "docs_only_trunk"}
+_KNOWN = frozenset(_STR_KEYS) | frozenset(_INT_RANGES) | {"suite_paths", "docs_only_readers", "docs_only_trunk",
+                                                          "checks_script"}
 
 
 class ConfigError(Exception):
@@ -48,6 +49,7 @@ class RunnerConfig:
     suite_workers: int
     docs_only_readers: bool = False
     docs_only_trunk: str = "main"
+    checks_script: str = ""  # scripts/ path of the CI checks pre-pass; "" = off
 
     @property
     def lock_path(self) -> Path:
@@ -116,6 +118,15 @@ def _docs_readers(data: Dict[str, Any]) -> bool:
     return value
 
 
+def _checks_script(data: Dict[str, Any]) -> str:
+    value = data.get("checks_script", "")
+    ok = value == "" or (isinstance(value, str) and ".." not in value
+                         and re.fullmatch(r"scripts/[A-Za-z0-9_.-]+\.py", value))
+    if not ok:
+        raise ConfigError("runner config: checks_script must be empty or a scripts/ path")
+    return value
+
+
 def _abs(text: str, key: str) -> Path:
     path = Path(text).expanduser()
     if not path.is_absolute():
@@ -148,5 +159,6 @@ def load(path: Optional[Path]) -> RunnerConfig:
         suite_paths=_suite_paths(data),
         docs_only_readers=_docs_readers(data),
         docs_only_trunk=trunk,
+        checks_script=_checks_script(data),
         **_ints(data, defaults),
     )

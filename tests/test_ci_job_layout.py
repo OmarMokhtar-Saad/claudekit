@@ -1,8 +1,8 @@
-"""The `checks` job replaced eight small jobs; none of their checks may vanish or hide.
+"""The `checks` job runs one script; CI must not narrow or bypass it.
 
-Every command that moved has a row below, so deleting its step from ci.yml turns a test
-red. `ci-ok` sums up every ci.yml job, and all workflows share a few safety settings.
-These tests read the workflows as text (PyYAML is not a test dependency).
+Which checks exist is pinned by tests/ci_checks. `ci-ok` sums up every ci.yml job, and all
+workflows share a few safety settings. These tests read the workflows as text (PyYAML is not
+a test dependency).
 """
 
 import json
@@ -18,38 +18,7 @@ CI = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ci.yml"
 WORKFLOWS = sorted(CI.parent.glob("*.yml"))
 SETUP_STEPS = ("Install linters", "Install shellcheck")
 NOT_CANCELLED = "        if: ${{ !cancelled() }}\n"
-
-# (step name, a line its `run:` must contain)
-MOVED = [
-    ("ruff", "run: ruff check src/ tests/ scripts/ .claude/operations/scripts/"),
-    ("codex-mirror-drift", "run: python3 scripts/gen-agents-mirror.py --check"),
-    ("mypy", "run: mypy"),
-    ("Component counts match the filesystem", "run: python3 scripts/gen-docs.py --check"),
-    ("Model policy matches agent frontmatter", "run: python3 scripts/gen-model-policy.py --check"),
-    ("Always-on context floor within budget",
-     "run: python3 scripts/check-context-floor.py --check"),
-    ("Every rule has exactly one owner file", "run: python3 scripts/check-rule-owners.py --check"),
-    ("Plan tree derives a lifecycle state (full history, no duplicate slugs)",
-     "run: python3 scripts/gen-plan-index.py --check"),
-    ("Prompt corpus lint (command budget, skill tool grants, triggers)",
-     "run: PYTHONPATH=src python3 -m claudekit.cli.main lint"),
-    ("Every hook referenced in settings.json exists",
-     "missing = [h for h in sorted(refs) if not Path(\".claude/hooks\", h).exists()]"),
-    ("Check install script", "run: shellcheck install.sh"),
-    ("Check hook scripts", 'shellcheck "$f"'),
-    ("No --dangerously-skip-permissions in shipped assets",
-     "hits=$(grep -rnE 'claude[^|]*--dangerously-skip-permissions' \\"),
-    ("Verify operations scripts", "test -f .claude/operations/scripts/review-record.py"),
-    ("Test install script help", "run: bash install.sh --help"),
-    ("Registry matches the filesystem (skills + agents)",
-     "run: python3 scripts/gen-registry.py --check"),
-    ("Kit history covers the latest release", "run: python3 scripts/gen-kit-history.py --check"),
-    ("Every workflow action is SHA-pinned",
-     "unpinned=$(grep -rnE '^[[:space:]]*(- )?uses:' .github/workflows/ \\"),
-    ("MCP template carries no floating versions",
-     'floating=$(grep -rn "@latest" templates/mcp/ || true)'),
-    ("Changelog files are well formed", "run: python3 scripts/build-changelog.py --check"),
-]
+CHECKS_STEP = "Static checks (scripts/ci-checks.py)"
 
 
 def _jobs_text(path):
@@ -78,22 +47,15 @@ def _named_steps(name):
     return steps
 
 
-@pytest.mark.parametrize("name,line", MOVED, ids=[name for name, _ in MOVED])
-def test_moved_check_still_runs(name, line):
-    step = _named_steps("checks").get(name)
-    assert step, f"checks has no step named {name!r}"
-    assert line in [ln.strip() for ln in step.splitlines()], step
-
-
-def test_every_check_step_is_listed_here():
-    names = [n for n in _named_steps("checks") if n not in SETUP_STEPS]
-    assert names == [name for name, _ in MOVED]
-
-
-def test_a_red_check_does_not_hide_the_others():
-    for name, step in _named_steps("checks").items():
-        if name not in SETUP_STEPS:
-            assert NOT_CANCELLED in step, f"{name!r} is skipped after a red step"
+def test_checks_job_runs_the_script_and_nothing_else():
+    steps = _named_steps("checks")
+    assert [n for n in steps if n not in SETUP_STEPS] == [CHECKS_STEP]
+    for step in re.split(r"(?m)^(?=      - )", _job("checks"))[1:]:
+        assert step.startswith(("      - name: ", "      - uses: ")), step
+    assert NOT_CANCELLED in steps[CHECKS_STEP]
+    runs = [ln.strip() for ln in steps[CHECKS_STEP].splitlines() if "run:" in ln]
+    assert runs == ["run: python3 scripts/ci-checks.py"]
+    assert "--only" not in _job("checks")
 
 
 def test_checks_has_the_full_history_its_generators_read():

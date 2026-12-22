@@ -52,6 +52,8 @@ def judge(batch: Batch, reply: Optional[Dict[str, Any]], reachable_at: Optional[
     if state == "done":
         raw = suite.get("result")
         result: Dict[str, Any] = raw if isinstance(raw, dict) else {}
+        if result.get("infra_fault") is True:
+            return Verdict("lost", True, result)
         return Verdict("green" if result.get("exit") == 0 else "red", True, result)
     return Verdict("lost" if _lease_expired(batch, reply, now) else "wait", True)
 
