@@ -9,32 +9,11 @@ import pytest
 
 from claudekit.queue.runner_passes import PassEnv, run_passes
 from claudekit.queue.runner_work import Worker
-from queue_flow.helpers.runner_fakes import BATCH, NONCE, START_PID, FakeProcess, make_runner
+from queue_flow.helpers.runner_fakes import BATCH
+from queue_flow.helpers.suite_rig import GREEN, rig_for, run
 
-GREEN, NONE = "3 passed in 1.00s\n", "no tests ran in 0.01s\n"
+NONE = "no tests ran in 0.01s\n"
 SHAPE = ["-q", "-rfE", "-p", "no:cacheprovider"]
-
-
-def rig_for(tmp_path, p1, p2=(0,), logs=None, workers=6, kind="start", tests=()):
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    rig = make_runner(tmp_path, suite_workers=workers, suite_timeout_s=60, renew_s=10)
-    job = rig.write_job(kind, tests)
-    assert rig.lock.acquire(BATCH, NONCE, "start", START_PID, 120).status == "acquired"
-    procs = [FakeProcess(0, [None, None]), FakeProcess(0, list(p1))]
-    if workers and kind != "failing":
-        procs.append(FakeProcess(0, list(p2)))
-    rig.spawn.queue = procs
-    if logs is not None:
-        rig.spawn.suite_log = list(logs)
-    return rig, job
-
-
-def run(rig, job, cancelled=lambda: False):
-    Worker(rig.work_deps(cancelled)).run(job)
-    path = rig.run_dir() / "result.json"
-    if not path.exists():
-        path = rig.run_dir() / "failing.result.json"
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_two_pass_argv(tmp_path):

@@ -55,7 +55,9 @@ result that finished during the outage. Past the cap, a building or testing batc
 attempt charged and no `needs-owner` label.
 
 A testing batch is lost and charged when the suite reports `lost` or an infra fault, the lock lease ran
-out by more than 60 s, or the nonce or sha does not match. An `error` reply, or a reply with no suite,
+out by more than 60 s at two polls in a row (one stale sighting right after the Pro wakes is not enough),
+or the nonce or sha does not match. A `suspended` result (the Pro slept during the suite) is requeued with
+no attempt charged. An `error` reply, or a reply with no suite,
 proves the Pro answers, so `heartbeat_s` (600 s) applies, measured from the last fresh reply; a `status`
 with no suite yet right after `start` is "starting" until then. Lost and charged: best-effort `cancel`,
 members go back to `ready` (front of the line) with label `needs-owner`; the third loss of one PR fails
@@ -101,7 +103,8 @@ A red batch of one PR fails that PR directly (`suite_red`). A red multi-PR batch
 three times (all green = flaky: members back to `ready`, note `bisect_flaky:<id>`), else probe
 growing member prefixes on the batch base until one fails. The first failing prefix names the
 culprit (`bisect_culprit`, `attempts` +1, `needs-owner` at 3); the other members return to `ready`
-and are rebatched. A Pro fault, a merge conflict, no fresh reply for `heartbeat_s` or no failed
+and are rebatched. An unreachable Pro (no reply at all) is waited for up to `unreachable_cap_s`, then
+the bisect aborts with no attempt charged; a `suspended` bisect run is rerun. A Pro fault, a merge conflict, no fresh reply for `heartbeat_s` or no failed
 tests ends in an abort: the batch is `cancelled` and every member is charged one attempt.
 `dispatch --dry-run` reports `blocked: bisecting`.
 

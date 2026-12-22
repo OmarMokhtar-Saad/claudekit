@@ -27,6 +27,7 @@ class Verdict:
     fresh: bool = False  # a reply carrying our nonce arrived: the runner is reachable
     result: Optional[Dict[str, Any]] = None
     charge: bool = True  # lost only: False requeues without counting an attempt
+    why: str = ""  # uncharged loss: the reason shown on the entry
 
 
 @dataclass(frozen=True)
@@ -66,10 +67,12 @@ def judge(batch: Batch, reply: Optional[Dict[str, Any]], reachable_at: Optional[
     if state == "done":
         raw = suite.get("result")
         result: Dict[str, Any] = raw if isinstance(raw, dict) else {}
+        if result.get("suspended") is True:
+            return Verdict("lost", True, result, charge=False, why="Pro slept during the run")
         if result.get("infra_fault") is True:
             return Verdict("lost", True, result)
         return Verdict("green" if result.get("exit") == 0 else "red", True, result)
-    return Verdict("lost" if _lease_expired(batch, reply, now) else "wait", True)
+    return Verdict("lost" if _lease_expired(batch, reply, reachable_at) else "wait", True)
 
 
 def judge_building(batch: Batch, reply: Optional[Dict[str, Any]], reachable_at: Optional[str],
@@ -93,20 +96,22 @@ def pro_answers(pro: ProPort, batch_id: str) -> bool:
     return True
 
 
-def _lease_expired(batch: Batch, reply: Dict[str, Any], now: datetime) -> bool:
+def _lease_expired(batch: Batch, reply: Dict[str, Any], seen_at: Optional[str]) -> bool:
+    """Stale at two sightings: a Pro that just woke shows one stale lease, then renews it."""
     lock = reply.get("lock")
     if not isinstance(lock, dict) or lock.get("batch_id") != batch.id:
         return False
-    until = bt.parse_iso(lock.get("lease_until"))
-    return until is not None and now > until + LEASE_GRACE
+    until, seen = bt.parse_iso(lock.get("lease_until")), bt.parse_iso(seen_at)
+    return until is not None and seen is not None and seen > until + LEASE_GRACE
 
 
-def _apply_lost(queue: Queue, batch: Batch, charge: bool, now: datetime) -> None:
+def _apply_lost(queue: Queue, batch: Batch, verdict: Verdict, now: datetime) -> None:
     """A charged loss counts an attempt; an uncharged one (silence, no start) requeues free."""
-    if charge:
+    if verdict.charge:
         bt.apply_lost(queue, batch, now)
         return
-    why = "start never reached the runner" if batch.state == "building" else "Pro unreachable"
+    why = verdict.why or (
+        "start never reached the runner" if batch.state == "building" else "Pro unreachable")
     bt.apply_busy(queue, batch, now, f"{why}, requeued (no attempt charged)")
 
 
@@ -120,7 +125,7 @@ def _apply_verdict(queue: Queue, batch: Batch, verdict: Verdict, now: datetime) 
     elif verdict.kind == "started" and batch.state == "building":
         bt.apply_started(queue, batch, now)
     elif verdict.kind == "lost":
-        _apply_lost(queue, batch, verdict.charge, now)
+        _apply_lost(queue, batch, verdict, now)
 
 
 class Reconciler:

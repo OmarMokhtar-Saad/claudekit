@@ -2,13 +2,7 @@
 from __future__ import annotations
 
 from claudekit.queue import batch
-from tests.queue_flow.helpers.bisect_rig import BASE, BID, REPO, Rig, bad_pr, head
-
-
-def red_rig(tmp_path, pr=3, **kw):
-    rig = Rig(tmp_path, **kw)
-    rig.pro.exit_for = bad_pr(pr, rig.git)
-    return rig
+from tests.queue_flow.helpers.bisect_rig import BASE, BID, REPO, Rig, head, red_rig
 
 
 def test_culprit_pr3_in_four_runs_and_others_requeue(tmp_path):

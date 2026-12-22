@@ -6,13 +6,7 @@ from datetime import timedelta
 import pytest
 
 from claudekit.queue import batch
-from tests.queue_flow.helpers.bisect_rig import BID, REPO, Crash, Rig, bad_pr, head
-
-
-def red_rig(tmp_path, pr=3, **kw):
-    rig = Rig(tmp_path, **kw)
-    rig.pro.exit_for = bad_pr(pr, rig.git)
-    return rig
+from tests.queue_flow.helpers.bisect_rig import BID, REPO, Crash, head, red_rig
 
 
 def test_busy_waits_without_advancing(tmp_path):
@@ -82,12 +76,6 @@ def test_silence_beyond_heartbeat_aborts(tmp_path):
         assert rig.entry(pr).attempts == 1 and rig.entry(pr).state == "ready"
 
 
-def test_unreachable_failing_call_aborts(tmp_path):
-    rig = red_rig(tmp_path)
-    rig.pro.unreachable = True
-    assert rig.bisector.step(REPO).kind == "aborted"
-
-
 def test_lost_run_aborts(tmp_path):
     rig = red_rig(tmp_path)
     rig.bisector.step(REPO)
@@ -113,7 +101,8 @@ def test_empty_failed_tests_aborts(tmp_path):
 
 def test_abort_at_cap_flags_needs_owner(tmp_path):
     rig = red_rig(tmp_path, attempts=(2, 0, 0, 0))
-    rig.pro.unreachable = True
+    rig.bisector.step(REPO)
+    rig.pro.reply_state = "lost"
     rig.bisector.step(REPO)
     assert batch.NEEDS_OWNER in rig.entry(1).labels
     assert batch.NEEDS_OWNER not in rig.entry(2).labels

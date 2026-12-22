@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-22 -- an unreachable or sleeping Pro never costs an attempt or a red (branch `fix/queue-bisect-unreachable`).**
+Plan `plan-queue-bisect-unreachable` (APPROVED 93). Bisect waits out an unreachable Pro up to `unreachable_cap_s` and aborts free; a lease is lost only when stale at two polls; the runner reports `suspended` when the Pro slept during the suite (new `runner_suspend.py`), requeued free. Known gap: the oracle `_lost` path still charges a suspended run (oracle_hold.py:122-127). Both Macs need the new `ck`.
+
 **2026-12-22 -- an unreachable Pro runner is not a lost batch (branch `fix/queue-unreachable-not-lost`).**
 Plan `plan-queue-unreachable-not-lost` (APPROVED 93). Incident: #238's batch was green on the Pro, but the Air declared it lost after 600 s of silence, built two more batches into the outage and failed it `runner_lost`. Now silence waits up to `unreachable_cap_s` (default 4350) with no attempt charged, a probe gates each build, hand-merged failed entries sync to `merged`, and the oracle uses the same cap. Open (owner): a bisect still aborts on one unreachable start and charges every member; keep, or plan a follow-up?
 

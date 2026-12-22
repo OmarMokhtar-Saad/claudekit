@@ -14,6 +14,7 @@ from claudekit.queue.bisect_apply import apply_abort, apply_culprit, apply_flaky
 from claudekit.queue.bisect_state import BisectState, StateStore, derive, fit_tests, probe_id
 from claudekit.queue.checks import iso_utc
 from claudekit.queue.dispatch_ports import StagingGit
+from claudekit.queue.dispatch_reconcile import Waits
 from claudekit.queue.pro_client import ProUnreachable
 from claudekit.queue.schema_types import Batch, Entry, Queue
 from claudekit.queue.staging_git import StagingGitError
@@ -44,14 +45,16 @@ class _Run:
 
 
 class _Abort(Exception):
-    pass
+    def __init__(self, why: str, charge: bool = True) -> None:
+        super().__init__(why)
+        self.charge = charge
 
 
 class Bisector:
     def __init__(self, store: Store, pro: FailingPort, git: StagingGit, state: StateStore,
-                 clock: Callable[[], datetime], heartbeat_s: int) -> None:
+                 clock: Callable[[], datetime], waits: Waits) -> None:
         self.store, self.pro, self.git, self.state = store, pro, git, state
-        self.clock, self.heartbeat_s = clock, heartbeat_s
+        self.clock, self.waits = clock, waits
 
     @staticmethod
     def pending(queue: Queue) -> bool:
@@ -78,15 +81,15 @@ class Bisector:
         members, now = bt.members_of(snap, parent), self.clock()
         state = self.state.load(parent.id) or BisectState(parent.id, tests=_tests(parent, members))
         if not members:
-            return self._abort(repo, parent, state, now, "no members")
+            return self._abort(repo, parent, state, now, _Abort("no members"))
         if len(members) == 1:
             return self._culprit(repo, parent, 0, members[0].failed_tests, state, now, 0)
         if not state.tests:
-            return self._abort(repo, parent, state, now, "no failed tests to rerun")
+            return self._abort(repo, parent, state, now, _Abort("no failed tests to rerun"))
         try:
             return self._advance(repo, parent, members, state, now)
         except (_Abort, StagingGitError) as exc:
-            return self._abort(repo, parent, state, now, str(exc) or "git error")
+            return self._abort(repo, parent, state, now, exc)
 
     def _advance(self, repo: str, parent: Batch, members: List[Entry], state: BisectState,
                  now: datetime) -> StepResult:
@@ -96,10 +99,10 @@ class Bisector:
         if not state.started:
             return self._start(parent, state, run, now)
         try:
-            reply: Optional[Dict[str, Any]] = self.pro.status(run.batch_id, None)
+            reply = self.pro.status(run.batch_id, None)
         except ProUnreachable:
-            reply = None
-        fail = reply.get("failing") if reply and reply.get("kind") == "ok" else None
+            return self._unreachable(parent, state, now)
+        fail = reply.get("failing") if reply.get("kind") == "ok" else None
         if not (isinstance(fail, dict) and fail.get("nonce") == run.nonce
                 and fail.get("sha") == run.sha):
             return self._quiet(parent, state, now)
@@ -115,24 +118,40 @@ class Bisector:
     def _start(self, parent: Batch, state: BisectState, run: _Run, now: datetime) -> StepResult:
         try:
             reply = self.pro.failing(run.batch_id, run.sha, run.nonce, state.tests)
-        except ProUnreachable as exc:
-            raise _Abort(f"pro unreachable: {exc}") from exc
+        except ProUnreachable:
+            return self._unreachable(parent, state, now)
+        state.fresh_at = iso_utc(now)
         if reply.get("kind") == "busy":
+            self.state.save(state)
             return StepResult("wait", parent.id, _runs(state))
         if reply.get("kind") != "ok":
             raise _Abort("failing refused")
-        state.started, state.fresh_at = True, iso_utc(now)
+        state.started = True
         self.state.save(state)
+        return StepResult("wait", parent.id, _runs(state))
+
+    def _unreachable(self, parent: Batch, state: BisectState, now: datetime) -> StepResult:
+        """No reply proves nothing: wait, and give up uncharged only past the cap."""
+        if state.fresh_at is None:
+            state.fresh_at = iso_utc(now)
+            self.state.save(state)
+        last = bt.parse_iso(state.fresh_at) or now
+        if (now - last).total_seconds() > self.waits.unreachable_cap_s:
+            raise _Abort("pro unreachable", charge=False)
         return StepResult("wait", parent.id, _runs(state))
 
     def _quiet(self, parent: Batch, state: BisectState, now: datetime) -> StepResult:
         last = bt.parse_iso(state.fresh_at) or now
-        if (now - last).total_seconds() > self.heartbeat_s:
+        if (now - last).total_seconds() > self.waits.heartbeat_s:
             raise _Abort("no fresh reply from the runner")
         return StepResult("wait", parent.id, _runs(state))
 
     def _complete(self, repo: str, parent: Batch, members: List[Entry], state: BisectState,
                   result: Dict[str, Any], now: datetime) -> StepResult:
+        if result.get("suspended") is True:
+            state.started = False
+            self.state.save(state)
+            return StepResult("wait", parent.id, _runs(state))
         if result.get("infra_fault") is True:
             raise _Abort("runner infrastructure fault")
         passed = result.get("exit") == 0
@@ -182,9 +201,10 @@ class Bisector:
                             lambda q, b: apply_culprit(q, b, index, failed, now), runs)
 
     def _abort(self, repo: str, parent: Batch, state: BisectState, now: datetime,
-               why: str) -> StepResult:
+               cause: Exception) -> StepResult:
+        why, charge = str(cause) or "git error", getattr(cause, "charge", True)
         return self._finish(repo, parent, state, "aborted",
-                            lambda q, b: apply_abort(q, b, now, why), _runs(state))
+                            lambda q, b: apply_abort(q, b, now, why, charge), _runs(state))
 
     def _finish(self, repo: str, parent: Batch, state: BisectState, kind: str,
                 apply: Callable[[Queue, Batch], None], runs: int) -> StepResult:
