@@ -265,6 +265,11 @@ Landing pushes with a short-lived GitHub App token, never the PAT. Owner-run com
    env (`credential.helper` cleared, then `!gh auth git-credential`), then with the extraheader env
    (`http.https://github.com/.extraheader`). Record which one works and set the module constant
    `PUSH_AUTH` in `land_git.py` to match (`"helper"` default, or `"extraheader"`) before `land` is 1.
+   Two false failures to avoid: `sudo -u <queue-user>` drops `PATH`, so the helper mode fails with
+   `gh: command not found` (run it under `env PATH=<the dispatcher plist PATH>`); and a stale clone is
+   rejected with `(fetch first)`, so `git fetch origin main` before reading `<trunk-sha>`. A passing
+   dry run of the current trunk prints `Everything up-to-date`: it proves the login, not write access,
+   which the first real landing shows.
 4. Force-push ruleset (required before `land` is 1; see LANDING.md): create it with
 
 ```
