@@ -63,6 +63,7 @@ guards). A red check fails the batch and the test suite is skipped; its failed i
 as `checks:<id>` ids passed to the script with `--only`. An infra fault (exit 2 unknown id, exit
 3 tool fault, or the script missing from the worktree) is not red: the job is requeued through
 the lost path, `result.json` carries `infra_fault: true`, and the dispatcher does not bisect it.
+A bisect job naming `checks:` ids on a runner without `checks_script` is an infra fault, not green.
 Tool versions come from `scripts/ci-tool-pins.txt`; install them into the runner venv, and
 install `shellcheck` on the Pro. Check the tools with
 `<runner venv>/bin/python scripts/ci-checks.py --preflight` from a checkout. Deploy the Air
