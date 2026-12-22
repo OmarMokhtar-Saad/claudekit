@@ -15,6 +15,8 @@ from claudekit.queue.store import Store, StoreError
 
 # Below the 10 s harness timeout of the hook entry: at 10 s the hook is killed before it can log.
 GIT_REMOTE_TIMEOUT_S = 8
+# Prompt-time hooks run on every message: keep their git lookup short.
+PROMPT_GIT_REMOTE_TIMEOUT_S = 2
 
 
 def default_rand() -> str:
@@ -22,15 +24,16 @@ def default_rand() -> str:
 
 
 def default_git_remote(cwd: Path, log: Optional[Callable[[str], None]] = None,
-                       run: Optional[Callable] = None) -> Optional[str]:
+                       run: Optional[Callable] = None,
+                       timeout_s: float = GIT_REMOTE_TIMEOUT_S) -> Optional[str]:
     try:
         done = (run or subprocess.run)(
             ["git", "-C", str(cwd), "config", "--get", "remote.origin.url"],
-            capture_output=True, text=True, timeout=GIT_REMOTE_TIMEOUT_S, check=False)
+            capture_output=True, text=True, timeout=timeout_s, check=False)
     except subprocess.TimeoutExpired:
         if log is not None:
             log("session title skipped: git config remote.origin.url timed out after "
-                "%s s in %s" % (GIT_REMOTE_TIMEOUT_S, cwd))
+                "%s s in %s" % (timeout_s, cwd))
         return None
     except (OSError, subprocess.SubprocessError):
         return None

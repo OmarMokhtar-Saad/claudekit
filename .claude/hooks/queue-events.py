@@ -56,7 +56,8 @@ def main():
         events_run, sessions, session_start, ship = _load_modules()
         res = events_run.run(
             payload, os.environ, _utc_now, lambda: uuid.uuid4().hex,
-            session_start.default_git_remote, local_root=sessions.default_root(),
+            lambda cwd: session_start.default_git_remote(
+                cwd, timeout_s=session_start.PROMPT_GIT_REMOTE_TIMEOUT_S), local_root=sessions.default_root(),
             config_path=None, run=ship.real_run)
         if res is not None:
             sys.stdout.write(json.dumps(res.output))
