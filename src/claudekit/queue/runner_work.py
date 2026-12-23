@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import signal
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -28,14 +27,14 @@ from claudekit.queue.runner_config import RunnerConfig
 from claudekit.queue.runner_docs import DocsOnly, reader_targets
 from claudekit.queue.runner_git import Exec
 from claudekit.queue.runner_log import RunnerLog
-from claudekit.queue.runner_passes import PassEnv, build_passes, read_segment_tail, run_passes
+from claudekit.queue.runner_passes import PassEnv, build_passes, run_passes
+from claudekit.queue.runner_report import MAX_FAILED as MAX_FAILED
+from claudekit.queue.runner_report import TAIL_BYTES as TAIL_BYTES
+from claudekit.queue.runner_report import accounted, failed_tests
 from claudekit.queue.runner_suspend import SuspendWatch, fault_flags, settle, watch_for
 
 GRACE_S = 10
-TAIL_BYTES = 2 * 1024 * 1024
-MAX_FAILED = 200
 EXIT_TIMEOUT, EXIT_CANCEL, EXIT_FAULT, EXIT_LOST = 124, 143, 125, 126
-_FAILED = re.compile(r"(?:FAILED|ERROR) (\S+)")
 _ENV_KEYS = ("PATH", "HOME", "LANG")
 
 
@@ -92,6 +91,7 @@ class Outcome:
     infra_fault: bool = False  # the checks could not be trusted: not a red batch
     slept_s: int = 0
     suspended: bool = False
+    codes: Tuple[int, ...] = ()  # raw suite pass exits; empty = nothing to account for
 
 
 def load_job(path: Path, cfg: RunnerConfig) -> Job:
@@ -113,19 +113,6 @@ def load_job(path: Path, cfg: RunnerConfig) -> Job:
     if not ok:
         raise JobError("invalid job fields")
     return Job(batch_id, data["nonce"], data["sha"], data["kind"], list(tests), cfg.worktree(batch_id))
-
-
-def failed_tests(log_path: Path, offsets: Sequence[int] = ()) -> List[str]:
-    """Failed ids from the log; with ``offsets`` each pass segment gets its own tail."""
-    starts = list(offsets) or [0]
-    ends: List[Optional[int]] = list(starts[1:]) + [None]
-    found: Dict[str, None] = {}
-    for start, end in zip(starts, ends):
-        for line in read_segment_tail(log_path, start, end, TAIL_BYTES).splitlines():
-            match = _FAILED.match(line)
-            if match and runner_args.is_test_id(match.group(1)):
-                found[match.group(1)] = None
-    return list(found)[:MAX_FAILED]
 
 
 class Worker:
@@ -247,7 +234,8 @@ class Worker:
         res = run_passes(argvs, renv)
         offsets = before + res.offsets
         return self._stop_outcome(res.stop, offsets) or Outcome(
-            res.exit, offsets=offsets, changed=tuple(changed or ()), readers=tuple(readers or ()))
+            res.exit, offsets=offsets, changed=tuple(changed or ()), readers=tuple(readers or ()),
+            codes=res.codes)
 
     def _docs_readers(self, job: Job, env: PassEnv) -> Tuple[List[str], Optional[List[str]]]:
         """(changed doc files, reader tests) when the batch is docs-only, else ([], None)."""
@@ -290,6 +278,9 @@ class Worker:
             "duration_s": int((self.d.clock() - started).total_seconds()) - out.slept_s,
             "timed_out": out.timed_out, "cancelled": out.cancelled, "lost": out.lost}
         body.update(fault_flags(out))
+        stopped = out.timed_out or out.cancelled or untrusted or out.suspended
+        body["failures_accounted"] = (out.exit == 1 and not stopped
+                                      and accounted(run_dir / log_name, out.offsets, out.codes))
         if out.readers:
             body.update(docs_readers_run=True, changed_count=len(out.changed),
                         changed_files=list(out.changed[:50]), reader_files=list(out.readers))

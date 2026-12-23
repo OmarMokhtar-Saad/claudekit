@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-23 -- flaky-test quarantine (D-004; branch `plan/flaky-quarantine`).**
+Plan `plan-flaky-quarantine` (APPROVED 94, owner-recorded after the round cap; code-review findings folded in as CR). The Air dispatcher reads the owner-only list `~/.claude/queue/quarantine.json` per repo under `.dispatch.lock`; a batch whose only failures are listed, unexpired, non-protected test ids passes with a journaled waiver (`quarantine.log`). Fail closed: unreadable list, journal write failure, unaccounted failures (`runner_report.accounted`: banners, errors, count mismatch) or a protected path waive nothing. Read-only `ck queue quarantine`; the hook denies agent writes to both files. Open (owner): plan Q4, show waived failures in the GitHub comment too? Takes effect after the Air dispatcher upgrade.
+
 **2026-12-22 -- an oracle run lost to a sleeping or unreachable Pro is re-run free (branch `fix/oracle-suspended-free`).**
 Plan `plan-oracle-suspended-free` (APPROVED 93, round 2). The oracle honours `verdict.charge`: an uncharged loss puts the entry back to `pending` with no try, `free_losses += 1` and a report line `oracle_free_loss:<parent>`; after 3 free losses the next one is charged with note `free_loss_cap`. Follow-ups: show `free_losses` in `ck queue oracle`; move the copied test helpers into `helpers/oracle_rig.py`. Takes effect after the Air dispatcher upgrade (A8).
 

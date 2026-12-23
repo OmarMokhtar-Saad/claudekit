@@ -87,6 +87,7 @@ class PassResult:
     exit: int
     stop: Optional[str]
     offsets: Tuple[int, ...]
+    codes: Tuple[int, ...] = ()  # raw pytest exit per pass; -1 = killed at the pass-1 cap
 
 
 def _size(path: Path) -> int:
@@ -140,8 +141,9 @@ def run_passes(argvs: Sequence[List[str]], env: PassEnv) -> PassResult:
                 break
             env.sleep(1)
         codes.append(code)
+    raw = tuple(codes)
     if not two:
-        return PassResult(codes[0], None, tuple(offsets))
+        return PassResult(codes[0], None, tuple(offsets), raw)
     ends: List[Optional[int]] = list(offsets[1:]) + [None]
     counts = [summary_count(read_segment_tail(env.log_path, offsets[i], ends[i], 65536))
               for i in range(len(codes))]
@@ -150,4 +152,5 @@ def run_passes(argvs: Sequence[List[str]], env: PassEnv) -> PassResult:
     result = finalize_exit(codes, counts, env.fault_exit) if two else codes[0]
     if two and result == env.fault_exit:
         env.note("a suite pass ran no tests: exits %s, counts %s" % (codes, counts))
-    return PassResult(result, "timeout" if capped else None, tuple(offsets))
+    return PassResult(result, "timeout" if capped else None,
+                      tuple(offsets), raw)

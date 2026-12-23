@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional
 
 from claudekit.queue import batch as bt
+from claudekit.queue import runner_args
 from claudekit.queue.checks import iso_utc
 from claudekit.queue.dispatch_ports import ProPort
 from claudekit.queue.pro_client import ProUnreachable
@@ -115,10 +116,17 @@ def _apply_lost(queue: Queue, batch: Batch, verdict: Verdict, now: datetime) -> 
     bt.apply_busy(queue, batch, now, f"{why}, requeued (no attempt charged)")
 
 
+def _waived_note(result: Optional[Dict[str, Any]]) -> str:
+    """Green-note suffix naming the tests the quarantine list waived, or ``""``."""
+    raw = (result or {}).get("quarantined_failed")
+    ids = [t for t in raw if runner_args.is_test_id(t)] if isinstance(raw, list) else []
+    return f"; waived (quarantine list): {', '.join(ids)}"[:200] if ids else ""
+
+
 def _apply_verdict(queue: Queue, batch: Batch, verdict: Verdict, now: datetime) -> None:
     """Move the batch to the state the verdict names; ``wait`` changes nothing."""
     if verdict.kind == "green":
-        bt.apply_green(queue, batch, now)
+        bt.apply_green(queue, batch, now, _waived_note(verdict.result))
     elif verdict.kind == "red":
         tests = (verdict.result or {}).get("failed_tests")
         bt.apply_red(queue, batch, tests if isinstance(tests, list) else [], now)

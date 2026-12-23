@@ -37,6 +37,10 @@ def add_parser(sub) -> None:
     board.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     board.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
     board.add_argument("--out", metavar="FILE", help="Write the page here (default: stdout)")
+    quar = qsub.add_parser("quarantine", help="Show the flaky-test quarantine list (read-only)")
+    quar.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
+    quar.add_argument("--repo", help="Only this repo")
+    quar.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     disp = qsub.add_parser("dispatch", help="Air dispatcher tick, or --dry-run plan of the next batch")
     disp.add_argument("--dry-run", action="store_true", help="Print the plan; change nothing")
     disp.add_argument("--root", metavar="DIR", help="State dir (dry-run; may hold .facts.json)")
@@ -96,6 +100,10 @@ def run(args) -> int:
         from claudekit.cli.queue import dispatch
 
         return dispatch.run(args)
+    if args.queue_cmd == "quarantine":
+        from claudekit.cli.queue import quarantine
+
+        return quarantine.run(args)
     if args.queue_cmd == "oracle":
         return oracle.run(args)
     if args.queue_cmd in ("mirror-serve", "mirror-key", "mirror-pull"):
