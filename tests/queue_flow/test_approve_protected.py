@@ -18,7 +18,7 @@ READY_AT = "2026-12-20T11:00:00Z"
 PROTECTED = DiffInfo(paths=(".claude/hooks/x.sh",), lines=3, files=1)
 SECRET = DiffInfo(paths=("s.py",), lines=1, files=1, text=(
     'diff --git a/s.py b/s.py\n+++ b/s.py\n@@ -0,0 +1 @@\n'
-    '+api_key = "Zk3Xv9Qm7Lp2' + 'Rt8Wy4Hn6Bc1Dg5Fj0Sa"\n'))
+    "+api_key = \"Zk3Xv9Qm7Lp2" + "Rt8Wy4Hn6Bc1Dg5Fj0Sa\"\n"))
 RULES = el.Rules(owner_login="owner", max_diff_lines=100)
 
 
