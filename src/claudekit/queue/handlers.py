@@ -68,6 +68,10 @@ Handler = Callable[[Queue, dict, datetime], Any]
 HANDLERS: Mapping[str, Handler] = MappingProxyType({"enqueue": enqueue})
 
 
-def build_handlers(grant_log: Optional[Callable[[dict], None]] = None) -> Mapping[str, Handler]:
-    """HANDLERS plus the grant handler, which logs every accepted grant through grant_log."""
-    return MappingProxyType({**HANDLERS, "grant": grants.make_handler(grant_log)})
+def build_handlers(grant_log: Optional[Callable[[dict], None]] = None,
+                   dry_run: Optional[Handler] = None) -> Mapping[str, Handler]:
+    """HANDLERS plus the grant handler (logged through grant_log) and, if given, dry-run."""
+    handlers = {**HANDLERS, "grant": grants.make_handler(grant_log)}
+    if dry_run is not None:
+        handlers["dry-run"] = dry_run
+    return MappingProxyType(handlers)

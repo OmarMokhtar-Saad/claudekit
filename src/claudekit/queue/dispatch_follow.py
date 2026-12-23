@@ -91,7 +91,12 @@ def _canary_step(d: "Deps", repo: str, repo_cfg: "RepoCfg", report: "TickReport"
 
 
 def _may_start_oracle(d: "Deps", repo: str, breaker: bool, report: "TickReport") -> bool:
-    """No new oracle run while an outage is open; an unreadable queue starts nothing."""
+    """No new oracle run while a dry run holds the runner or an outage is open.
+
+    An unreadable queue starts nothing.
+    """
+    if d.dry_run is not None and d.dry_run.holds_runner(repo):
+        return False
     if not breaker:
         return True
     try:
