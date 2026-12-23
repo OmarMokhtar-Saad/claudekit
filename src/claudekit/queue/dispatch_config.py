@@ -17,7 +17,7 @@ _KEYS = (
     "owner_login", "bot_login", "batch_cap", "batch_linger_s", "setup_s", "seed_suite_s", "heartbeat_s",
     "max_diff_lines", "max_diff_files", "pro_host", "pro_user", "pro_key", "bot_token_path",
     "board_out", "repos", "oracle", "land", "app_credentials_path", "github_owner_logins",
-    "unreachable_cap_s", "canary_interval_s", "adaptive_window",
+    "unreachable_cap_s", "canary_interval_s", "adaptive_window", "lookahead",
 )
 _REPO_KEYS = ("slug", "clone")
 _SLUG = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
@@ -32,6 +32,7 @@ class RepoCfg:
     slug: str
     clone: Path
     canary_tests: Tuple[str, ...] = ()  # empty = outage breaker off
+    required_checks: Tuple[str, ...] = ()  # empty = no look-ahead
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,7 @@ class DispatchConfig:
     state_dir: Path
     bot_login: str = ""
     batch_cap: int = 4
+    lookahead: int = 1
     batch_linger_s: int = 0  # 0 = build as soon as one entry is ready
     setup_s: int = 0
     seed_suite_s: Optional[int] = None
@@ -117,21 +119,32 @@ def _canary(name: str, item: Dict[str, Any]) -> Tuple[str, ...]:
     return tuple(ids)
 
 
+def _required(name: str, item: Dict[str, Any]) -> Tuple[str, ...]:
+    if "required_checks" not in item:
+        return ()
+    names = item["required_checks"]
+    if not (isinstance(names, list) and 1 <= len(names) <= 5 and all(
+            isinstance(n, str) and 1 <= len(n) <= 80 and n.isprintable() for n in names)):
+        raise DispatchConfigError(f"dispatch.repos.{name}.required_checks must be 1..5 names")
+    return tuple(names)
+
+
 def _repos(raw: Dict[str, Any]) -> Dict[str, RepoCfg]:
     value = raw.get("repos", {})
     if not isinstance(value, dict):
         raise DispatchConfigError("dispatch.repos must be an object")
     out: Dict[str, RepoCfg] = {}
     for name, item in value.items():
-        if not isinstance(item, dict) or set(item) - {"canary_tests"} != set(_REPO_KEYS):
+        if not isinstance(item, dict) or set(item) - {"canary_tests", "required_checks"} != set(_REPO_KEYS):
             raise DispatchConfigError(
-                f"dispatch.repos.{name} needs slug and clone (optional: canary_tests)")
+                f"dispatch.repos.{name} needs slug and clone (optional: canary_tests, required_checks)")
         slug, clone = item["slug"], item["clone"]
         if not isinstance(slug, str) or not _SLUG.match(slug):
             raise DispatchConfigError(f"dispatch.repos.{name}.slug must be owner/name")
         if not isinstance(clone, str) or not Path(clone).is_absolute():
             raise DispatchConfigError(f"dispatch.repos.{name}.clone must be an absolute path")
-        out[str(name)] = RepoCfg(slug, Path(clone), _canary(name, item))
+        out[str(name)] = RepoCfg(slug, Path(clone), _canary(name, item),
+                                _required(name, item))
     return out
 
 
@@ -185,10 +198,12 @@ def parse(raw: Any, state_dir: Path) -> DispatchConfig:
     land = _int(raw, "land", 0, 0, 1) or 0
     oracle = _int(raw, "oracle", 1, 0, 1) or 0
     _check_land(land, creds, oracle)
+    lookahead = _int(raw, "lookahead", 1, 0, 1) or 0
     heartbeat = _int(raw, "heartbeat_s", 600, 1, 86400) or 600
     return DispatchConfig(
         owner_login=_text(raw, "owner_login", required=True) or "",
         state_dir=state_dir,
+        lookahead=lookahead,
         bot_login=_text(raw, "bot_login") or "",
         batch_cap=_int(raw, "batch_cap", 4, 1, 8) or 4,
         batch_linger_s=_int(raw, "batch_linger_s", 0, 0, 86400) or 0,

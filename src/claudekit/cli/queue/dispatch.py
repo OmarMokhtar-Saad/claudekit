@@ -74,6 +74,11 @@ def _deps(cfg: dc.DispatchConfig, inbox_dir: Path, store: Store,
                 handlers=build_handlers(GrantLog(cfg.state_dir / "grants.log", _now),
                                         make_handler(runs, cfg.repos)))
     if not dry_run:  # the --dry-run plan path never starts a PR dry run
+        if cfg.lookahead:
+            from claudekit.queue.forge_ci import GhCi
+            from claudekit.queue.lookahead import Lookahead
+
+            deps.lookahead = Lookahead(GhCi(run_env, env))
         deps.dry_run = DryRun(DryRunDeps(
             cfg, store, runs, forge, deps.git_for, pro, _now, _uuid,
             allow_paths=deps.allow_paths, reaper_for=deps.reaper_for,

@@ -21,7 +21,8 @@ period has to prove the suite times, the red rate and the heartbeat before any r
    outage is open). A `status` probe
    runs first: if the Pro is unreachable nothing is built and the tick notes `pro_unreachable`. Then
    fetch trunk, merge the ready PRs in order into a
-   temp worktree, push `queue/batch-<id>`, `start` the suite on the Pro.
+   temp worktree, push `queue/batch-<id>`, `start` the suite on the Pro. CI look-ahead (below)
+   may first narrow the picked PRs.
 8. Refresh positions, ETAs and stats; render the board.
 
 A `paused` queue builds nothing but still reconciles an active batch.
@@ -176,6 +177,31 @@ calls flaky still counts as red.
 `--dry-run` reports why in `cap_reason`: `slow_suite` (median suite over 480 s, cap 1), `window`
 (the window is below the configured cap) or `config`. Turn the window off with
 `"adaptive_window": 0` in the dispatch config.
+
+## CI look-ahead
+
+Before a batch is merged, the dispatcher reads each picked PR's own GitHub CI. Only the repo's
+`required_checks` count (for example `["ci-ok", "security-scan"]`); optional checks and the queue's
+own `ck-queue` status never do. `failure`, `timed_out`, `action_required` and `startup_failure` are
+red; pending CI is not waited for. CI is read only when `lookahead` is on, the repo lists
+`required_checks` (empty = off) and at least 2 PRs are picked, so a PR picked alone is never checked.
+
+1. No picked PR is red: the batch is unchanged.
+2. Every picked PR is red, or 2 or more fail the same required check (broken trunk, broken workflow,
+   Actions outage): unchanged, tick note `lookahead_repo_red:<names>`.
+3. The first picked PR is red: the batch is that PR alone, note `lookahead_isolate:<pr>`, event
+   `CI red (<names>): tested alone`.
+4. Otherwise the batch is the picked PRs that are not red; each red one gets note
+   `lookahead_held:<pr>` and event `CI red (<names>): held back, will be tested alone`.
+
+A held PR keeps its place (hotfix, then `ready_at`), so it reaches the front and is tested alone; it
+is never excluded for good. Any error reading CI keeps the pick unchanged with note
+`lookahead_failed:<reason or type>`. Because `ci-ok` is one aggregate job, two PRs with unrelated
+failures both show `ci-ok` and are batched as before; a cancelled job reads as red through `ci-ok`,
+which costs one solo run. `--dry-run` does not show look-ahead. Quarantine is unchanged.
+
+Turn it off with `"lookahead": 0` in the dispatch config or by removing `required_checks`. Add
+`required_checks` to the config only after the new code is running: older code refuses unknown keys.
 
 ## Dry-landing
 
