@@ -143,15 +143,21 @@ def _cancel(queue: Queue, batch: Batch, now: datetime) -> List[Entry]:
     return members
 
 
+def charge_lost(queue: Queue, entry: Entry, now: datetime,
+                note: str = "runner heartbeat lost, requeued") -> None:
+    """Count one lost attempt: ``failed`` at LOST_CAP, else ``ready``. No eligibility guard."""
+    entry.attempts += 1
+    _flag(entry)
+    if entry.attempts >= LOST_CAP:
+        entry.failure_reason = "runner_lost"
+        append_event(queue, entry, "failed", "runner lost 3 times; owner action needed", now)
+    else:
+        append_event(queue, entry, "ready", note, now)
+
+
 def apply_lost(queue: Queue, batch: Batch, now: datetime) -> None:
     for entry in _cancel(queue, batch, now):
-        entry.attempts += 1
-        _flag(entry)
-        if entry.attempts >= LOST_CAP:
-            entry.failure_reason = "runner_lost"
-            append_event(queue, entry, "failed", "runner lost 3 times; owner action needed", now)
-        else:
-            append_event(queue, entry, "ready", "runner heartbeat lost, requeued", now)
+        charge_lost(queue, entry, now)
 
 
 def apply_stale(queue: Queue, batch: Batch, now: datetime, note: str) -> None:

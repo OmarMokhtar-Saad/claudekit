@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Tuple
 
 from claudekit.queue import config as queue_config
+from claudekit.queue import runner_args
 
 HOST_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$")
 SLOW_SUITE_S = 480
@@ -16,7 +17,7 @@ _KEYS = (
     "owner_login", "bot_login", "batch_cap", "batch_linger_s", "setup_s", "seed_suite_s", "heartbeat_s",
     "max_diff_lines", "max_diff_files", "pro_host", "pro_user", "pro_key", "bot_token_path",
     "board_out", "repos", "oracle", "land", "app_credentials_path", "github_owner_logins",
-    "unreachable_cap_s",
+    "unreachable_cap_s", "canary_interval_s",
 )
 _REPO_KEYS = ("slug", "clone")
 _SLUG = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
@@ -30,6 +31,7 @@ class DispatchConfigError(Exception):
 class RepoCfg:
     slug: str
     clone: Path
+    canary_tests: Tuple[str, ...] = ()  # empty = outage breaker off
 
 
 @dataclass(frozen=True)
@@ -55,6 +57,7 @@ class DispatchConfig:
     app_credentials_path: Optional[Path] = None
     github_owner_logins: Tuple[str, ...] = ()  # empty = PR comment commands never read
     unreachable_cap_s: int = 600 + PRO_SUITE_TIMEOUT_S
+    canary_interval_s: int = 900
 
     def board_path(self) -> Path:
         return self.board_out or self.state_dir.parent / "board.html"
@@ -103,20 +106,31 @@ def _abs(raw: Dict[str, Any], key: str) -> Optional[Path]:
     return Path(value)
 
 
+def _canary(name: str, item: Dict[str, Any]) -> Tuple[str, ...]:
+    if "canary_tests" not in item:
+        return ()
+    ids = item["canary_tests"]
+    if not (isinstance(ids, list) and 1 <= len(ids) <= 10
+            and all(runner_args.is_test_id(i) for i in ids)):
+        raise DispatchConfigError(f"dispatch.repos.{name}.canary_tests must be 1..10 test ids")
+    return tuple(ids)
+
+
 def _repos(raw: Dict[str, Any]) -> Dict[str, RepoCfg]:
     value = raw.get("repos", {})
     if not isinstance(value, dict):
         raise DispatchConfigError("dispatch.repos must be an object")
     out: Dict[str, RepoCfg] = {}
     for name, item in value.items():
-        if not isinstance(item, dict) or set(item) != set(_REPO_KEYS):
-            raise DispatchConfigError(f"dispatch.repos.{name} needs exactly slug and clone")
+        if not isinstance(item, dict) or set(item) - {"canary_tests"} != set(_REPO_KEYS):
+            raise DispatchConfigError(
+                f"dispatch.repos.{name} needs slug and clone (optional: canary_tests)")
         slug, clone = item["slug"], item["clone"]
         if not isinstance(slug, str) or not _SLUG.match(slug):
             raise DispatchConfigError(f"dispatch.repos.{name}.slug must be owner/name")
         if not isinstance(clone, str) or not Path(clone).is_absolute():
             raise DispatchConfigError(f"dispatch.repos.{name}.clone must be an absolute path")
-        out[str(name)] = RepoCfg(slug, Path(clone))
+        out[str(name)] = RepoCfg(slug, Path(clone), _canary(name, item))
     return out
 
 
@@ -187,6 +201,7 @@ def parse(raw: Any, state_dir: Path) -> DispatchConfig:
         board_out=_abs(raw, "board_out"), repos=_repos(raw),
         oracle=oracle, land=land, app_credentials_path=creds,
         github_owner_logins=_logins(raw),
+        canary_interval_s=_int(raw, "canary_interval_s", 900, 60, 86400) or 900,
     )
 
 

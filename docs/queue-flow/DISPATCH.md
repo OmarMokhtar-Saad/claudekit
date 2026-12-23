@@ -14,8 +14,10 @@ period has to prove the suite times, the red rate and the heartbeat before any r
    ready), then apply changes in one short store transaction.
 5. Reconcile the active batch with the Pro (`status` over ssh).
 6. Follow up: one bisect step on a `bisecting` batch (below), then the branch reaper. Never fatal:
-   a failure becomes a tick note.
-7. Build a new batch when idle, green, red or lost (never while a bisect is pending). A `status` probe
+   a failure becomes a tick note. With the [outage breaker](#outage-breaker) on, its canary step
+   runs here, also when the bisect step failed.
+7. Build a new batch when idle, green, red or lost (never while a bisect is pending or a runner
+   outage is open). A `status` probe
    runs first: if the Pro is unreachable nothing is built and the tick notes `pro_unreachable`. Then
    fetch trunk, merge the ready PRs in order into a
    temp worktree, push `queue/batch-<id>`, `start` the suite on the Pro.
@@ -41,8 +43,63 @@ A `paused` queue builds nothing but still reconciles an active batch.
 - `<repo>: paused, runner outage since <at>: <reason>`
 - `<repo>: CI held, GitHub Actions unhealthy (seen <at>)` (seen in the last 30 minutes)
 
-The last three read queue fields that nothing sets yet; the dispatcher will set them when the
-automatic outage pause and the CI check hold are added.
+The `runner check` and `runner outage` lines come from the [outage breaker](#outage-breaker). The
+last line reads a queue field that nothing sets yet.
+
+## Outage breaker
+
+A broken runner should not cost PRs their attempts. The breaker is opt-in per repo: it is on when the
+repo has `canary_tests`, a few test ids known to pass on trunk.
+
+```json
+"dispatch": {
+  "canary_interval_s": 900,
+  "repos": {"<name>": {"slug": "...", "clone": "...", "canary_tests": ["<test id>"]}}
+}
+```
+
+- `dispatch.repos.<name>.canary_tests`: 1-10 test ids, per repo. Absent means the breaker is off, the
+  behaviour is as without it, and any stored outage is cleared with nobody charged. An empty list, more
+  than 10 ids or a bad id is a config error.
+- `dispatch.canary_interval_s`: seconds between canary runs during an outage (default 900, range
+  60..86400).
+
+**Trip.** An infra fault (not `suspended`), a suite reported `lost`, a heartbeat or lease loss, the
+same faults during a bisect, a refused `failing` request and a `start` reply of kind `error` trip the
+breaker. The batch is requeued free and its members are kept as suspects. `suspended`, an unreachable
+or busy Pro, a nonce or sha mismatch and a merge conflict never trip it.
+
+**States.**
+
+| State | Status line | Meaning |
+|---|---|---|
+| closed | none | normal operation |
+| `suspect` | `runner check since <at>: <reason>` | tripped; the canary is due at once |
+| `outage` | `paused, runner outage since <at>: <reason>` | the canary failed; it runs again every `canary_interval_s` |
+
+In `suspect` and `outage` no new batch and no new oracle run starts. Reconcile, the bisect step, the
+oracle poll, the CI check and landing keep running, so a batch whose oracle run already matched and
+whose CI is ok still lands. A batch still waiting for its oracle run waits for recovery. A stored
+outage that cannot be read counts as `outage` with no suspects.
+
+**Canary.** The dispatcher pushes a temporary branch at trunk, asks the Pro to run `canary_tests`
+and deletes the branch when the run ends (a moved remote branch is left alone). A busy or unreachable
+Pro is asked again with the same run id; still unanswered after `unreachable_cap_s`, the run is
+dropped and a new one is due. A `suspended` run is asked again. A git error drops the run with the
+note `canary_failed:<error>`.
+
+**Judge.** The canary is healthy only with exit 0, no infra fault, not `suspended` and no failure
+waived by the quarantine list. Anything else, an `error` reply to the request, or no matching result
+for `heartbeat_s` is a fault: the state becomes `outage` and nobody is charged.
+
+**Charge.** A healthy canary means the runner works, so the suspects caused the trip. Each is charged
+one attempt, with the event "runner check passed; attempt charged", only if it is still `ready`, its
+head is unchanged and it is in no batch; the third lost batch still fails a PR with `runner_lost`, and
+bisect suspects are charged as a bisect abort charges them. The outage is then cleared. A passing
+canary never changes `paused`, and `/queue resume` does not clear an outage.
+
+A fault that appears only in the full suite (for example a full disk) can pass the canary; the members
+are then charged as above.
 
 ## Dry-run
 
@@ -56,6 +113,7 @@ no ssh) and prints one JSON object:
  "excluded": [{"pr": 2, "reason": "draft"}], "conflicts": [{"pr": 3}]}
 ```
 
+While a runner outage is open the output reports `blocked: "runner_outage"`.
 `batch` is `null` when nothing qualifies. If `<state-dir>/.facts.json` exists it replaces the forge.
 
 ## Heartbeat
@@ -75,7 +133,8 @@ no attempt charged. An `error` reply, or a reply with no suite,
 proves the Pro answers, so `heartbeat_s` (600 s) applies, measured from the last fresh reply; a `status`
 with no suite yet right after `start` is "starting" until then. Lost and charged: best-effort `cancel`,
 members go back to `ready` (front of the line) with label `needs-owner`; the third loss of one PR fails
-it with `runner_lost`.
+it with `runner_lost`. With the [outage breaker](#outage-breaker) on, a runner fault instead
+requeues the batch free, and members are charged only after a passing canary.
 
 A `building` batch (no `start` reply yet) is polled. If the suite did start it is adopted as `testing`;
 if the Pro answers without it `heartbeat_s` after the start, the batch is requeued free.
@@ -94,7 +153,8 @@ to prove the dry-landing verdict before anything is merged for real. It uses the
 verb under a new batch id; nothing is merged and no staging branch is pushed.
 
 - **Enrol:** each `would_land` batch becomes a journal entry (`<state_dir>/oracle/<repo>.json`).
-- **Idle:** no `building`/`testing` batch, no bisect pending, nothing ready to batch, queue not paused.
+- **Idle:** no `building`/`testing` batch, no bisect pending, nothing ready to batch, queue not paused, no
+  runner outage open.
 - **Yield:** if real work appears while an oracle run is going, the dispatcher sends `cancel`, holds
   `_build` until the run ends, then re-runs the check later on a new id (no charge).
 - **Monotonic ids:** every attempt uses a new batch id and nonce, so a re-run never meets `already_run`.
@@ -124,6 +184,9 @@ culprit (`bisect_culprit`, `attempts` +1, `needs-owner` at 3); the other members
 and are rebatched. An unreachable Pro (no reply at all) is waited for up to `unreachable_cap_s`, then
 the bisect aborts with no attempt charged; a `suspended` bisect run is rerun. A Pro fault, a merge conflict, no fresh reply for `heartbeat_s` or no failed
 tests ends in an abort: the batch is `cancelled` and every member is charged one attempt.
+With the [outage breaker](#outage-breaker) on, the runner faults (run lost, no fresh reply,
+"failing" refused, infra fault) abort without a charge and trip the breaker instead; a merge
+conflict or no failed tests still charges.
 `dispatch --dry-run` reports `blocked: bisecting`.
 
 ## Landing (S13)
@@ -143,7 +206,7 @@ Notes: `landed:`, `land_stale:`, `land_paused`, `land_push_failed` (batch unchan
 `land_token:`, `land_failed:` (the lander raised), `alerts_failed:` (the alert pass raised).
 
 Alerts: an open entry over 20 minutes gets one event `over 20 min: <reason>` (re-added only when the
-reason changes). Reasons, in order: `paused`, `red`, `pro_unreachable` (no Pro reply for `heartbeat_s`),
+reason changes). Reasons, in order: `paused`, `runner_outage`, `red`, `pro_unreachable` (no Pro reply for `heartbeat_s`),
 `waiting_for_suite`. For repos that cannot land, a `would_land` batch's members get one event
 "green, ready for your merge" and the `needs-owner` label.
 
@@ -157,7 +220,11 @@ the remote tip equals the recorded or local tip; no force) and its own worktree.
 ## Troubleshooting
 
 - Nothing happens: `ck queue dispatch --dry-run --root <state>`; check `last_tick_at` in the board.
-- Oracle never starts: the queue is not idle, is paused, or `oracle` is `0`.
+- Oracle never starts: the queue is not idle, is paused, has a runner outage open, or `oracle` is `0`.
+- Runner outage does not clear: the status line shows the reason. Fix the runner or the canary test
+  (run each id on a trunk checkout on the Pro). To force-close it, remove `canary_tests` from the
+  dispatcher config; the next tick clears the outage and charges nobody.
+- Before installing an older `ck`, remove `canary_tests` and `canary_interval_s` (it rejects them).
 - Oracle `unresolved` with reason `suite_timeout`: raise the Pro `suite_timeout_s` (`ck queue oracle preflight` on the Pro).
 - CI `unknown` with `oracle_ci_forbidden`: the PAT lacks Checks: Read.
 - `forge_error:pr_list_truncated`: more than 200 open PRs; close or label some.

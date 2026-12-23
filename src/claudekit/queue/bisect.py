@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional, Protocol, Sequence, Tuple
 
 from claudekit.queue import batch as bt
+from claudekit.queue import outage
 from claudekit.queue.bisect_apply import apply_abort, apply_culprit, apply_flaky
 from claudekit.queue.bisect_state import BisectState, StateStore, derive, fit_tests, probe_id
 from claudekit.queue.checks import iso_utc
@@ -45,9 +46,9 @@ class _Run:
 
 
 class _Abort(Exception):
-    def __init__(self, why: str, charge: bool = True) -> None:
+    def __init__(self, why: str, charge: bool = True, fault: bool = False) -> None:
         super().__init__(why)
-        self.charge = charge
+        self.charge, self.fault = charge, fault  # fault: the runner, not the members
 
 
 class Bisector:
@@ -108,7 +109,7 @@ class Bisector:
             return self._quiet(parent, state, now)
         state.fresh_at = iso_utc(now)
         if fail.get("state") == "lost":
-            raise _Abort("run lost")
+            raise _Abort("run lost", fault=True)
         raw = fail.get("result")
         if fail.get("state") != "done" or not isinstance(raw, dict):
             self.state.save(state)
@@ -125,7 +126,7 @@ class Bisector:
             self.state.save(state)
             return StepResult("wait", parent.id, _runs(state))
         if reply.get("kind") != "ok":
-            raise _Abort("failing refused")
+            raise _Abort("failing refused", fault=True)
         state.started = True
         self.state.save(state)
         return StepResult("wait", parent.id, _runs(state))
@@ -143,7 +144,7 @@ class Bisector:
     def _quiet(self, parent: Batch, state: BisectState, now: datetime) -> StepResult:
         last = bt.parse_iso(state.fresh_at) or now
         if (now - last).total_seconds() > self.waits.heartbeat_s:
-            raise _Abort("no fresh reply from the runner")
+            raise _Abort("no fresh reply from the runner", fault=True)
         return StepResult("wait", parent.id, _runs(state))
 
     def _complete(self, repo: str, parent: Batch, members: List[Entry], state: BisectState,
@@ -153,7 +154,7 @@ class Bisector:
             self.state.save(state)
             return StepResult("wait", parent.id, _runs(state))
         if result.get("infra_fault") is True:
-            raise _Abort("runner infrastructure fault")
+            raise _Abort("runner infrastructure fault", fault=True)
         passed = result.get("exit") == 0
         found = result.get("failed_tests")
         failed = [t for t in found if isinstance(t, str)] if isinstance(found, list) else state.tests
@@ -203,8 +204,15 @@ class Bisector:
     def _abort(self, repo: str, parent: Batch, state: BisectState, now: datetime,
                cause: Exception) -> StepResult:
         why, charge = str(cause) or "git error", getattr(cause, "charge", True)
-        return self._finish(repo, parent, state, "aborted",
-                            lambda q, b: apply_abort(q, b, now, why, charge), _runs(state))
+        trip = self.waits.breaker and getattr(cause, "fault", False)
+
+        def apply(queue: Queue, batch: Batch) -> None:
+            # A runner fault charges nobody now: the canary decides (outage.canary_passed).
+            apply_abort(queue, batch, now, why, charge and not trip)
+            if trip:
+                outage.trip(queue, now, why, batch.members, "bisect")
+
+        return self._finish(repo, parent, state, "aborted", apply, _runs(state))
 
     def _finish(self, repo: str, parent: Batch, state: BisectState, kind: str,
                 apply: Callable[[Queue, Batch], None], runs: int) -> StepResult:

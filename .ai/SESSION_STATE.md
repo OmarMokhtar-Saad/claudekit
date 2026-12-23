@@ -1,6 +1,11 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-23 -- queue outage pause, PR B (branch `feat/queue-outage-b`).**
+Plan `plan-queue-outage-pause` Steps 4-5: outage breaker (`outage.py`, `outage_canary.py`, opt-in via
+`canary_tests`, `canary_interval_s`), wired into reconcile, bisect, the build gate and follow-up; docs in
+`docs/queue-flow/DISPATCH.md`. Next: PR C (Step 6). Rollout after merge: plan "Rollout" section.
+
 **2026-12-23 -- queue outage pause, PR A (branch `feat/queue-outage-a`).**
 Plan `plan-queue-outage-pause` Steps 1-3: `dispatch_plan.py` and `gh_comment.py` split out, `Batch.waived` shown in the PR comment, `Queue.outage`/`actions_down_at` shown by `ck queue status`. Nothing sets the two new queue fields yet. Next: PR B (Steps 4-5), PR C (Step 6).
 

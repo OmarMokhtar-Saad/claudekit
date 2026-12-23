@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, Dict, List
 
 from claudekit.queue import batch as bt
 from claudekit.queue import eligibility as el
-from claudekit.queue import staging
+from claudekit.queue import outage, staging
 from claudekit.queue.bisect import Bisector
 from claudekit.queue.dispatch_config import effective_cap
 from claudekit.queue.schema_types import Entry
@@ -35,7 +35,8 @@ def plan_batch(disp: Dispatcher, repo: str) -> Dict[str, Any]:
             picked.append(e)
     out: Dict[str, Any] = {"repo": repo, "trunk": snap.trunk, "base_sha": None, "cap": cap,
                            "batch": None, "excluded": excluded, "conflicts": [],
-                           "blocked": "bisecting" if Bisector.pending(snap) else None}
+                           "blocked": ("runner_outage" if outage.is_open(snap)
+                                       else "bisecting" if Bisector.pending(snap) else None)}
     if disp.d.github is not None:
         out["github_calls"] = disp.d.github.plan(
             repo, repo_cfg.slug if repo_cfg else repo, snap, disp.d.clock())
