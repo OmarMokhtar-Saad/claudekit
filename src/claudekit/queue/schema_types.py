@@ -58,6 +58,8 @@ class Entry:
     failed_tests: List[str] = field(default_factory=list)
     over_20min: bool = False
     events: List[Event] = field(default_factory=list)
+    approved_sha: Optional[str] = None  # the commit the owner approved (typed /queue approve)
+    recheck: bool = False  # True = this head has not passed the diff checks
 
 
 @dataclass

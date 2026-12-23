@@ -27,7 +27,8 @@ A `paused` queue builds nothing but still reconciles an active batch.
 
 `not_open`, `draft`, `fork`, `base_not_trunk`, `author_not_owner`, `head_changed`, `red_batch`,
 `already_would_land`, then the heavy checks `protected_paths`, `diff_too_large` and `secret_scan`
-(the reason carries a count, never the matched value). Batch failures: `conflict` (rebase needed),
+(the reason carries a count, never the matched value). A typed `/queue approve <pr>` passes
+`protected_paths` for the approved commit only; see [COMMAND.md](COMMAND.md). Batch failures: `conflict` (rebase needed),
 `suite_red`, `runner_lost`. Logins compare case-insensitively.
 
 ## Status lines

@@ -15,8 +15,15 @@ placeholders.
 
 A grant is recorded only from the owner's typed prompt, which the hook reads before the command expands.
 The agent cannot grant: `ck queue approve|drop|pause|resume` refuse with exit 2, and the `block-no-verify.sh`
-hook denies a Bash command that calls the grant receiver. Nothing consumes grants until the ingester ships;
-that is expected.
+hook denies a Bash command that calls the grant receiver. That hook is a denylist speed bump, not a sandbox.
+
+The next dispatcher tick applies the grant and adds one line to `grants.log` in the state folder:
+
+- `approve` releases a PR held for `protected_paths`, for the commit that is queued at that moment. The PR's
+  events name the commit. The size limit and the secret scan still apply.
+- A new commit cancels the approval, and so does `/queue drop`. The new commit goes through all the checks again.
+- A `/queue retry` comment on GitHub does not release protected files, and neither does the `owner-approved`
+  label. Only the typed `/queue approve` does.
 
 The same hook injects this session's new queue events once per prompt (5 lines and "+N more"). It is off in the
 `minimal` profile.

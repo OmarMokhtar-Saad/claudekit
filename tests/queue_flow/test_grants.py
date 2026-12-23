@@ -65,6 +65,28 @@ def test_approve_adds_label_once_and_an_event_each_time():
     assert "grant abababab" in entry.events[0].note
 
 
+def test_typed_approve_is_bound_to_the_current_commit():
+    entry = make_entry(pr=5)
+    grants.apply(queue_with(entry), grant(), NOW)
+    assert entry.approved_sha == entry.head_sha
+    assert "approved aaaaaaa " in entry.events[-1].note
+
+
+def test_comment_approve_gives_no_approval_for_protected_files():
+    entry = make_entry(pr=5)
+    grants.apply(queue_with(entry), grant(session_id=grants.COMMENT_SESSION_PREFIX + "5"), NOW)
+    assert entry.approved_sha is None and entry.labels == [grants.APPROVED_LABEL]
+    assert "typed /queue approve" in entry.events[-1].note
+
+
+def test_drop_clears_the_approval():
+    entry = make_entry(pr=5)
+    queue = queue_with(entry)
+    grants.apply(queue, grant(), NOW)
+    grants.apply(queue, grant("drop"), NOW)
+    assert entry.approved_sha is None
+
+
 def test_drop_removes_entry():
     entry = make_entry(pr=5, position=2, eta_s=60)
     grants.apply(queue_with(entry), grant("drop"), NOW)

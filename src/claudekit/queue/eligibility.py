@@ -15,6 +15,7 @@ REASONS = (
     "not_open", "draft", "fork", "base_not_trunk", "author_not_owner", "head_changed",
     "red_batch", "already_would_land", "protected_paths", "diff_too_large", "secret_scan",
 )
+HEAVY_REASONS = ("protected_paths", "diff_too_large", "secret_scan")
 _PROTECTED_DIRS = (".claude/hooks/", ".ai/decisions/", "decisions/")
 _PROTECTED_FILES = (
     ".claude/settings.json",
@@ -86,9 +87,15 @@ def _cheap(entry: Entry, facts: PrFacts, trunk: str, rules: Rules) -> Optional[s
     return next((code for code, failed in checks if failed), None)
 
 
-def _heavy(heavy: Heavy, rules: Rules) -> Optional[str]:
+def needs_diff(entry: Entry) -> bool:
+    """True when the diff checks must run on this head before it may be batched."""
+    return entry.state == "queued" or entry.recheck
+
+
+def _heavy(entry: Entry, heavy: Heavy, rules: Rules) -> Optional[str]:
+    """An owner approval passes ``protected_paths`` only, and only for the approved commit."""
     diff = heavy.diff
-    if any(is_protected(p) for p in diff.paths):
+    if entry.approved_sha != entry.head_sha and any(is_protected(p) for p in diff.paths):
         return "protected_paths"
     lines = diff.lines + diff.binary_files * BINARY_FILE_LINES
     if lines > rules.max_diff_lines or diff.files > rules.max_diff_files:
@@ -102,7 +109,7 @@ def evaluate(entry: Entry, facts: PrFacts, trunk: str, rules: Rules,
     """First failing reason (see ``REASONS``) or None when the PR may be ready."""
     reason = _cheap(entry, facts, trunk, rules)
     if reason is None and heavy is not None:
-        reason = _heavy(heavy, rules)
+        reason = _heavy(entry, heavy, rules)
     return reason
 
 
