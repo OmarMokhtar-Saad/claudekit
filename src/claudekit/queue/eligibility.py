@@ -16,7 +16,15 @@ REASONS = (
     "red_batch", "already_would_land", "protected_paths", "diff_too_large", "secret_scan",
 )
 _PROTECTED_DIRS = (".claude/hooks/", ".ai/decisions/", "decisions/")
-_PROTECTED_FILES = (".claude/settings.json",)
+_PROTECTED_FILES = (
+    ".claude/settings.json",
+    # the flaky-test quarantine policy: an agent must not loosen it and auto-land that
+    "src/claudekit/queue/quarantine.py",
+    "src/claudekit/queue/quarantine_pro.py",
+    "src/claudekit/queue/quarantine_journal.py",
+    "src/claudekit/queue/runner_report.py",
+    "src/claudekit/queue/eligibility.py",
+)
 
 
 @dataclass(frozen=True)

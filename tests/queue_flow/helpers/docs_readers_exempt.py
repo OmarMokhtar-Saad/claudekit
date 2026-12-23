@@ -47,7 +47,8 @@ _REASONS = {
     "string constants only: the words docs or plans inside asserted prose or source snippets": (
         "tests/test_008_b3c4_docs_merge.py", "tests/test_audit_followups_1220.py",
         "tests/test_behavior_spec.py", "tests/test_silent_failure_lint.py",
-        "tests/test_single_source_contracts.py", "tests/test_validator_segmentation.py"),
+        "tests/test_single_source_contracts.py", "tests/test_validator_segmentation.py",
+        "tests/queue_flow/test_block_quarantine_write.py"),
     "names a script that touches docs or plans but runs it on a tmp tree, imports only its counters, or only asserts its name": (
         "tests/_worktree_fixtures.py", "tests/gate_red_cases.py", "tests/test_agent_memory_scaffold.py",
         "tests/test_agent_prompt_size.py", "tests/test_approval_machinery.py",

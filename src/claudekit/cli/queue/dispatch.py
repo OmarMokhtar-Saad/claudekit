@@ -1,21 +1,26 @@
 """``ck queue dispatch``: one dispatcher tick (Air daemon) or a read-only ``--dry-run`` plan."""
 from __future__ import annotations
 
+import fcntl
 import json
+import os
 import sys
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, FrozenSet, Optional
 
 from claudekit.cli.queue.dispatch_exec import run_env
+from claudekit.cli.queue.quarantine import LIST_PATH
 from claudekit.queue import config as queue_config
 from claudekit.queue import dispatch_config as dc
-from claudekit.queue import forge_fixture
+from claudekit.queue import forge_fixture, quarantine
 from claudekit.queue.dispatch import Deps, Dispatcher
 from claudekit.queue.dispatch_ports import ForgeError, scrub_env
 from claudekit.queue.github_surface import GhApi, GithubSurface
 from claudekit.queue.inbox import Inbox
+from claudekit.queue.quarantine_journal import QuarantineJournal
+from claudekit.queue.quarantine_pro import QuarantinePro
 from claudekit.queue.reaper_git import GitReaper
 from claudekit.queue.store import Store, StoreError
 from claudekit.security.entropy import load_allow_paths
@@ -137,7 +142,30 @@ def _lander(cfg: dc.DispatchConfig, store: Store, forge: Any, env: Dict[str, str
                            _now, cfg.state_dir / "land"))
 
 
-def _tick(args) -> int:
+def _active_list(state_dir: Path, repo: str, path: Path,
+                 journal: QuarantineJournal) -> FrozenSet[str]:
+    """Load and journal a repo's list under ``.dispatch.lock``; empty when not trustworthy."""
+    state_dir.mkdir(parents=True, exist_ok=True)
+    fd = os.open(state_dir / ".dispatch.lock", os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return frozenset()  # another tick holds it: waive nothing unrecorded
+        listing = quarantine.load(path, repo, _now().date())
+        if not journal.note_listing(repo, listing):
+            print(f"quarantine: {repo} journal write failed, list ignored this tick")
+            return frozenset()
+    finally:
+        os.close(fd)
+    if listing.error is not None:
+        print(f"quarantine: {listing.error}")
+    elif listing.active:
+        print(f"quarantine: {len(listing.active)} active")
+    return listing.active
+
+
+def _tick(args, list_path: Optional[Path] = None) -> int:
     path = Path(args.config) if args.config else None
     cfg = dc.load(path)
     qcfg = queue_config.load(path)
@@ -149,13 +177,17 @@ def _tick(args) -> int:
 
     store = Store(cfg.state_dir, _now)
     pro = ProClient(run_env, cfg.pro_host, cfg.pro_key, scrub_env(), cfg.pro_user)
-    oracle = _oracle(cfg, store, pro, env)
     forge = GhForge(run_env, env)
-    disp = Dispatcher(_deps(cfg, qcfg.inbox_dir, store, forge, env, pro, oracle,
-                            _lander(cfg, store, forge, env)))
+    lander = _lander(cfg, store, forge, env)
+    listed = list_path or Path(os.path.expanduser(LIST_PATH))
+    journal = QuarantineJournal(cfg.state_dir / "quarantine.log", _now)
     for repo in sorted(cfg.repos):
         if args.repo and args.repo != repo:
             continue
+        active = _active_list(cfg.state_dir, repo, listed, journal)
+        wrapped = QuarantinePro(pro, repo, active, journal)
+        disp = Dispatcher(_deps(cfg, qcfg.inbox_dir, store, forge, env, wrapped,
+                                _oracle(cfg, store, wrapped, env), lander))
         report = disp.tick(repo)
         print(f"{repo}: {report.status} outcome={report.outcome} promoted={report.promoted}")
     return 0

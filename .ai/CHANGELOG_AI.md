@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-23 -- flaky-test quarantine (branch `plan/flaky-quarantine`)
+Claude Opus 5.5, main session + plan-implementers. Plan `.claude/plans/plan-flaky-quarantine.md` (APPROVED 94). Why: D-004, so a known flaky test does not block the merge queue (Chromium/Mergify-style quarantine). New `queue/quarantine.py`, `quarantine_journal.py`, `quarantine_pro.py`, `runner_report.py`, `cli/queue/quarantine.py`; `eligibility.py` protected paths; runner `codes`/`failures_accounted`; `_tick` wiring in `cli/queue/dispatch.py`; hook arm in `block-no-verify.sh`; tests `test_quarantine_*`, `test_block_quarantine_write.py`. Deviation: `ck queue quarantine` also takes `--root` like its siblings. Follow-ups: pause the queue on a CI/runner outage; retry only failed tests.
 ## 2026-12-23 -- output filter stops naming its override (branch `fix/output-cap-hint`)
 Claude Opus 5.6, main session. Plan `.claude/plans/plan-output-cap-hint.md` (Tier 2). The filter's messages say how to narrow the output instead of naming `CK_RAW_OUTPUT=1`; the prefix still works. Same change as agent-config #101.
 ## 2026-12-22 -- oracle free re-run for a sleeping or unreachable Pro (branch `fix/oracle-suspended-free`)

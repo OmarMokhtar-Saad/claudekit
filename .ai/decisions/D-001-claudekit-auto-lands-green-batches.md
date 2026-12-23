@@ -2,10 +2,10 @@
 id: D-001
 title: claudekit auto-lands green batches
 scope: project
-status: active
+status: superseded
 agreed: 2026-12-20
 supersedes: []
-superseded_by: 
+superseded_by: D-004
 applies: [plan, debug, websearch, edit]
 guard_paths: []
 guard_keywords: [merge, main, merge queue, batch, auto-merge, land]
@@ -25,3 +25,4 @@ Landing without a green full suite on the exact commit; auto-landing in any othe
 
 ## History
 - 2026-12-20 added
+- 2026-12-23 superseded by D-004: Owner chose flaky-test quarantine (2026-12-23); capped list file approach.

@@ -92,6 +92,16 @@ terminal, never by an agent tool call. (Same speed bump as the path block
 above, not a sandbox.)"
         ;;
 esac
+# The quarantine list and its journal, by bare name, on a lower-cased copy
+# (macOS file names are case-insensitive). A copy whose target does not name the
+# file gets past; the journal digest on the next tick is the detective control.
+case "$(printf '%s' "$QP_SCAN" | tr '[:upper:]' '[:lower:]')" in
+    *quarantine.json*|*quarantine.log*)
+        deny "BLOCKED: only the owner edits the quarantine list; read it with ck queue quarantine.
+
+(Same speed bump as the path block above, not a sandbox.)"
+        ;;
+esac
 # <<< queue-path-block
 
 [ "${ECC_HOOK_PROFILE:-standard}" = "minimal" ] && exit 0
