@@ -44,7 +44,7 @@ A `paused` queue builds nothing but still reconciles an active batch.
 - `<repo>: CI held, GitHub Actions unhealthy (seen <at>)` (seen in the last 30 minutes)
 
 The `runner check` and `runner outage` lines come from the [outage breaker](#outage-breaker). The
-last line reads a queue field that nothing sets yet.
+`CI held` line comes from the CI hold in the [G1 oracle](#g1-oracle) CI cross-check.
 
 ## Outage breaker
 
@@ -168,6 +168,11 @@ verb under a new batch id; nothing is merged and no staging branch is pushed.
   this way shows the reason `free_loss_cap`.
 - **CI cross-check:** per member, the latest result of each check name decides; `cancelled` and
   `skipped` are never green; no CI result at all is `unknown` and blocks PASS.
+- **CI hold:** a `pending` CI verdict turns into a final `unknown` after 6 h. Before that happens the
+  dispatcher reads `https://www.githubstatus.com/api/v2/components.json` (once per repo per tick). If the
+  `Actions` component is not `operational`, or the page cannot be read, the verdict stays `pending`
+  and the queue records `actions_down_at`; the 6 h then count from the last sighting. `ok`, `failed`
+  and `ci_forbidden` are never held.
 - **Counter:** `ck queue oracle` shows PASS (10 consecutive matches, CI ok), COUNTING or FAIL, with
   `blocked_by` naming what stops PASS. `ck queue oracle preflight` checks the Pro suite timeout.
 - **Owner-typed:** `ck queue oracle restart --yes` and `retry` need a TTY on both ends and are written

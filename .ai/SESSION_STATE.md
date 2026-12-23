@@ -1,6 +1,11 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-23 -- queue outage pause, PR C (branch `feat/queue-outage-c`).**
+Plan `plan-queue-outage-pause` Step 6: CI hold (`actions_health.py`, `OracleDeps.actions_down`,
+`oracle_ci._settle`), wired in `cli/queue/dispatch.py::_oracle`. Docs in DISPATCH.md and
+GITHUB-APP.md. Next: one full suite on the stack tip, then rollout per the plan.
+
 **2026-12-23 -- queue outage pause, PR B (branch `feat/queue-outage-b`).**
 Plan `plan-queue-outage-pause` Steps 4-5: outage breaker (`outage.py`, `outage_canary.py`, opt-in via
 `canary_tests`, `canary_interval_s`), wired into reconcile, bisect, the build gate and follow-up; docs in

@@ -15,6 +15,10 @@ Mobile without opening a terminal. It uses the bot token and `gh api` only.
   When the quarantine list waived tests in a green batch, the comment also lists each waived test
   id, and it is still posted if GitHub only answers after the PR has landed.
 
+**CI hold.** While GitHub Actions is down (per githubstatus.com), a PR's CI check that is still
+pending is not given up after 6 h: it waits, and the 6 h start again from the last time Actions was
+seen down. `ck queue status` shows `CI held` meanwhile. A failed check is not held; re-run it.
+
 A GitHub error (for example a 502) is logged and retried on the next dispatch. It never blocks
 a batch. `ck queue dispatch --dry-run` prints the planned calls as `DRY gh ...` and sends none.
 
