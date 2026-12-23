@@ -2,7 +2,6 @@ import glob
 from pathlib import Path
 
 import pytest
-import setuptools.config.pyprojecttoml as pyproj
 
 from queue_flow.helpers.board_fixture import run_ck, seed, three_state_queue
 
@@ -73,7 +72,9 @@ def test_corrupt_state_returns_2_and_keeps_existing_output(tmp_path):
 
 
 def test_template_is_declared_as_package_data():
-    cfg = pyproj.read_configuration(REPO / "pyproject.toml")
+    # stdlib tomllib (3.11+): setuptools is not a declared test dependency
+    tomllib = pytest.importorskip("tomllib")
+    cfg = tomllib.loads((REPO / "pyproject.toml").read_text())
     patterns = cfg["tool"]["setuptools"]["package-data"]["claudekit.queue"]
     base = REPO / "src" / "claudekit" / "queue"
     found = {Path(p).relative_to(base).as_posix() for pat in patterns
