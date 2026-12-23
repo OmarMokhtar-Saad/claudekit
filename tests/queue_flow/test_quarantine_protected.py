@@ -13,6 +13,7 @@ QUEUE = "src/claudekit/queue/"
     "quarantine_pro.py",
     "quarantine_journal.py",
     "runner_report.py",
+    "runner_retry.py",
     "eligibility.py",
 ])
 def test_policy_module_is_protected(name):

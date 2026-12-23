@@ -33,8 +33,8 @@ move it, and it is never kept in a repo or in the queue's state folder.
 - `expires` is at most 14 days after `added`, and never before it.
 
 Raising a cap needs a pull request that the owner approves. The policy files (`quarantine.py`,
-`quarantine_pro.py`, `quarantine_journal.py`, `runner_report.py` and `eligibility.py` under
-`src/claudekit/queue/`) are protected: a pull request that touches one never lands by itself.
+`quarantine_pro.py`, `quarantine_journal.py`, `runner_report.py`, `runner_retry.py` and
+`eligibility.py` under `src/claudekit/queue/`) are protected: a pull request that touches one never lands by itself.
 
 ## If the file is wrong
 
@@ -55,6 +55,10 @@ waived when:
 
 If listed and unlisted tests fail together, the run stays red and only the unlisted tests are rerun and
 blamed.
+
+The runner's one retry of failed tests (see [INSTALL.md](INSTALL.md)) does not change this: if a
+quarantined test still fails on the retry, the run stays red with its first failure list and the
+waiver applies as above.
 
 **GitHub CI is not covered.** Landing also needs CI to pass, so the same flake on the pull request's CI still
 holds the batch.

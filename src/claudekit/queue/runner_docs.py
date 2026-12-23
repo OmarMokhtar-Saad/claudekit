@@ -67,7 +67,7 @@ class DocsOnly:
         res = self.run(["git", *argv], None, timeout)
         return res.stdout if res.returncode == 0 else None
 
-    def _base(self, worktree: "Path", sha: str) -> Optional[str]:
+    def base(self, worktree: "Path", sha: str) -> Optional[str]:
         cfg, repo = self.cfg, ["-C", str(self.cfg.repo_dir)]
         refspec = f"+refs/heads/{cfg.docs_only_trunk}:{BASE_REF}"
         if self._out([*repo, "fetch", "--no-tags", "--quiet", "--", cfg.remote, refspec],
@@ -92,7 +92,7 @@ class DocsOnly:
         if not self._res or not runner_args.is_sha(sha):
             return None
         try:
-            base = self._base(worktree, sha)
+            base = self.base(worktree, sha)
             if base is None:
                 return None
             raw = self._out(["-C", str(worktree), "diff", "--name-status", "-z",

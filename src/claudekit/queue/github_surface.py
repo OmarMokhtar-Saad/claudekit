@@ -59,8 +59,8 @@ def _batch_of(queue: Queue, entry: Entry) -> Optional[Batch]:
 
 
 def _waived_merged(entry: Entry, batch: Optional[Batch]) -> bool:
-    """A landed PR whose comment may still owe the waived-test list (the digest stops repeats)."""
-    return entry.state == "merged" and batch is not None and bool(batch.waived)
+    """A landed PR whose comment may still owe the waived or flaky list (digest stops repeats)."""
+    return entry.state == "merged" and batch is not None and bool(batch.waived or batch.flaky)
 
 
 def desired_status(entry: Entry, batch: Optional[Batch]) -> Optional[Tuple[str, str]]:
@@ -72,7 +72,8 @@ def desired_status(entry: Entry, batch: Optional[Batch]) -> Optional[Tuple[str, 
         return None
     if entry.batch_id and batch is not None:
         if batch.state in ("would_land", "green", "landed"):
-            return "success", f"green in batch {batch.id}"
+            flaky = f", {len(batch.flaky)} flaky" if batch.flaky else ""
+            return "success", f"green in batch {batch.id}{flaky}"
         return "pending", f"testing in batch {batch.id}"
     pos = f" · position {entry.position}" if entry.position else ""
     return "pending", f"waiting{pos}"

@@ -179,6 +179,14 @@ verb under a new batch id; nothing is merged and no staging branch is pushed.
   to `audit.log` next to the journal.
 - **Config:** `"oracle": 1` (default) or `0` in the `dispatch` object.
 
+## Passed on retry
+
+A batch whose failed tests all pass on the runner's one retry (see [INSTALL.md](INSTALL.md)) lands
+like any green batch. The dispatcher prints one `ALERT <repo>: flaky rescue in batch <id>: <test ids>`
+line. A batch that is still red after the retry goes to bisect unchanged. An outage canary needs a
+clean run: a rescued run does not count. The oracle counts a rescued run as a match with a flake.
+GitHub CI is not retried.
+
 ## Red batch: bisect
 
 A red batch of one PR fails that PR directly (`suite_red`). A red multi-PR batch becomes `bisecting`
