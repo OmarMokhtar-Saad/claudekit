@@ -1,0 +1,45 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-oracle/.claude/plans/plan-oracle-suspended-free.md",
+  "plan_sha256": "e0e8ca4722d1fd2a61b50d2749838eb8c729b1ebf2b771bb56b0f96f3215c94f",
+  "files": [
+    "src/claudekit/queue/oracle_types.py",
+    "src/claudekit/queue/oracle_hold.py",
+    "src/claudekit/queue/oracle_store.py",
+    "tests/queue_flow/test_oracle_suspended.py",
+    "tests/queue_flow/test_oracle_unreachable.py",
+    "tests/queue_flow/test_oracle_types.py",
+    "docs/queue-flow/DISPATCH.md",
+    "changelog.d/oracle-suspended-free.md",
+    ".ai/SESSION_STATE.md",
+    ".ai/CHANGELOG_AI.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Carried from round 1: SESSION_STATE sentence, changelog form, test file sizes and the mypy baseline are unverified"
+  ],
+  "reviewer_model": "claude-sonnet-5-6",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-22T11:27:05Z",
+  "rounds": [
+    {
+      "score": 76,
+      "decision": "REVISE",
+      "findings": [
+        "[CRITICAL] The Step 1 assertions fail even with Step 2 implemented correctly. `Oracle._step` runs `oracle_hold.poll` and then `oracle_start.start_one` in the same tick (`src/claudekit/queue/oracle.py:44-45`). A ",
+        "[MAJOR] The plan says the `note` shows why a run was re-run free, but `_adopt` clears `note` on the next start, normally in the same tick (`oracle_start.py:36`). This claim justifies leaving `free_losses` out",
+        "[MINOR] The `free_losses=\"x\"` rejection check would also pass without the change, because `from_dict` already raises `ValueError(\"unknown field free_losses\")`. \u2014 Location: Step 1, `test_oracle_types.py` edit ",
+        "[MINOR] The `_lost` snippet has no type annotations, although the file is fully typed and the plan runs mypy. \u2014 Location: Step 2 code block \u2014 Fix: `def _lost(deps: OracleDeps, entry: OracleEntry, verdict: Ver",
+        "[MINOR] Test 6 points to `test_oracle_restart.py` for store setup, but that file drives retry through the CLI/TTY path. \u2014 Location: Step 1, test 6 \u2014 Fix: call `OracleStore.retry` directly, using the `ent` and",
+        "[MINOR] Not verified: the SESSION_STATE \"Known gap\" sentence, the changelog.d form, whether `test_oracle_types.py` stays under 200 lines, the count of 18 oracle test files, the mypy error at `mirror.py:83`, a"
+      ],
+      "recorded_utc": "2026-12-22T11:21:14Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-6"
+    }
+  ],
+  "round": 2
+}

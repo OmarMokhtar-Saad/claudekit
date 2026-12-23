@@ -1,0 +1,40 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-oracle-fu/.claude/plans/plan-oracle-free-losses-followups.md",
+  "plan_sha256": "f27f6fda3918b87b13477e5d9dcab7e267d7cad9133b94bc328f2c54bc07ec08",
+  "files": [
+    "src/claudekit/queue/oracle_report.py",
+    "tests/queue_flow/test_oracle_report.py",
+    "tests/queue_flow/helpers/oracle_rig.py",
+    "tests/queue_flow/test_oracle_suspended.py",
+    "tests/queue_flow/test_oracle_run.py",
+    "tests/queue_flow/test_oracle_idle.py",
+    "changelog.d/oracle-free-losses-report.md"
+  ],
+  "score": 95,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [],
+  "reviewer_model": "claude-sonnet-5-6",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-22T12:11:25Z",
+  "rounds": [
+    {
+      "score": 82,
+      "decision": "REVISE",
+      "findings": [
+        "[CRITICAL] plan-oracle-free-losses-followups.md:1-77 has no `## Agreed rules checked` section, which is an automatic rejection.",
+        "[MAJOR] Plan:39 says to use the rig `ent` (tests/queue_flow/helpers/oracle_rig.py:124-127). It lands at 2020-01-02, while tests/queue_flow/test_oracle_report.py:14,23 uses since=2026-12-01. src/claudekit/queu",
+        "[MAJOR] Plan:43-44: the empty journal has no unresolved rows, so always appending `(free re-runs 0)` at oracle_report.py:125 would pass. Goal 2's n>0 guard is untested.",
+        "[MINOR] No test fails if the sum uses `journal.entries` instead of `mine` (oracle_report.py:81), against Goal 1.",
+        "[MINOR] Plan:29-30 misses an `as_dict` consumer, src/claudekit/cli/queue/oracle_write.py:59-61. It is harmless, since oracle_store.py:117-120 picks named keys, so I did not rate it critical.",
+        "[MINOR] Plan:44 \"Must fail on 4fdef186\" cannot apply to `test_no_free_losses_no_line`, which passes there. Say only the positive test fails first."
+      ],
+      "recorded_utc": "2026-12-22T12:09:07Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-6"
+    }
+  ],
+  "round": 2
+}

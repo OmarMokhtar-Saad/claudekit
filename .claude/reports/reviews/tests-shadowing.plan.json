@@ -1,0 +1,40 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-s13/.claude/plans/plan-tests-shadowing.md",
+  "plan_sha256": "a996a364b43c345e7e02b919b8d32cc464399d91e5d795139c42e8867156ac3b",
+  "files": [
+    "tests/_tests_pin.py",
+    "tests/conftest.py",
+    "tests/test_tests_package_pin.py",
+    "changelog.d/tests-shadowing.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Prior finding 1 (`ck decide match` not run) is fixed. The Agreed rules section now says the coordinator ran it and no rule matched. The `review-record.py rejections search` and `knowledge-ledger.py se",
+    "[MINOR] Prior finding 2 (python3.9 `ModuleSpec` with no loader) is fixed. The helper is now one `types.ModuleType` implementation with `__path__` and `__package__` set and no spec or loader. The import system",
+    "[MINOR] Prior finding 3 (3.12 pytest path unverified) is fixed. The plan says `bin/pytest` was verified to exist and is located via `dirname(sys.executable)`. It also fails loudly instead of falling back to `",
+    "[MINOR] Prior finding 4 (changelog \"for safety\") is not touched by the delta. It stays a trivial-cost MINOR. \u2014 Location: Step 5 \u2014 Fix: none."
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-21T06:13:12Z",
+  "rounds": [
+    {
+      "score": 91,
+      "decision": "APPROVED",
+      "findings": [
+        "[MINOR] The \"Agreed rules checked\" section says `ck decide match` was not run (UNVERIFIED). The section exists, so the auto-reject rule does not fire. A contradiction with an active rule is still not ruled ou",
+        "[MINOR] The python3.9 behaviour of `ModuleSpec(..., is_package=True)` plus `module_from_spec` with no loader is untested. From memory of CPython, `_init_module_attrs` gives a loader to namespace-style specs, ",
+        "[MINOR] Step 4 names `/Library/Frameworks/Python.framework/Versions/3.12/bin/pytest` and marks it UNVERIFIED. The 3.12 install is where the shadow was observed, so this is the right target. \u2014 Location: Step 4",
+        "[MINOR] The changelog file is added \"for safety\" and CI's need for it is unverified. The cost is trivial. \u2014 Location: Step 5 \u2014 Fix: none; keep it, and confirm the `build-changelog.py --check` format."
+      ],
+      "recorded_utc": "2026-12-21T06:11:02Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

@@ -1,0 +1,67 @@
+{
+  "plan_path": ".claude/plans/plan-runner-ci-checks.md",
+  "plan_sha256": "d875700bbf921d387912a90f2a9b67049b4e5ea060ba38e6b336437f4be23fb9",
+  "files": [
+    "scripts/ci-tool-pins.txt",
+    "scripts/ci_checks_tools.py",
+    "scripts/ci_checks_guards.py",
+    "scripts/ci_checks_registry.py",
+    "scripts/ci-checks.py",
+    ".github/workflows/ci.yml",
+    "src/claudekit/queue/runner_args.py",
+    "src/claudekit/queue/runner_checks.py",
+    "src/claudekit/queue/runner_config.py",
+    "src/claudekit/queue/runner_work.py",
+    "src/claudekit/queue/dispatch_reconcile.py",
+    "src/claudekit/queue/bisect.py",
+    "tests/test_ci_job_layout.py",
+    "tests/test_ci_guard_bodies.py",
+    "tests/ci_checks/__init__.py",
+    "tests/ci_checks/helpers/__init__.py",
+    "tests/ci_checks/helpers/loader.py",
+    "tests/ci_checks/test_tools.py",
+    "tests/ci_checks/test_guards.py",
+    "tests/ci_checks/test_registry.py",
+    "tests/ci_checks/test_cli.py",
+    "tests/ci_checks/test_tool_pins_single_source.py",
+    "tests/queue_flow/test_runner_check_ids.py",
+    "tests/queue_flow/test_runner_checks.py",
+    "tests/queue_flow/test_runner_checks_wiring.py",
+    "tests/queue_flow/test_runner_checks_config.py",
+    "tests/queue_flow/test_infra_fault_verdicts.py",
+    "docs/queue-flow/INSTALL.md",
+    "changelog.d/runner-ci-checks.md",
+    ".ai/SESSION_STATE.md",
+    ".ai/CHANGELOG_AI.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 8 puts 15 wiring tests plus a local script fixture into one `test_runner_checks_wiring.py`, and G-040 lint caps test files at 200 lines. Location: Step 8 tests. Fix: if it goes over 200 lines, mo",
+    "[MINOR] The \"Alternatives considered\" text says the Pro must run the same checks for the oracle to hold. It never states that an infra fault repeating 3 times ends as an owner-action item (\"runner lost 3 time"
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-21T21:07:21Z",
+  "rounds": [
+    {
+      "score": 86,
+      "decision": "REVISE",
+      "findings": [
+        "[MAJOR] Step 8 plans a Files: change after approval. Step 7 and Step 8 put 2 + 15 tests (runner wiring, config) into one `tests/queue_flow/test_runner_checks.py`, with a 200-line cap. The plan itself says it ",
+        "[MINOR] Step 1 creates `tests/ci_checks/helpers/__init__.py` unconditionally, while Prerequisites say to add `__init__.py` only if `queue_flow/helpers/` has them. `conftest.py` does not mention `queue_flow`, ",
+        "[MINOR] `tests/test_ci_guard_bodies.py` is to import `scripts/ci_checks_guards.py`, but `scripts/` is not a package. Step 5 does not say how it is loaded. \u2014 Location: Step 5 \u2014 Fix: say it uses `loader.load_sc",
+        "[MINOR] Agreed-rules prior searches (`ck decide match`, `review-record.py rejections search`, `knowledge-ledger.py search`) were not run (the plan's Agreed rules section says the planner had no shell). The `#",
+        "[MINOR] `Done when` of Step 5 runs `tests/test_ci_versions_job.py` and `tests/test_ci_parallel_suite.py`, and several other tests read `ci.yml` (`test_workflow_policy.py`, `test_ci_workflow_gates.py`, `test_s",
+        "[MINOR] Open owner decisions (short-circuit on red checks, shellcheck on the Pro, ck redeploy) are real and marked. The Step 10 deploy commands depend on unverified facts (the venv Python supports mypy 2.5.0,"
+      ],
+      "recorded_utc": "2026-12-21T21:01:03Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}
