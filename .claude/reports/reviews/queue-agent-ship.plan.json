@@ -1,0 +1,40 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-shipwire/.claude/plans/plan-queue-agent-ship.md",
+  "plan_sha256": "a0bd146a5c5850b2dd8986bf93d62ce99c89ee1a19f11bf5055e853fe5c73e91",
+  "files": [
+    "CLAUDE.md",
+    ".claude/commands/ship.md",
+    "docs/queue-flow/SHIP.md",
+    "tests/test_queue_agent_ship_docs.py",
+    "changelog.d/queue-agent-ship.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Step 2 changes `## Dry Run Mode` to run Stage 6 as `ck ship --dry-run`, but `.claude/commands/ship.md:225` (Behavior item 5) still says `--dry-run` stops after Stage 4. Step 2 does not mention it, so "
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-21T10:06:18Z",
+  "rounds": [
+    {
+      "score": 78,
+      "decision": "REJECTED",
+      "findings": [
+        "[MAJOR] The plan has no `## Agreed rules checked` section. The reviewer rules make that an automatic rejection. G-001, G-004 and G-016 are only mentioned in passing under Risks, and there is no `ck decide mat",
+        "[MAJOR] The CLAUDE.md size budget is measured in the wrong unit, and the plan probably breaks it. The gate is `check-context-floor.py`. It counts chars x4 against a 31000 budget (`src/claudekit/context_floor.",
+        "[MAJOR] The detection rule misroutes machines that have `ck` but no queue config. Step 2 and Design item 1 say that if the dry run \"does not print `repo not in the queue config` and `ck` exists\", the repo is ",
+        "[MINOR] Test strategy is thin and mostly manual. The only automated checks are existing lints of `.claude/commands/*.md` bash fences (`tests/test_command_bash_parse.py`) and gen-docs drift. Nothing asserts th",
+        "[MINOR] The `ck queue status` subcommand was not confirmed in the CLI source (my grep hit only unrelated `\"status\"` matches). `--scope` and `--cmd` are confirmed in SHIP.md:9,13. Confirm the `ck queue status`",
+        "[MINOR] \"Dry Run Mode: run `ck ship --dry-run` only\" conflicts with the existing ship.md dry-run contract, which runs Stages 1-4 and reports what would be pushed (ship.md:211-217). Specify that Stages 1-4 sti"
+      ],
+      "recorded_utc": "2026-12-21T10:04:46Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}
