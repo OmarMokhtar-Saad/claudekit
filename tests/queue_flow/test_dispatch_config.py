@@ -125,3 +125,14 @@ def test_unreachable_cap_explicit(tmp_path):
 def test_unreachable_cap_below_heartbeat_refused(tmp_path):
     with pytest.raises(dc.DispatchConfigError, match="unreachable_cap_s must be"):
         parse(tmp_path, unreachable_cap_s=100)
+
+
+def test_adaptive_window_default_and_off(tmp_path):
+    assert parse(tmp_path).adaptive_window == 1
+    assert parse(tmp_path, adaptive_window=0).adaptive_window == 0
+
+
+@pytest.mark.parametrize("bad", [2, True])
+def test_bad_adaptive_window(tmp_path, bad):
+    with pytest.raises(dc.DispatchConfigError, match="adaptive_window must be"):
+        parse(tmp_path, adaptive_window=bad)

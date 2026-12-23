@@ -179,6 +179,7 @@ and wrong types are refused):
     "owner_login": "<github-login>",
     "bot_login": "<bot-login>",
     "batch_cap": 4,
+    "adaptive_window": 1,
     "batch_linger_s": 0,
     "setup_s": 0,
     "seed_suite_s": null,
@@ -201,6 +202,10 @@ and wrong types are refused):
 
 `unreachable_cap_s` (how long a silent Pro is waited for) should be at least the Pro
 `suite_timeout_s` + `heartbeat_s`. It must not be below `heartbeat_s`, and an older `ck` rejects the key.
+
+`adaptive_window` (default 1) shrinks the next batch after a red one and grows it back by one per
+green one; 0 keeps every batch at `batch_cap`. Add this key only after the version that knows it is
+installed; remove it before downgrading (unknown keys stop the dispatcher).
 
 Set `land` to 1 only after G1 PASS and the A6 smoke test. `0` (the default) never pushes to `main`.
 

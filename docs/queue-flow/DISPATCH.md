@@ -107,7 +107,7 @@ are then charged as above.
 no ssh) and prints one JSON object:
 
 ```json
-{"repo": "r", "trunk": "main", "base_sha": "<sha>", "cap": 4,
+{"repo": "r", "trunk": "main", "base_sha": "<sha>", "cap": 4, "cap_reason": "config",
  "batch": {"id": "b-...", "base_sha": "<sha>", "staging_sha": "<sha>",
            "members": [{"pr": 1, "head_sha": "<sha>"}]},
  "excluded": [{"pr": 2, "reason": "draft"}], "conflicts": [{"pr": 3}]}
@@ -140,6 +140,18 @@ A `building` batch (no `start` reply yet) is polled. If the suite did start it i
 if the Pro answers without it `heartbeat_s` after the start, the batch is requeued free.
 
 A `failed` entry whose PR was merged by hand becomes `merged`.
+
+## Batch size
+
+The next batch takes at most `cap` PRs. The dispatcher folds the last 20 finished batches it built
+(`red`, `green`, `would_land`, `landed`), oldest first, starting from `batch_cap`: a red batch halves
+the window (never below 1), any other adds one (never above `batch_cap`). Bisect sub-batches and
+`cancelled` batches (stale green, aborted bisect, lost) do not count. A red batch that bisect later
+calls flaky still counts as red.
+
+`--dry-run` reports why in `cap_reason`: `slow_suite` (median suite over 480 s, cap 1), `window`
+(the window is below the configured cap) or `config`. Turn the window off with
+`"adaptive_window": 0` in the dispatch config.
 
 ## Dry-landing
 

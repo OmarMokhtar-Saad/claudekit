@@ -17,7 +17,7 @@ _KEYS = (
     "owner_login", "bot_login", "batch_cap", "batch_linger_s", "setup_s", "seed_suite_s", "heartbeat_s",
     "max_diff_lines", "max_diff_files", "pro_host", "pro_user", "pro_key", "bot_token_path",
     "board_out", "repos", "oracle", "land", "app_credentials_path", "github_owner_logins",
-    "unreachable_cap_s", "canary_interval_s",
+    "unreachable_cap_s", "canary_interval_s", "adaptive_window",
 )
 _REPO_KEYS = ("slug", "clone")
 _SLUG = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
@@ -58,6 +58,7 @@ class DispatchConfig:
     github_owner_logins: Tuple[str, ...] = ()  # empty = PR comment commands never read
     unreachable_cap_s: int = 600 + PRO_SUITE_TIMEOUT_S
     canary_interval_s: int = 900
+    adaptive_window: int = 1
 
     def board_path(self) -> Path:
         return self.board_out or self.state_dir.parent / "board.html"
@@ -202,6 +203,7 @@ def parse(raw: Any, state_dir: Path) -> DispatchConfig:
         oracle=oracle, land=land, app_credentials_path=creds,
         github_owner_logins=_logins(raw),
         canary_interval_s=_int(raw, "canary_interval_s", 900, 60, 86400) or 900,
+        adaptive_window=_int(raw, "adaptive_window", 1, 0, 1) or 0,
     )
 
 
