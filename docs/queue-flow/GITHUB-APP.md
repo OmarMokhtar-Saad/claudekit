@@ -14,6 +14,9 @@ Mobile without opening a terminal. It uses the bot token and `gh api` only.
   new batch, never posted again. If you delete it, the next dispatch posts a new one.
   When the quarantine list waived tests in a green batch, the comment also lists each waived test
   id, and it is still posted if GitHub only answers after the PR has landed.
+  When a batch passed on retry, the comment has the line `Flaky (failed once, passed on retry):`
+  with the test ids (also posted after the PR has landed), and the success status ends with the
+  count, for example "green in batch ..., 1 flaky".
 
 **CI hold.** While GitHub Actions is down (per githubstatus.com), a PR's CI check that is still
 pending is not given up after 6 h: it waits, and the 6 h start again from the last time Actions was

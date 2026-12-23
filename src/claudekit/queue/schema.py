@@ -39,7 +39,7 @@ _EVENT: Tuple[Tuple[str, tuple], ...] = (("id", _I), ("at", _S), ("state", _S), 
 _BATCH: Tuple[Tuple[str, tuple], ...] = (
     ("id", _S), ("base_sha", _S), ("staging_sha", _S), ("members", _LD), ("state", _S),
     ("nonce", _S), ("started_at", _S), ("finished_at", _OS), ("worktree", _S),
-    ("created_by", _S), ("waived", (list,)),
+    ("created_by", _S), ("waived", (list,)), ("flaky", (list,)),
 )
 _STATS: Tuple[Tuple[str, tuple], ...] = (
     ("median_suite_s", _OI), ("setup_s", _I), ("red_rate_last20", _F), ("batches_total", _I),

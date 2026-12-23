@@ -23,7 +23,7 @@ _INT_RANGES = {
 }
 _STR_KEYS = ("repo_dir", "repo_name", "remote", "worktree_parent", "root", "python")
 _KNOWN = frozenset(_STR_KEYS) | frozenset(_INT_RANGES) | {"suite_paths", "docs_only_readers", "docs_only_trunk",
-                                                          "checks_script"}
+                                                          "checks_script", "retry_failed_once"}
 
 
 class ConfigError(Exception):
@@ -50,6 +50,7 @@ class RunnerConfig:
     docs_only_readers: bool = False
     docs_only_trunk: str = "main"
     checks_script: str = ""  # scripts/ path of the CI checks pre-pass; "" = off
+    retry_failed_once: bool = True
 
     @property
     def lock_path(self) -> Path:
@@ -111,10 +112,10 @@ def _suite_paths(data: Dict[str, Any]) -> Tuple[str, ...]:
     return tuple(value)
 
 
-def _docs_readers(data: Dict[str, Any]) -> bool:
-    value = data.get("docs_only_readers", False)
+def _flag(data: Dict[str, Any], key: str, default: bool) -> bool:
+    value = data.get(key, default)
     if not isinstance(value, bool):
-        raise ConfigError("runner config: docs_only_readers must be true or false")
+        raise ConfigError(f"runner config: {key} must be true or false")
     return value
 
 
@@ -157,8 +158,9 @@ def load(path: Optional[Path]) -> RunnerConfig:
         root=_abs(_text(data, "root", DEFAULT_ROOT), "root"),
         python=_text(data, "python", "python3"),
         suite_paths=_suite_paths(data),
-        docs_only_readers=_docs_readers(data),
+        docs_only_readers=_flag(data, "docs_only_readers", False),
         docs_only_trunk=trunk,
         checks_script=_checks_script(data),
+        retry_failed_once=_flag(data, "retry_failed_once", True),
         **_ints(data, defaults),
     )

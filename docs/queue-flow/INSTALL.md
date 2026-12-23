@@ -43,6 +43,25 @@ named tests) always runs one plain pass.
 - Rollback: set `suite_workers` to 0 and `suite_timeout_s` back to its old value (5200 on the
   Pro).
 
+**Retry of failed tests (`retry_failed_once`, default `true`).** When a `start` job's suite is red,
+the runner reruns only the failed pytest ids once, serially. If all of them pass, the batch is green
+and the ids are reported as flaky. It retries only when all of these hold:
+
+- the suite exit is exactly 1, every failure is accounted for by a named test, and the Mac did not
+  sleep during the run;
+- there are 1 to 20 failed ids and none is a CI check id;
+- every failed test's file exists in the worktree and the batch did not change it. An unknown diff
+  means no retry.
+
+The retry writes its own `retry.log` in the run directory and shares the `suite_timeout_s` budget.
+A retry that fails, times out, cannot start or passes the wrong number of tests leaves the first red
+result; a cancel or a lost lease ends the job that way. If the Mac sleeps during the retry, a failing
+retry becomes a suspended run (requeued, not blamed) and a passing one stays green.
+
+The retry needs `docs_only_trunk` to name the real trunk, even with docs readers mode off. Without
+it the runner never retries and logs `retry_skipped`. Set `retry_failed_once` in the config only
+after the Pro runs this version: older runners reject unknown keys.
+
 **Docs readers mode (`docs_only_readers`, default `false`; `docs_only_trunk`, default `main`).**
 Off, the runner behaves exactly as above. On, a `start` job first fetches
 `refs/heads/<docs_only_trunk>` and diffs the merge-base with the batch sha. When every changed

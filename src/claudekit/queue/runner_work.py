@@ -31,6 +31,7 @@ from claudekit.queue.runner_passes import PassEnv, build_passes, run_passes
 from claudekit.queue.runner_report import MAX_FAILED as MAX_FAILED
 from claudekit.queue.runner_report import TAIL_BYTES as TAIL_BYTES
 from claudekit.queue.runner_report import accounted, failed_tests
+from claudekit.queue.runner_retry import RetryRun, retry_once
 from claudekit.queue.runner_suspend import SuspendWatch, fault_flags, settle, watch_for
 
 GRACE_S = 10
@@ -92,6 +93,7 @@ class Outcome:
     slept_s: int = 0
     suspended: bool = False
     codes: Tuple[int, ...] = ()  # raw suite pass exits; empty = nothing to account for
+    flaky: Tuple[str, ...] = ()  # failed once, passed on the retry
 
 
 def load_job(path: Path, cfg: RunnerConfig) -> Job:
@@ -188,7 +190,10 @@ class Worker:
             if pre.exit != 0:
                 self._note(env, f"ci checks: red (exit {pre.exit}), suite skipped")
                 return Outcome(1, offsets=pre.offsets)
-        return self._suite(job, env, t0, docs, pre)
+        out = self._suite(job, env, t0, docs, pre)
+        run = RetryRun(d, job, self._env(), watch.slept_s)
+        stop, out = retry_once(run, out, env, t0)
+        return self._stop_outcome(stop, out.offsets) or out
 
     def _stop_outcome(self, stop: Optional[str],
                       offsets: Tuple[int, ...]) -> Optional[Outcome]:
@@ -271,7 +276,7 @@ class Worker:
         result_name, log_name = self._names(job)
         run_dir = self.d.cfg.run_dir(job.batch_id)
         untrusted = out.lost or out.infra_fault
-        failed = [] if untrusted else failed_tests(run_dir / log_name, out.offsets)
+        failed = [] if untrusted or out.flaky else failed_tests(run_dir / log_name, out.offsets)
         body: Dict[str, Any] = {
             "version": 1, "batch_id": job.batch_id, "nonce": job.nonce, "sha": job.sha,
             "kind": job.kind, "exit": out.exit, "failed_tests": failed,
@@ -281,6 +286,8 @@ class Worker:
         stopped = out.timed_out or out.cancelled or untrusted or out.suspended
         body["failures_accounted"] = (out.exit == 1 and not stopped
                                       and accounted(run_dir / log_name, out.offsets, out.codes))
+        if out.flaky:
+            body["flaky_tests"] = list(out.flaky)
         if out.readers:
             body.update(docs_readers_run=True, changed_count=len(out.changed),
                         changed_files=list(out.changed[:50]), reader_files=list(out.readers))

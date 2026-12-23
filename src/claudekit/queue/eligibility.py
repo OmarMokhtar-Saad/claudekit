@@ -24,6 +24,7 @@ _PROTECTED_FILES = (
     "src/claudekit/queue/quarantine_pro.py",
     "src/claudekit/queue/quarantine_journal.py",
     "src/claudekit/queue/runner_report.py",
+    "src/claudekit/queue/runner_retry.py",
     "src/claudekit/queue/eligibility.py",
 )
 

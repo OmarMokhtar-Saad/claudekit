@@ -99,9 +99,13 @@ def _wait(deps: OracleDeps, repo: str, entry: OracleEntry, ctx: Ctx) -> None:
 
 
 def _green(entry: OracleEntry, ctx: Ctx, result: Dict[str, Any]) -> None:
-    if entry.confirming:
+    flaky = result.get("flaky_tests")
+    retried = isinstance(flaky, list) and bool(flaky)
+    if entry.confirming or retried:
         entry.flake = True
         ctx.notes.append(f"oracle_flake:{entry.parent_id}")
+    if retried and entry.first_fail is None:
+        entry.first_fail = {"run_id": entry.run_id, "exit": 1, "failed_tests": list(flaky or [])}
     _finish(entry, "match", ctx.now, result)
 
 

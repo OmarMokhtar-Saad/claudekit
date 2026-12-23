@@ -10,6 +10,7 @@ from claudekit.queue import outage, runner_args
 from claudekit.queue.checks import iso_utc
 from claudekit.queue.dispatch_ports import ProPort
 from claudekit.queue.pro_client import ProUnreachable
+from claudekit.queue.runner_retry import MAX_RETRY
 from claudekit.queue.schema_types import Batch, Queue
 from claudekit.queue.store import Store
 
@@ -154,23 +155,35 @@ def _apply_lost(queue: Queue, batch: Batch, verdict: Verdict, now: datetime,
     bt.apply_busy(queue, batch, now, f"{why}, requeued (no attempt charged)")
 
 
-def _waived_ids(result: Optional[Dict[str, Any]]) -> List[str]:
-    """The test ids the quarantine list waived in this result."""
-    raw = (result or {}).get("quarantined_failed")
+def _listed(result: Optional[Dict[str, Any]], key: str) -> List[str]:
+    """The valid test ids listed under ``key`` in this result."""
+    raw = (result or {}).get(key)
     return [t for t in raw if runner_args.is_test_id(t)] if isinstance(raw, list) else []
 
 
-def _waived_note(result: Optional[Dict[str, Any]]) -> str:
-    """Green-note suffix naming the tests the quarantine list waived, or ``""``."""
-    ids = _waived_ids(result)
-    return f"; waived (quarantine list): {', '.join(ids)}"[:200] if ids else ""
+def _waived_ids(result: Optional[Dict[str, Any]]) -> List[str]:
+    """The test ids the quarantine list waived in this result."""
+    return _listed(result, "quarantined_failed")
+
+
+def _flaky_ids(result: Optional[Dict[str, Any]]) -> List[str]:
+    """The test ids that passed on retry; capped here, the Pro's count is not trusted."""
+    return _listed(result, "flaky_tests")[:MAX_RETRY]
+
+
+def _green_note(result: Optional[Dict[str, Any]]) -> str:
+    """Green-note suffix naming the waived and the flaky tests, or ``""``."""
+    parts = (("waived (quarantine list)", _waived_ids(result)),
+             ("flaky (passed on retry)", _flaky_ids(result)))
+    return "".join(f"; {label}: {', '.join(ids)}"[:200] for label, ids in parts if ids)
 
 
 def _apply_verdict(queue: Queue, batch: Batch, verdict: Verdict, now: datetime,
                    breaker: bool = False) -> None:
     """Move the batch to the state the verdict names; ``wait`` changes nothing."""
     if verdict.kind == "green":
-        bt.apply_green(queue, batch, now, _waived_note(verdict.result),
+        batch.flaky = _flaky_ids(verdict.result)
+        bt.apply_green(queue, batch, now, _green_note(verdict.result),
                        _waived_ids(verdict.result))
     elif verdict.kind == "red":
         tests = (verdict.result or {}).get("failed_tests")
@@ -206,6 +219,7 @@ class Reconciler:
 
     def _apply(self, repo: str, batch_id: str, verdict: Verdict, now: datetime) -> Outcome:
         duration: List[int] = []
+        rescued: List[str] = []
         with self.store.transaction(repo) as queue:
             batch = bt.find_batch(queue, batch_id)
             if batch is None or batch.state not in bt.ACTIVE:
@@ -213,11 +227,16 @@ class Reconciler:
             if verdict.fresh:
                 queue.stats.pro_reachable_at = iso_utc(now)
             _apply_verdict(queue, batch, verdict, now, self.waits.breaker)
+            if verdict.kind == "green":
+                rescued = batch.flaky
             result = verdict.result or {}
             if verdict.kind in ("green", "red") and isinstance(result.get("duration_s"), int):
                 duration.append(result["duration_s"])
         if duration:
             self.record_time(duration[0])
+        if rescued:
+            print(f"ALERT {repo}: flaky rescue in batch {batch_id}: {', '.join(rescued)}",
+                  flush=True)
         if verdict.kind == "lost":
             try:
                 self.pro.cancel(batch_id)  # best effort: the runner may be gone

@@ -75,6 +75,7 @@ class Batch:
     finished_at: Optional[str] = None
     created_by: str = "dispatcher"
     waived: List[str] = field(default_factory=list)
+    flaky: List[str] = field(default_factory=list)
 
 
 @dataclass

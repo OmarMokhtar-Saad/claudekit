@@ -124,12 +124,13 @@ def canary_failed(queue: Queue, now: datetime, why: str) -> None:
 
 
 def healthy(result: Any) -> bool:
-    """Canary verdict: only a clean ``exit 0`` with no waived failure passes."""
+    """Canary verdict: only a clean ``exit 0``, nothing waived or retried, passes."""
     if not isinstance(result, dict):
         return False
     code = result.get("exit")
     return (_int(code) and code == 0 and not result.get("infra_fault")
-            and not result.get("suspended") and result.get("quarantined_failed", []) == [])
+            and not result.get("suspended") and result.get("quarantined_failed", []) == []
+            and not result.get("flaky_tests"))
 
 
 def due(queue: Queue, now: datetime, interval_s: int) -> bool:

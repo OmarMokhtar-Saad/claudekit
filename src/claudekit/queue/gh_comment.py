@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import datetime
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 from claudekit.queue import batch as bt
 from claudekit.queue import runner_args
@@ -20,6 +20,10 @@ def _minutes(entry: Entry, batch: Batch, now: datetime) -> Optional[int]:
     return max(0, int((end - start).total_seconds() // 60))
 
 
+def _named(tests: List[str]) -> str:
+    return ", ".join(f"`{t}`" for t in tests if runner_args.is_test_id(t))
+
+
 def comment_body(entry: Entry, batch: Batch, now: datetime) -> Tuple[str, str]:
     """(body, digest). The digest skips the minutes line so a ticking clock is not an edit."""
     members = ", ".join(f"#{m['pr']}" for m in batch.members)
@@ -28,9 +32,12 @@ def comment_body(entry: Entry, batch: Batch, now: datetime) -> Tuple[str, str]:
     if entry.failed_tests:
         lines.append(f"- Failing test: `{entry.failed_tests[0]}`")
     if batch.state in ("would_land", "green", "landed"):
-        waived = ", ".join(f"`{t}`" for t in batch.waived if runner_args.is_test_id(t))
+        waived = _named(batch.waived)
         if waived:
             lines.append(f"- Waived (quarantine list): {waived}")
+        flaky = _named(batch.flaky)
+        if flaky:
+            lines.append(f"- Flaky (failed once, passed on retry): {flaky}")
     digest = hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
     minutes = _minutes(entry, batch, now)
     if minutes is not None:
