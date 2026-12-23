@@ -15,6 +15,8 @@ from claudekit.queue import forge_fixture
 from claudekit.queue.dispatch import Deps, Dispatcher
 from claudekit.queue.dispatch_ports import ForgeError, scrub_env
 from claudekit.queue.github_surface import GhApi, GithubSurface
+from claudekit.queue.grants import GrantLog
+from claudekit.queue.handlers import build_handlers
 from claudekit.queue.inbox import Inbox
 from claudekit.queue.reaper_git import GitReaper
 from claudekit.queue.store import Store, StoreError
@@ -60,7 +62,8 @@ def _deps(cfg: dc.DispatchConfig, inbox_dir: Path, store: Store,
                 _now, _uuid, render_board=render_board,
                 allow_paths=lambda repo: load_allow_paths(cfg.repos[repo].clone),
                 reaper_for=lambda repo: GitReaper(cfg.repos[repo].clone, run_env, env),
-                oracle=oracle, lander=lander, github=github)
+                oracle=oracle, lander=lander, github=github,
+                handlers=build_handlers(GrantLog(cfg.state_dir / "grants.log", _now)))
 
 
 def _dry_run_dispatcher(store: Store, root: Path, config: Optional[str]) -> Dispatcher:

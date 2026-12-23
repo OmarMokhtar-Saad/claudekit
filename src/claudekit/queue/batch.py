@@ -38,8 +38,8 @@ def members_of(queue: Queue, batch: Batch) -> List[Entry]:
 
 
 def _waiting(queue: Queue, excluded: Collection[int]) -> List[Entry]:
-    return [e for e in queue.entries
-            if e.state == "ready" and e.batch_id is None and e.pr not in excluded]
+    return [e for e in queue.entries if e.state == "ready" and not e.recheck
+            and e.batch_id is None and e.pr not in excluded]
 
 
 def select(queue: Queue, excluded: Collection[int], cap: int) -> List[Entry]:
