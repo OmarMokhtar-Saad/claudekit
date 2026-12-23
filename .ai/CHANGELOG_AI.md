@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-23 -- queue outage pause, PR B (branch `feat/queue-outage-b`)
+Claude, plan-implementers. Plan `.claude/plans/plan-queue-outage-pause.md` Steps 4-5 and their docs: runner faults trip a per-repo breaker, a trunk canary judges it, suspects are charged only when it passes. Follow-ups: Step 6 (PR C).
 ## 2026-12-23 -- queue outage pause, PR A (branch `feat/queue-outage-a`)
 Claude, plan-implementer. Plan `.claude/plans/plan-queue-outage-pause.md` Steps 1-3: pure splits, waived tests in the PR comment, pause lines in `ck queue status`. New tests `test_waived_comment.py`, `test_outage_status.py`. Follow-ups: Steps 4-6.
 ## 2026-12-23 -- flaky-test quarantine (branch `plan/flaky-quarantine`)

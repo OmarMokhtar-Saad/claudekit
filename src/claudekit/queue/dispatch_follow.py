@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Protocol
 
-from claudekit.queue import alerts, land_rules
+from claudekit.queue import alerts, land_rules, outage, outage_canary
 from claudekit.queue import batch as bt
 from claudekit.queue.bisect import Bisector, StepResult
 from claudekit.queue.bisect_state import StateStore
@@ -83,20 +83,41 @@ def alerts_step(d: "Deps", repo: str, repo_cfg: "RepoCfg", report: "TickReport")
         report.notes.append(f"alerts_failed:{type(exc).__name__}")
 
 
+def _canary_step(d: "Deps", repo: str, repo_cfg: "RepoCfg", report: "TickReport") -> None:
+    try:
+        outage_canary.step(d, repo, repo_cfg, report)
+    except Exception as exc:
+        report.notes.append(f"canary_failed:{type(exc).__name__}")
+
+
+def _may_start_oracle(d: "Deps", repo: str, breaker: bool, report: "TickReport") -> bool:
+    """No new oracle run while an outage is open; an unreadable queue starts nothing."""
+    if not breaker:
+        return True
+    try:
+        return not outage.is_open(d.store.load(repo))
+    except Exception as exc:
+        report.notes.append(f"outage_check_failed:{type(exc).__name__}")
+        return False
+
+
 def follow_up(d: "Deps", repo: str, repo_cfg: Optional["RepoCfg"], report: "TickReport") -> None:
     """Never raises: a failure becomes a note on the report."""
     if repo_cfg is None:
         return
     cfg = d.cfg
+    breaker = bool(repo_cfg.canary_tests)
     try:
         bisector = Bisector(d.store, d.pro, d.git_for(repo), StateStore(cfg.state_dir / "bisect"),
-                            d.clock, Waits(cfg.heartbeat_s, cfg.unreachable_cap_s))
+                            d.clock, Waits(cfg.heartbeat_s, cfg.unreachable_cap_s, breaker))
         report.notes.extend(_step_notes(d, repo, bisector.step(repo)))
     except Exception as exc:
         report.notes.append(f"bisect_failed:{type(exc).__name__}")
+        _canary_step(d, repo, repo_cfg, report)  # this branch returns early
         _oracle_step(d, repo, repo_cfg, report, False)
         return
-    _oracle_step(d, repo, repo_cfg, report, True)
+    _canary_step(d, repo, repo_cfg, report)
+    _oracle_step(d, repo, repo_cfg, report, _may_start_oracle(d, repo, breaker, report))
     _land_step(d, repo, repo_cfg, report)
     if d.reaper_for is None:
         return

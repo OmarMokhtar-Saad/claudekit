@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from claudekit.queue import batch as bt
 from claudekit.queue import eligibility as el
-from claudekit.queue import staging
+from claudekit.queue import outage, staging
 from claudekit.queue.bisect import Bisector
 from claudekit.queue.checks import append_event, iso_utc
 from claudekit.queue.dispatch_config import DispatchConfig, effective_cap
@@ -23,7 +23,13 @@ from claudekit.queue.dispatch_ports import (
     ProPort,
     StagingGit,
 )
-from claudekit.queue.dispatch_reconcile import Reconciler, Waits, pro_answers
+from claudekit.queue.dispatch_reconcile import (
+    Reconciler,
+    Waits,
+    apply_start_reply,
+    breaker_on,
+    pro_answers,
+)
 from claudekit.queue.dispatch_stats import load_times, record_time, refresh
 from claudekit.queue.github_surface import GithubSurface
 from claudekit.queue.handlers import HANDLERS
@@ -145,7 +151,8 @@ class Dispatcher:
 
     def _build(self, repo: str, cap: int, report: TickReport) -> None:
         snap = self.d.store.load(repo)
-        if snap.paused or bt.active_batch(snap) is not None or Bisector.pending(snap):
+        if (snap.paused or outage.is_open(snap) or bt.active_batch(snap) is not None
+                or Bisector.pending(snap)):
             return
         if self.d.oracle is not None and self.d.oracle.holds_runner(repo):
             return
@@ -189,12 +196,9 @@ class Dispatcher:
             batch = bt.find_batch(queue, batch_id)
             if batch is None or batch.state != "building":
                 return
-            if reply.get("kind") == "ok":
-                bt.apply_started(queue, batch, now)
+            breaker = breaker_on(self.d.cfg.repos, repo)
+            if apply_start_reply(queue, batch, reply.get("kind"), breaker, now):
                 report.started = batch_id
-            else:
-                bt.apply_busy(queue, batch, now, "runner busy, retry next tick"
-                              if reply.get("kind") == "busy" else "runner refused the start")
 
     def tick(self, repo: str) -> TickReport:
         report = TickReport(repo)
@@ -230,7 +234,8 @@ class Dispatcher:
         judged = self._judge(repo, snap, repo_cfg.slug, facts)
         with store.transaction(repo) as queue:
             report.promoted = self._apply_judged(queue, judged, now)
-        waits, times_root = Waits(cfg.heartbeat_s, cfg.unreachable_cap_s), cfg.state_dir
+        waits = Waits(cfg.heartbeat_s, cfg.unreachable_cap_s, breaker_on(cfg.repos, repo))
+        times_root = cfg.state_dir
         out = Reconciler(store, self.d.pro, self.d.clock, waits,
                          lambda s: record_time(times_root, s)).run(repo)
         report.outcome = out.kind

@@ -138,6 +138,9 @@ def queue_from_dict(raw: Any) -> Queue:
         raise SchemaError("queue: not an object")
     if raw.get("version") != VERSION or isinstance(raw.get("version"), bool):
         raise SchemaError(f"queue.version: {raw.get('version')!r} is not supported (need {VERSION})")
+    if not isinstance(raw.get("outage"), (dict, _NONE)):
+        # Garbled = an outage with no suspects, never a load failure. Truthy on purpose.
+        raw = dict(raw, outage={"state": "outage", "suspects": []})
     f = _fields(raw, "queue", _QUEUE, QUEUE_REQUIRED)
     if not checks.valid_repo(f["repo"]):
         raise SchemaError("queue.repo: not a valid repo name")

@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from claudekit.queue import batch as bt
-from claudekit.queue import runner_args
+from claudekit.queue import outage, runner_args
 from claudekit.queue.checks import iso_utc
 from claudekit.queue.dispatch_ports import ProPort
 from claudekit.queue.pro_client import ProUnreachable
@@ -29,12 +29,15 @@ class Verdict:
     result: Optional[Dict[str, Any]] = None
     charge: bool = True  # lost only: False requeues without counting an attempt
     why: str = ""  # uncharged loss: the reason shown on the entry
+    fault: str = ""  # lost only: a runner fault, which trips the breaker
 
 
 @dataclass(frozen=True)
 class Waits:
+    """How the runner is judged: its clocks, and whether a fault trips the outage breaker."""
     heartbeat_s: int
     unreachable_cap_s: int
+    breaker: bool = False
 
     @classmethod
     def of(cls, heartbeat_s: int) -> "Waits":  # callers without a cap: cap = heartbeat
@@ -46,13 +49,23 @@ def _silent(batch: Batch, reachable_at: Optional[str], now: datetime, heartbeat_
     return (now - last).total_seconds() > heartbeat_s
 
 
+def _judge_done(raw: Any) -> Verdict:
+    result: Dict[str, Any] = raw if isinstance(raw, dict) else {}
+    if result.get("suspended") is True:
+        return Verdict("lost", True, result, charge=False, why="Pro slept during the run")
+    if result.get("infra_fault") is True:
+        return Verdict("lost", True, result, fault="runner infrastructure fault")
+    return Verdict("green" if result.get("exit") == 0 else "red", True, result)
+
+
 def judge(batch: Batch, reply: Optional[Dict[str, Any]], reachable_at: Optional[str],
           now: datetime, waits: Waits) -> Verdict:
     """Pure decision from one ``status`` reply (None = unreachable) and the clocks."""
     if reply is None:  # unreachable is not lost: only the long cap gives up, and nobody is charged
         gone = _silent(batch, reachable_at, now, waits.unreachable_cap_s)
         return Verdict("lost" if gone else "wait", charge=False)
-    quiet = Verdict("lost" if _silent(batch, reachable_at, now, waits.heartbeat_s) else "wait")
+    quiet = (Verdict("lost", fault="runner heartbeat lost")
+             if _silent(batch, reachable_at, now, waits.heartbeat_s) else Verdict("wait"))
     if reply.get("kind") == "error":
         return quiet
     if reply.get("kind") == "mismatch":
@@ -64,16 +77,12 @@ def judge(batch: Batch, reply: Optional[Dict[str, Any]], reachable_at: Optional[
         return Verdict("lost")
     state = suite.get("state")
     if state == "lost":
-        return Verdict("lost", True)
+        return Verdict("lost", True, fault="suite run lost")
     if state == "done":
-        raw = suite.get("result")
-        result: Dict[str, Any] = raw if isinstance(raw, dict) else {}
-        if result.get("suspended") is True:
-            return Verdict("lost", True, result, charge=False, why="Pro slept during the run")
-        if result.get("infra_fault") is True:
-            return Verdict("lost", True, result)
-        return Verdict("green" if result.get("exit") == 0 else "red", True, result)
-    return Verdict("lost" if _lease_expired(batch, reply, reachable_at) else "wait", True)
+        return _judge_done(suite.get("result"))
+    if _lease_expired(batch, reply, reachable_at):
+        return Verdict("lost", True, fault="runner lease expired")
+    return Verdict("wait", True)
 
 
 def judge_building(batch: Batch, reply: Optional[Dict[str, Any]], reachable_at: Optional[str],
@@ -106,8 +115,37 @@ def _lease_expired(batch: Batch, reply: Dict[str, Any], seen_at: Optional[str]) 
     return until is not None and seen is not None and seen > until + LEASE_GRACE
 
 
-def _apply_lost(queue: Queue, batch: Batch, verdict: Verdict, now: datetime) -> None:
+def breaker_on(repos: Mapping[str, Any], repo: str) -> bool:
+    """The outage breaker is on for a repo only when it has ``canary_tests``."""
+    return bool(getattr(repos.get(repo), "canary_tests", ()))
+
+
+def _trip(queue: Queue, batch: Batch, why: str, now: datetime, charge: bool = True) -> None:
+    """Requeue free; the members stay suspects until a canary decides who pays."""
+    bt.apply_busy(queue, batch, now, f"{why}, requeued pending a runner check")
+    outage.trip(queue, now, why, batch.members if charge else [], "batch")
+
+
+def apply_start_reply(queue: Queue, batch: Batch, kind: Any, breaker: bool,
+                      now: datetime) -> bool:
+    """Apply the reply to ``start``; True = the run started."""
+    if kind == "ok":
+        bt.apply_started(queue, batch, now)
+        return True
+    if kind == "error" and breaker:
+        _trip(queue, batch, "runner refused the start", now)
+    else:
+        bt.apply_busy(queue, batch, now, "runner busy, retry next tick"
+                      if kind == "busy" else "runner refused the start")
+    return False
+
+
+def _apply_lost(queue: Queue, batch: Batch, verdict: Verdict, now: datetime,
+                breaker: bool) -> None:
     """A charged loss counts an attempt; an uncharged one (silence, no start) requeues free."""
+    if breaker and verdict.fault:
+        _trip(queue, batch, verdict.fault, now, verdict.charge)
+        return
     if verdict.charge:
         bt.apply_lost(queue, batch, now)
         return
@@ -128,7 +166,8 @@ def _waived_note(result: Optional[Dict[str, Any]]) -> str:
     return f"; waived (quarantine list): {', '.join(ids)}"[:200] if ids else ""
 
 
-def _apply_verdict(queue: Queue, batch: Batch, verdict: Verdict, now: datetime) -> None:
+def _apply_verdict(queue: Queue, batch: Batch, verdict: Verdict, now: datetime,
+                   breaker: bool = False) -> None:
     """Move the batch to the state the verdict names; ``wait`` changes nothing."""
     if verdict.kind == "green":
         bt.apply_green(queue, batch, now, _waived_note(verdict.result),
@@ -139,7 +178,7 @@ def _apply_verdict(queue: Queue, batch: Batch, verdict: Verdict, now: datetime) 
     elif verdict.kind == "started" and batch.state == "building":
         bt.apply_started(queue, batch, now)
     elif verdict.kind == "lost":
-        _apply_lost(queue, batch, verdict, now)
+        _apply_lost(queue, batch, verdict, now, breaker)
 
 
 class Reconciler:
@@ -173,7 +212,7 @@ class Reconciler:
                 return Outcome("idle")
             if verdict.fresh:
                 queue.stats.pro_reachable_at = iso_utc(now)
-            _apply_verdict(queue, batch, verdict, now)
+            _apply_verdict(queue, batch, verdict, now, self.waits.breaker)
             result = verdict.result or {}
             if verdict.kind in ("green", "red") and isinstance(result.get("duration_s"), int):
                 duration.append(result["duration_s"])

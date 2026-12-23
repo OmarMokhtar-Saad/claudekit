@@ -15,10 +15,13 @@ def _finish(batch: Batch, state: str, now: datetime) -> None:
     batch.state, batch.finished_at = state, iso_utc(now)
 
 
-def _charge(entry: Entry) -> None:
+def charge(entry: Entry) -> None:
     entry.attempts += 1
     if entry.attempts >= RED_CAP and NEEDS_OWNER not in entry.labels:
         entry.labels.append(NEEDS_OWNER)
+
+
+_charge = charge
 
 
 def _free(entry: Entry) -> None:
@@ -50,7 +53,7 @@ def apply_culprit(queue: Queue, parent: Batch, index: int, failed_tests: Sequenc
             continue
         _free(entry)
         entry.failure_reason, entry.failed_tests = "bisect_culprit", list(failed_tests)
-        _charge(entry)
+        charge(entry)
         append_event(queue, entry, "failed", f"bisect culprit (prefix {prefix})", now)
 
 
@@ -59,6 +62,6 @@ def apply_abort(queue: Queue, parent: Batch, now: datetime, why: str,
     _finish(parent, "cancelled", now)
     for entry in members_of(queue, parent):
         if charge:
-            _charge(entry)
+            _charge(entry)  # the `charge` flag shadows the function here
         suffix = "" if charge else " (no attempt charged)"
         _release(queue, entry, f"bisect aborted: {why}{suffix}", now)
