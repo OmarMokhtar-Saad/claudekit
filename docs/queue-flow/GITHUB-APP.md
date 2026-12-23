@@ -12,6 +12,8 @@ Mobile without opening a terminal. It uses the bot token and `gh api` only.
 - **One bot comment** per PR (starts with `<!-- ck-queue -->`). It lists the batch, its members,
   the result, the first failing test and the minutes from READY. It is edited in place for each
   new batch, never posted again. If you delete it, the next dispatch posts a new one.
+  When the quarantine list waived tests in a green batch, the comment also lists each waived test
+  id, and it is still posted if GitHub only answers after the PR has landed.
 
 A GitHub error (for example a 502) is logged and retried on the next dispatch. It never blocks
 a batch. `ck queue dispatch --dry-run` prints the planned calls as `DRY gh ...` and sends none.

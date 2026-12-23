@@ -39,7 +39,7 @@ _EVENT: Tuple[Tuple[str, tuple], ...] = (("id", _I), ("at", _S), ("state", _S), 
 _BATCH: Tuple[Tuple[str, tuple], ...] = (
     ("id", _S), ("base_sha", _S), ("staging_sha", _S), ("members", _LD), ("state", _S),
     ("nonce", _S), ("started_at", _S), ("finished_at", _OS), ("worktree", _S),
-    ("created_by", _S),
+    ("created_by", _S), ("waived", (list,)),
 )
 _STATS: Tuple[Tuple[str, tuple], ...] = (
     ("median_suite_s", _OI), ("setup_s", _I), ("red_rate_last20", _F), ("batches_total", _I),
@@ -48,7 +48,8 @@ _STATS: Tuple[Tuple[str, tuple], ...] = (
 )
 _QUEUE: Tuple[Tuple[str, tuple], ...] = (
     ("repo", _S), ("trunk", _S), ("paused", _B), ("next_event_id", _I), ("entries", _LD),
-    ("batches", _LD), ("stats", (dict,)),
+    ("batches", _LD), ("stats", (dict,)), ("outage", (dict, type(None))),
+    ("actions_down_at", _OS),
 )
 _CAPS = {"title": 200, "note": 500, "author": 200, "failure_reason": 200}
 

@@ -31,6 +31,19 @@ A `paused` queue builds nothing but still reconciles an active batch.
 `protected_paths` for the approved commit only; see [COMMAND.md](COMMAND.md). Batch failures: `conflict` (rebase needed),
 `suite_red`, `runner_lost`. Logins compare case-insensitively.
 
+## Status lines
+
+`ck queue status` prints these above the entries, per repo, also when the queue is empty
+(`--json` keeps its list shape):
+
+- `<repo>: paused by owner (typed /queue pause)`
+- `<repo>: runner check since <at>: <reason>`
+- `<repo>: paused, runner outage since <at>: <reason>`
+- `<repo>: CI held, GitHub Actions unhealthy (seen <at>)` (seen in the last 30 minutes)
+
+The last three read queue fields that nothing sets yet; the dispatcher will set them when the
+automatic outage pause and the CI check hold are added.
+
 ## Dry-run
 
 `ck queue dispatch --dry-run --root <state-dir> [--repo R]` changes nothing (no store write, no push,

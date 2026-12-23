@@ -6,7 +6,6 @@ comment edit per PR per dispatch (a change is sent once, then remembered in the 
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 from datetime import datetime
@@ -18,14 +17,15 @@ from claudekit.queue import comment_commands
 from claudekit.queue.batch import NEEDS_OWNER
 from claudekit.queue.dispatch_ports import ForgeError, RunEnv
 from claudekit.queue.forge_gh import TIMEOUT_S
+from claudekit.queue.gh_comment import MARKER, comment_body
 from claudekit.queue.gh_marker import find_marker
 from claudekit.queue.schema_types import Batch, Entry, Queue
 
-MARKER = "<!-- ck-queue -->"
 CONTEXT = "ck-queue"
 DESC_CAP = 140
 _GONE = ("merged", "cancelled", "removed")
 _DONE = _GONE + ("failed",)
+GONE_TRIES = 3  # a merged PR's waived-list comment is retried this often, then dropped
 
 
 class GhApi:
@@ -58,6 +58,11 @@ def _batch_of(queue: Queue, entry: Entry) -> Optional[Batch]:
                  if any(m["pr"] == entry.pr for m in b.members)), None)
 
 
+def _waived_merged(entry: Entry, batch: Optional[Batch]) -> bool:
+    """A landed PR whose comment may still owe the waived-test list (the digest stops repeats)."""
+    return entry.state == "merged" and batch is not None and bool(batch.waived)
+
+
 def desired_status(entry: Entry, batch: Optional[Batch]) -> Optional[Tuple[str, str]]:
     """(state, description) of the ck-queue status for this entry, None when it needs none."""
     if entry.state == "failed":
@@ -71,28 +76,6 @@ def desired_status(entry: Entry, batch: Optional[Batch]) -> Optional[Tuple[str, 
         return "pending", f"testing in batch {batch.id}"
     pos = f" · position {entry.position}" if entry.position else ""
     return "pending", f"waiting{pos}"
-
-
-def _minutes(entry: Entry, batch: Batch, now: datetime) -> Optional[int]:
-    start = bt.parse_iso(entry.ready_at)
-    if start is None:
-        return None
-    end = bt.parse_iso(batch.finished_at) or now
-    return max(0, int((end - start).total_seconds() // 60))
-
-
-def comment_body(entry: Entry, batch: Batch, now: datetime) -> Tuple[str, str]:
-    """(body, digest). The digest skips the minutes line so a ticking clock is not an edit."""
-    members = ", ".join(f"#{m['pr']}" for m in batch.members)
-    lines = [MARKER, f"**ck-queue** · batch `{batch.id}`", f"- Members: {members}",
-             f"- Result: {batch.state}"]
-    if entry.failed_tests:
-        lines.append(f"- Failing test: `{entry.failed_tests[0]}`")
-    digest = hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
-    minutes = _minutes(entry, batch, now)
-    if minutes is not None:
-        lines.append(f"- Minutes from READY: {minutes}")
-    return "\n".join(lines), digest
 
 
 class GithubSurface:
@@ -133,7 +116,10 @@ class GithubSurface:
     def _each_pr(self, repo: str, slug: str, queue: Queue, now: datetime,
                  log: Callable[[str], None], data: Dict[str, Any]) -> None:
         for entry in queue.entries:
-            if entry.state in _GONE and not data["prs"].get(str(entry.pr), {}).get("label"):
+            known = data["prs"].get(str(entry.pr), {})
+            if (entry.state in _GONE and not known.get("label")
+                    and (not _waived_merged(entry, _batch_of(queue, entry))
+                         or known.get("gone_tries", 0) >= GONE_TRIES)):
                 continue
             st = data["prs"].setdefault(str(entry.pr), {})
             halted = self._commands(repo, slug, entry, st, log,
@@ -189,7 +175,10 @@ class GithubSurface:
                 step()
             except ForgeError as exc:
                 log(f"github {name} #{entry.pr}: {exc.reason}; retry next dispatch")
-                if exc.reason != "gh_404":
+                if name == "comment" and entry.state in _GONE:
+                    # a landed PR's waived list must not block live PRs or retry forever
+                    st["gone_tries"] = st.get("gone_tries", 0) + 1
+                elif exc.reason != "gh_404":
                     return True
         return False
 
@@ -237,7 +226,7 @@ class GithubSurface:
 
     def _comment(self, slug: str, entry: Entry, batch: Optional[Batch], st: Dict[str, Any],
                  now: datetime) -> None:
-        if batch is None or entry.state in _GONE:
+        if batch is None or (entry.state in _GONE and not _waived_merged(entry, batch)):
             return
         body, digest = comment_body(entry, batch, now)
         if st.get("comment_digest") == digest:
