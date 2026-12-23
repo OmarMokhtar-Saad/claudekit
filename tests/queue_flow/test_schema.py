@@ -29,12 +29,25 @@ def test_round_trip():
     (lambda d: d.update(repo="../x"), "valid repo"),
     (lambda d: d["entries"][0].update(pr="1"), "wrong type"),
     (lambda d: d["entries"][0].update(pr=True), "wrong type"),
+    (lambda d: d["entries"][0].update(approved_sha="abc"), "approved_sha: not 40 lowercase hex"),
+    (lambda d: d["entries"][0].update(approved_sha=""), "approved_sha: not 40 lowercase hex"),
+    (lambda d: d["entries"][0].update(recheck="yes"), "wrong type"),
 ])
 def test_schema_errors(mutate, text):
     data = copy.deepcopy(to_dict(_queue()))
     mutate(data)
     with pytest.raises(SchemaError, match=text):
         queue_from_dict(data)
+
+
+def test_approval_fields_round_trip_and_default_when_absent():
+    queue = _queue()
+    queue.entries[0].approved_sha, queue.entries[0].recheck = SHA, True
+    data = to_dict(queue)
+    assert queue_from_dict(data) == queue
+    del data["entries"][0]["approved_sha"], data["entries"][0]["recheck"]
+    old = queue_from_dict(data).entries[0]
+    assert old.approved_sha is None and old.recheck is False
 
 
 def test_title_capped_at_200():

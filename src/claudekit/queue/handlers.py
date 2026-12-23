@@ -60,7 +60,7 @@ def enqueue(queue: Queue, payload: dict, now: datetime) -> None:
         _requeue(queue, entry, fields, now)
     elif entry.head_sha != fields["head_sha"]:
         note = f"head changed {entry.head_sha[:7]}\u2192{fields['head_sha'][:7]}"
-        entry.head_sha = fields["head_sha"]
+        entry.head_sha, entry.recheck = fields["head_sha"], True
         checks.append_event(queue, entry, entry.state, note, now)
 
 

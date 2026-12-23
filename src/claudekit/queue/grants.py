@@ -15,7 +15,8 @@ from claudekit.queue.workid import valid_work_id
 
 VERBS = ("approve", "drop", "pause", "resume")
 PR_VERBS = ("approve", "drop")
-APPROVED_LABEL = "owner-approved"
+APPROVED_LABEL = "owner-approved"  # display only: anyone who can label the PR could add it
+COMMENT_SESSION_PREFIX = "ghc-"  # a grant made from a GitHub comment, not typed by the owner
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -67,11 +68,16 @@ def apply(queue: Queue, payload: dict, now: datetime) -> dict:
         entry = _live_entry(queue, fields["pr"])
         if APPROVED_LABEL not in entry.labels:
             entry.labels.append(APPROVED_LABEL)
-        checks.append_event(queue, entry, entry.state, f"owner approved (grant {tag})", now)
+        if fields["session_id"].startswith(COMMENT_SESSION_PREFIX):
+            note = f"approved by comment (grant {tag}); protected files need a typed /queue approve"
+        else:
+            entry.approved_sha = entry.head_sha
+            note = f"owner approved {entry.head_sha[:7]} (grant {tag})"
+        checks.append_event(queue, entry, entry.state, note, now)
     else:
         entry = _live_entry(queue, fields["pr"])
         checks.append_event(queue, entry, "removed", f"dropped by owner (grant {tag})", now)
-        entry.position = entry.eta_s = None
+        entry.position = entry.eta_s = entry.approved_sha = None
     return fields
 
 

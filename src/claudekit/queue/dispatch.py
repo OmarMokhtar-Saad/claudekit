@@ -98,24 +98,27 @@ class Dispatcher:
             if f is None or e.pr in busy or not (
                     e.state in ("queued", "ready") or (e.state, f.state) == ("failed", "merged")):
                 continue
-            verdict = el.accepted_labels(e, f, rules, self._actor(slug, e.pr))
+            verdict, diffed = el.accepted_labels(e, f, rules, self._actor(slug, e.pr)), False
             if e.batch_id:  # a would_land member only needs the open check
                 reason = "not_open" if f.state != "open" else None
             else:
                 reason = el.evaluate(e, f, queue.trunk, rules)
-                if reason is None and e.state == "queued":
+                if reason is None and el.needs_diff(e):
                     heavy = self._heavy(repo, queue.trunk, e)
                     reason = el.evaluate(e, f, queue.trunk, rules, heavy) if heavy else "head_moved"
-            out.append((e.pr, e.head_sha, e.state, f, verdict, reason))
+                    diffed = reason is None
+            out.append((e.pr, e.head_sha, e.state, f, verdict, reason, diffed))
         return out
 
     def _apply_judged(self, queue: Queue, judged: list, now: datetime) -> List[int]:
         by_pr = {e.pr: e for e in queue.entries}
         promoted: List[int] = []
-        for pr, head, state, f, verdict, reason in judged:
+        for pr, head, state, f, verdict, reason, diffed in judged:
             e = by_pr.get(pr)
             if e is None or (e.head_sha, e.state) != (head, state):
                 continue  # changed since the snapshot
+            if diffed:
+                e.recheck = False
             e.labels = [lb for lb in e.labels if lb == bt.NEEDS_OWNER] + list(verdict.labels)
             for lb in verdict.dropped:
                 _note(e, queue, e.state, f"label {lb} dropped: untrusted actor", now)
@@ -133,9 +136,7 @@ class Dispatcher:
             elif reason is not None and state == "ready" and not e.batch_id:
                 e.ready_at, e.batch_id = None, None
                 append_event(queue, e, "queued", f"back to queued: {reason}", now)
-            elif reason is not None and el.reason_code(reason) in ("protected_paths",
-                                                                    "diff_too_large",
-                                                                    "secret_scan"):
+            elif reason is not None and el.reason_code(reason) in el.HEAVY_REASONS:
                 if e.failure_reason != el.reason_code(reason):
                     e.failure_reason = el.reason_code(reason)
                     append_event(queue, e, "queued", f"not eligible: {reason}", now)

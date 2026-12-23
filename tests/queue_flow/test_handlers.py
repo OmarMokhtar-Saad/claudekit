@@ -1,8 +1,9 @@
 import pytest
 
+from claudekit.queue import grants
 from claudekit.queue.handlers import enqueue
 from claudekit.queue.schema_types import Queue
-from queue_flow.helpers.fakes import NOW, SHA, SHA2, enqueue_payload
+from queue_flow.helpers.fakes import NOW, SHA, SHA2, enqueue_payload, make_entry
 
 
 def _queue() -> Queue:
@@ -32,6 +33,28 @@ def test_new_sha_updates_head_and_logs_event():
     entry = queue.entries[0]
     assert entry.head_sha == SHA2 and entry.state == "queued"
     assert entry.events[-1].note == "head changed aaaaaaa\u2192bbbbbbb"
+
+
+@pytest.mark.parametrize("state, batch_id", [
+    ("ready", None), ("testing", "b-1"), ("bisecting", "b-1"), ("ready", "b-would-land"),
+])
+def test_new_sha_on_a_live_entry_needs_a_new_check(state, batch_id):
+    queue = _queue()
+    queue.entries.append(make_entry(pr=5, state=state, batch_id=batch_id))
+    enqueue(queue, enqueue_payload(5), NOW)
+    assert queue.entries[0].recheck is False
+    enqueue(queue, enqueue_payload(5, sha=SHA2), NOW)
+    assert queue.entries[0].recheck is True and queue.entries[0].state == state
+
+
+def test_dropped_pr_enqueued_again_has_no_approval():
+    queue = _queue()
+    enqueue(queue, enqueue_payload(5), NOW)
+    base = {"repo": "demo", "pr": 5, "prompt_sha256": "ab" * 32, "session_id": "s-1"}
+    for verb in ("approve", "drop"):
+        grants.apply(queue, {**base, "verb": verb}, NOW)
+    enqueue(queue, enqueue_payload(5), NOW)
+    assert queue.entries[0].state == "queued" and queue.entries[0].approved_sha is None
 
 
 def test_terminal_entry_requeued_as_new_attempt():

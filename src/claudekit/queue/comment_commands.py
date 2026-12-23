@@ -2,7 +2,9 @@
 
 A speed bump, like the typed `/queue` prompt: only logins in ``github_owner_logins`` count, and the
 grant record is the one ``grants``/``grant_prompt`` already define. ``retry`` is the owner's
-"approve" (it releases an owner item); there is no separate retry grant verb.
+"approve" (it releases an owner item); there is no separate retry grant verb. It does not release a
+``protected_paths`` hold: an agent on the owner's ``gh`` login can comment, so that needs a typed
+`/queue approve`.
 """
 from __future__ import annotations
 
@@ -83,7 +85,8 @@ def _act(comment: dict, repo: str, pr: int, allowed: set, drop: Callable[[dict],
         log(f"comment command ignored (login or verb not allowed): {url}")
         return
     cmd, text = parsed
-    payload = grant_prompt.build_payload(cmd, repo, f"ghc-{comment['id']}", None, text)
+    session_id = f"{grants.COMMENT_SESSION_PREFIX}{comment['id']}"
+    payload = grant_prompt.build_payload(cmd, repo, session_id, None, text)
     try:
         drop(grants.validate(payload))
     except ValueError as exc:

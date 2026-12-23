@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from typing import List
 
+from claudekit.queue import grants
 from claudekit.queue.github_surface import GhApi, GithubSurface
 from claudekit.queue.schema_types import Queue
 from tests.queue_flow.helpers.dispatch_fakes import FakeRunEnv
@@ -48,6 +49,15 @@ def test_retry_maps_to_approve(tmp_path):
     drops: List[dict] = []
     make(tmp_path, run, ["owner"], drops).step("demo", SLUG, one_pr(), NOW, lambda m: None)
     assert [d["verb"] for d in drops] == ["approve"]
+
+
+def test_retry_comment_is_no_approval_for_protected_files(tmp_path):
+    run = FakeRunEnv().on("issues/1/comments", stdout=comments("owner", "/queue retry"))
+    drops: List[dict] = []
+    queue = one_pr()
+    make(tmp_path, run, ["owner"], drops).step("demo", SLUG, queue, NOW, lambda m: None)
+    grants.apply(queue, drops[0], NOW)
+    assert queue.entries[0].approved_sha is None
 
 
 def test_other_login_no_grant_one_log_line(tmp_path):

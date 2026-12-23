@@ -33,6 +33,7 @@ _ENTRY: Tuple[Tuple[str, tuple], ...] = (
     ("machine", _S), ("state", _S), ("labels", _LS), ("ready_at", _OS), ("enqueued_at", _S),
     ("merged_at", _OS), ("batch_id", _OS), ("position", _OI), ("eta_s", _OI), ("attempts", _I),
     ("failure_reason", _OS), ("failed_tests", _LS), ("over_20min", _B), ("events", _LD),
+    ("approved_sha", _OS), ("recheck", _B),
 )
 _EVENT: Tuple[Tuple[str, tuple], ...] = (("id", _I), ("at", _S), ("state", _S), ("note", _S))
 _BATCH: Tuple[Tuple[str, tuple], ...] = (
@@ -104,6 +105,8 @@ def event_from_dict(raw: Any) -> Event:
 def entry_from_dict(raw: Any) -> Entry:
     f = _fields(raw, "entry", _ENTRY, ENTRY_REQUIRED)
     _check_sha("entry", "head_sha", f["head_sha"])
+    if f.get("approved_sha") is not None:
+        _check_sha("entry", "approved_sha", f["approved_sha"])
     _check_in("entry", "state", f["state"], STATES)
     _check_in("entry", "machine", f["machine"], MACHINES)
     for name in ("labels", "failed_tests"):
