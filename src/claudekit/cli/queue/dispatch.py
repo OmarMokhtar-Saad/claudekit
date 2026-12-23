@@ -12,9 +12,9 @@ from typing import Any, Callable, Dict, FrozenSet, Optional
 
 from claudekit.cli.queue.dispatch_exec import run_env
 from claudekit.cli.queue.quarantine import LIST_PATH
+from claudekit.queue import batch_window, forge_fixture, quarantine
 from claudekit.queue import config as queue_config
 from claudekit.queue import dispatch_config as dc
-from claudekit.queue import forge_fixture, quarantine
 from claudekit.queue.dispatch import Deps, Dispatcher
 from claudekit.queue.dispatch_ports import ForgeError, scrub_env
 from claudekit.queue.dry_run import DryRun, DryRunDeps
@@ -127,16 +127,13 @@ def _oracle(cfg: dc.DispatchConfig, store: Store, pro: Any, env: Dict[str, str])
     from claudekit.queue.oracle_git import OracleGit
     from claudekit.queue.oracle_store import OracleStore
 
-    def cap_for(repo: str) -> int:
-        median = store.load(repo).stats.median_suite_s or cfg.seed_suite_s
-        return dc.effective_cap(cfg.batch_cap, median)
-
     return Oracle(OracleDeps(
         store, OracleStore(cfg.state_dir / "oracle"), pro,
         lambda repo: OracleGit(cfg.repos[repo].clone, run_env, env),
         lambda repo: GitReaper(cfg.repos[repo].clone, run_env, env),
-        GhCi(run_env, env), _now, cfg.heartbeat_s, cap_for, enabled=bool(cfg.oracle),
-        unreachable_cap_s=cfg.unreachable_cap_s, actions_down=actions_health.probe()))
+        GhCi(run_env, env), _now, cfg.heartbeat_s, batch_window.cap_fn(cfg, store),
+        enabled=bool(cfg.oracle), unreachable_cap_s=cfg.unreachable_cap_s,
+        actions_down=actions_health.probe()))
 
 
 def _lander(cfg: dc.DispatchConfig, store: Store, forge: Any, env: Dict[str, str]) -> Any:
