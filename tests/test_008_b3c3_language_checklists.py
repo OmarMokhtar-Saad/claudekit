@@ -16,6 +16,7 @@ conditional load. Not proven: that an invoker who would have spawned python-revi
 gets an equivalent review.
 """
 
+import importlib.util
 import json
 import os
 
@@ -177,3 +178,40 @@ class TestTheCrossNamespaceAliasWorks:
             registry = json.load(fh)
         kinds = {spec["kind"] for spec in registry["renamedAgents"].values()}
         assert kinds == {"agent", "skill"}, kinds
+
+
+JS_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".jsx"]
+
+
+def _checklist_line(text):
+    return [ln for ln in text.splitlines()
+            if ln.startswith("- **typescript-review-checklist**")]
+
+
+def _agent_checklist_line():
+    with open(os.path.join(AGENTS, "code-reviewer.md"), encoding="utf-8") as fh:
+        return _checklist_line(fh.read())
+
+
+class TestTheTypescriptChecklistCoversJavaScript:
+    @pytest.mark.parametrize("ext", JS_EXTENSIONS)
+    def test_the_loading_line_names_the_extension(self, ext):
+        (line,) = _agent_checklist_line()
+        assert "`%s`" % ext in line, line
+
+    def test_fleet_sync_holds_the_same_line(self):
+        path = os.path.join(ROOT, ".claude", "operations", "scripts",
+                            "fleet_sync_config.py")
+        spec = importlib.util.spec_from_file_location("fleet_sync_config", path)
+        config = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(config)
+        wired = _checklist_line(config.CHECKLIST_LINE["typescript"])
+        assert wired == _agent_checklist_line()
+
+    @pytest.mark.parametrize("tree", [".claude", ".agents"])
+    @pytest.mark.parametrize("heading", ["## Plain JavaScript", "## Electron"])
+    def test_the_skill_and_its_mirror_have_the_section(self, tree, heading):
+        path = os.path.join(ROOT, tree, "skills", "typescript-review-checklist",
+                            "SKILL.md")
+        with open(path, encoding="utf-8") as fh:
+            assert heading in fh.read().splitlines()

@@ -46,7 +46,7 @@ GAP_LENS_LINES = (
     'every "has no test" claim)')
 CHECKLIST_LINE = {
     "python":     "\n- **python-review-checklist** — load when the diff contains `.py`/`.pyi` files",
-    "typescript": "\n- **typescript-review-checklist** — load when the diff contains `.ts`/`.tsx`/`.mts`/`.cts` files",
+    "typescript": "\n- **typescript-review-checklist** — load when the diff contains `.ts`/`.tsx`/`.mts`/`.cts`/`.js`/`.mjs`/`.cjs`/`.jsx` files",
     "java":       "\n- **java-review-checklist** — load when the diff contains `.java` files",
     "kotlin":     "\n- **kotlin-review-checklist** — load when the diff contains `.kt`/`.kts` files",
 }
