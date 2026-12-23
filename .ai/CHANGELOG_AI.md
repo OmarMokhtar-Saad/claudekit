@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-23 -- queue outage pause, PR C (branch `feat/queue-outage-c`)
+Claude, main session. Plan `.claude/plans/plan-queue-outage-pause.md` Step 6: no final 6 h CI `unknown` while GitHub Actions is down; doubt holds. New `actions_health.py`, `test_ci_hold.py`, fixture `githubstatus_components.json` (trimmed real payload). Plan mutants 9-12 killed. Follow-ups: full suite on the stack tip.
 ## 2026-12-23 -- queue outage pause, PR B (branch `feat/queue-outage-b`)
 Claude, plan-implementers. Plan `.claude/plans/plan-queue-outage-pause.md` Steps 4-5 and their docs: runner faults trip a per-repo breaker, a trunk canary judges it, suspects are charged only when it passes. Follow-ups: Step 6 (PR C).
 ## 2026-12-23 -- queue outage pause, PR A (branch `feat/queue-outage-a`)

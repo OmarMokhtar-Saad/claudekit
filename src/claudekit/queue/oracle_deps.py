@@ -18,3 +18,4 @@ class OracleDeps:
     cap_for: Callable[[str], Any]
     enabled: bool = True
     unreachable_cap_s: Optional[int] = None  # None = heartbeat_s
+    actions_down: Optional[Callable[[], bool]] = None  # None = no CI hold

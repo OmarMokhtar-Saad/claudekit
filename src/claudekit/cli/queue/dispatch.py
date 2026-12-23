@@ -110,6 +110,7 @@ def _dry_run(args) -> int:
 
 
 def _oracle(cfg: dc.DispatchConfig, store: Store, pro: Any, env: Dict[str, str]) -> Any:
+    from claudekit.queue import actions_health
     from claudekit.queue.forge_ci import GhCi
     from claudekit.queue.oracle import Oracle
     from claudekit.queue.oracle_deps import OracleDeps
@@ -125,7 +126,7 @@ def _oracle(cfg: dc.DispatchConfig, store: Store, pro: Any, env: Dict[str, str])
         lambda repo: OracleGit(cfg.repos[repo].clone, run_env, env),
         lambda repo: GitReaper(cfg.repos[repo].clone, run_env, env),
         GhCi(run_env, env), _now, cfg.heartbeat_s, cap_for, enabled=bool(cfg.oracle),
-        unreachable_cap_s=cfg.unreachable_cap_s))
+        unreachable_cap_s=cfg.unreachable_cap_s, actions_down=actions_health.probe()))
 
 
 def _lander(cfg: dc.DispatchConfig, store: Store, forge: Any, env: Dict[str, str]) -> Any:
