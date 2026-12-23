@@ -15,7 +15,8 @@ period has to prove the suite times, the red rate and the heartbeat before any r
 5. Reconcile the active batch with the Pro (`status` over ssh).
 6. Follow up: one bisect step on a `bisecting` batch (below), then the branch reaper. Never fatal:
    a failure becomes a tick note. With the [outage breaker](#outage-breaker) on, its canary step
-   runs here, also when the bisect step failed.
+   runs here, also when the bisect step failed. Then one [PR dry run](#pr-dry-run-ck-queue-dry-run)
+   step (start, poll or report).
 7. Build a new batch when idle, green, red or lost (never while a bisect is pending or a runner
    outage is open). A `status` probe
    runs first: if the Pro is unreachable nothing is built and the tick notes `pro_unreachable`. Then
@@ -140,6 +141,29 @@ A `building` batch (no `start` reply yet) is polled. If the suite did start it i
 if the Pro answers without it `heartbeat_s` after the start, the batch is requeued free.
 
 A `failed` entry whose PR was merged by hand becomes `merged`.
+
+## PR dry run (ck queue dry-run)
+
+`ck queue dry-run <pr> [--sha <40 hex>] [--repo R]` asks the dispatcher to run the full suite on one
+PR merged onto trunk, without landing anything. It is not `ck queue dispatch --dry-run` (above),
+which only prints the next batch.
+
+- The request names an exact commit: `--sha`, by default the local `HEAD`. If the PR head has
+  moved when the run starts, it is refused with `head_changed`.
+- The request travels through the inbox (kind `dry-run`). Only the dispatcher writes its state
+  (`<state>/dry-run/`). An unknown repo or bad sha exits 2 on the CLI. A request the dispatcher rejects is moved to
+  `inbox/rejected/` with a `.why` file.
+- The normal checks apply, and only `draft` is waived. A PR that touches protected paths runs only
+  when the owner has approved that exact sha (`/queue approve`). That approval also releases the PR
+  to land, so keep it a queued draft, or landing off, if it must only be tested.
+- Normal batches win: a dry run starts only when no PR is ready, there is no active batch, bisect,
+  outage or pause, and the G1 oracle does not hold the runner. A running dry run is never preempted;
+  while it holds the runner, the tick notes `dry_run_holds` and builds nothing.
+- The result is one PR comment (green, red, refused or error), and the dispatcher log always prints
+  `dry-run <repo>#<pr>: <verdict>`. No status, no `Batch`, no store entry: the lander cannot land it
+  and the adaptive window does not count it. The run deletes its own `queue/batch-*` branch.
+- Retries are bounded: 3 failed starts or 3 lost runs end it.
+- Rollback: revert the change; leftover files under `<state>/dry-run/` are ignored and can be deleted.
 
 ## Dry-landing
 

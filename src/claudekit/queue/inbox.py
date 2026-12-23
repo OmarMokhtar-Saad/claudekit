@@ -13,7 +13,7 @@ from claudekit.queue import checks
 from claudekit.queue.store import Store, StoreError
 
 MAX_BYTES = 16384
-KINDS = ("enqueue", "grant", "adopt")
+KINDS = ("enqueue", "grant", "adopt", "dry-run")
 KEEP_REJECTED = 200
 TMP_MAX_AGE_S = 3600
 

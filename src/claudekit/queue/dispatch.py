@@ -57,6 +57,7 @@ class Deps:
     lander: Optional[LandPort] = None  # None = never land (dispatch.land 0)
     handlers: Mapping[str, Callable[..., Any]] = field(default_factory=lambda: HANDLERS)
     github: Optional[GithubSurface] = None  # None = no GitHub status, label or comment
+    dry_run: Optional[OraclePort] = None  # None = no PR dry run
 
 
 @dataclass
@@ -156,6 +157,9 @@ class Dispatcher:
             return
         if self.d.oracle is not None and self.d.oracle.holds_runner(repo):
             return
+        if self.d.dry_run is not None and self.d.dry_run.holds_runner(repo):
+            report.notes.append("dry_run_holds")
+            return
         if bt.should_linger(snap, (), cap, self.d.cfg.batch_linger_s, self.d.clock()):
             return
         picked = bt.select(snap, (), cap)
@@ -240,6 +244,7 @@ class Dispatcher:
                          lambda s: record_time(times_root, s)).run(repo)
         report.outcome = out.kind
         follow_up(self.d, repo, repo_cfg, report)
+        self._dry(repo, repo_cfg, report)
         times = load_times(cfg.state_dir)
         cap = effective_cap(cfg.batch_cap, store.load(repo).stats.median_suite_s or cfg.seed_suite_s)
         if out.kind in ("idle", "green", "red", "lost"):
@@ -263,6 +268,15 @@ class Dispatcher:
                                report.notes.append)
         except Exception as exc:
             report.notes.append(f"github_failed:{type(exc).__name__}")
+
+    def _dry(self, repo: str, repo_cfg: Any, report: TickReport) -> None:
+        """PR dry run step; a failure is only a note, never a block."""
+        if self.d.dry_run is None:
+            return
+        try:
+            self.d.dry_run.step(repo, repo_cfg, report)
+        except Exception as exc:
+            report.notes.append(f"dry_run_failed:{type(exc).__name__}")
 
     def plan(self, repo: str) -> Dict[str, Any]:
         """Dry run: the batch the next tick would build. Reads only; no store write, no push."""

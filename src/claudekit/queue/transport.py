@@ -19,7 +19,7 @@ Run = Callable[[Sequence[str], Optional[Path], float, Optional[bytes]], ExecResu
 _HOST = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$")
 _REMOTE_CK = re.compile(r"^[A-Za-z0-9._/~-]+$")
 ERR_CAP = 300
-COMMANDS = ("enqueue", "grant")
+COMMANDS = ("enqueue", "grant", "dry-run")
 
 
 class TransportError(Exception):

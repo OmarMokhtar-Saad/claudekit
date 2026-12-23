@@ -17,6 +17,8 @@ from claudekit.queue import dispatch_config as dc
 from claudekit.queue import forge_fixture, quarantine
 from claudekit.queue.dispatch import Deps, Dispatcher
 from claudekit.queue.dispatch_ports import ForgeError, scrub_env
+from claudekit.queue.dry_run import DryRun, DryRunDeps
+from claudekit.queue.dry_run_store import DryRunStore, make_handler
 from claudekit.queue.github_surface import GhApi, GithubSurface
 from claudekit.queue.grants import GrantLog
 from claudekit.queue.handlers import build_handlers
@@ -63,12 +65,20 @@ def _deps(cfg: dc.DispatchConfig, inbox_dir: Path, store: Store,
     github = (GithubSurface(GhApi(run_env, env, dry_run=dry_run), cfg.state_dir / "github",
                             cfg.github_owner_logins, lambda p: inbox.drop("grant", p))
               if dry_run or cfg.bot_token_path else None)  # no bot token = no GitHub surface
-    return Deps(cfg, store, inbox, forge, _git_for(cfg, env), pro,
+    runs = DryRunStore(cfg.state_dir / "dry-run")
+    deps = Deps(cfg, store, inbox, forge, _git_for(cfg, env), pro,
                 _now, _uuid, render_board=render_board,
                 allow_paths=lambda repo: load_allow_paths(cfg.repos[repo].clone),
                 reaper_for=lambda repo: GitReaper(cfg.repos[repo].clone, run_env, env),
                 oracle=oracle, lander=lander, github=github,
-                handlers=build_handlers(GrantLog(cfg.state_dir / "grants.log", _now)))
+                handlers=build_handlers(GrantLog(cfg.state_dir / "grants.log", _now),
+                                        make_handler(runs, cfg.repos)))
+    if not dry_run:  # the --dry-run plan path never starts a PR dry run
+        deps.dry_run = DryRun(DryRunDeps(
+            cfg, store, runs, forge, deps.git_for, pro, _now, _uuid,
+            allow_paths=deps.allow_paths, reaper_for=deps.reaper_for,
+            api=github.api if github else None, oracle=oracle))
+    return deps
 
 
 def _dry_run_dispatcher(store: Store, root: Path, config: Optional[str]) -> Dispatcher:

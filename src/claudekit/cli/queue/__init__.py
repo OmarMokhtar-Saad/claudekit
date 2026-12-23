@@ -33,6 +33,13 @@ def add_parser(sub) -> None:
     enq.add_argument("--json", nargs="?", const="-", choices=("-",), required=True,
                      help="Read the JSON payload from stdin (the ssh call passes '-')")
     enq.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
+    dry = qsub.add_parser("dry-run", help="Ask for a test-only run of a PR; nothing lands")
+    dry.add_argument("pr", type=int, nargs="?", help="PR number (> 0)")
+    dry.add_argument("--sha", help="Commit to test, 40 hex (default: local HEAD)")
+    dry.add_argument("--repo", help="Repo (default: the only configured one)")
+    dry.add_argument("--json", nargs="?", const="-", choices=("-",), required=False,
+                     help="Air: read the JSON request from stdin")
+    dry.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
     board = qsub.add_parser("board", help="Render the queue board as one HTML file")
     board.add_argument("--root", metavar="DIR", help="Read this state dir; skips config loading")
     board.add_argument("--config", metavar="FILE", help="Queue config file (role and dirs)")
@@ -92,6 +99,10 @@ def run(args) -> int:
         from claudekit.cli.queue import ship
 
         return ship.run_enqueue(args)
+    if args.queue_cmd == "dry-run":
+        from claudekit.cli.queue import dry_run
+
+        return dry_run.run(args)
     if args.queue_cmd in ("runner", "runner-work"):
         from claudekit.cli.queue import runner
 
