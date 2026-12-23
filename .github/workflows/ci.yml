@@ -119,6 +119,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e .
           pip install --require-hashes -r tests/requirements.txt
+      # The 3.9 leg runs nightly only, so a PR that locks a package needing a newer Python
+      # looked green and broke main at night (pytest-xdist 3.9.0, #216). Nothing is installed here.
+      - name: The test lock must install on Python 3.9
+        run: |
+          pip download --quiet --python-version 3.9 --only-binary=:all: --no-deps --require-hashes \
+            --dest "$RUNNER_TEMP/lock-py39" -r tests/requirements.txt
       # This job runs the SAME suite as `test`, so it needs the same binaries. Adding
       # them to `test` alone left this job failing on `FileNotFoundError: 'ruff'` --
       # the identical defect, one job over, found only by reading CI again.

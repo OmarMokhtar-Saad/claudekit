@@ -49,3 +49,15 @@ def test_versions_installs_the_same_tools_as_test():
     assert "apt-get install -y shellcheck" in V
     pin = RUFF_PIN.search(V)
     assert pin and pin.group(0) in _job_block("test")
+
+
+def test_every_pr_proves_the_lock_installs_on_the_oldest_python():
+    """The 3.9 leg is nightly only, so a PR that locks a 3.10+ package looked green (#216)."""
+    step = _job_block("coverage").split("- name: The test lock must install on Python 3.9\n", 1)[1]
+    step = step.split("      - name:", 1)[0]
+    oldest = re.search(r"^ +python-version: \['([\d.]+)'", V, re.M).group(1)
+    assert f"--python-version {oldest} " in step
+    for flag in ("pip download", "--only-binary=:all:", "--no-deps", "--require-hashes",
+                 "-r tests/requirements.txt"):
+        assert flag in step
+    assert " if:" not in step and "continue-on-error" not in step
