@@ -1,0 +1,48 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-s13/.claude/plans/plan-suite-speedup.md",
+  "plan_sha256": "7fd2a015d013ebc904887f40be0cd03f30b2a62a21380e56e6c71f43f133ac13",
+  "files": [
+    "pyproject.toml",
+    "src/claudekit/queue/runner_config.py",
+    "src/claudekit/queue/runner_work.py",
+    "src/claudekit/queue/runner_passes.py",
+    "tests/queue_flow/test_runner_suite_passes.py",
+    "tests/queue_flow/test_runner_suite_parse.py",
+    "tests/queue_flow/test_suite_marker_partition.py",
+    "tests/queue_flow/test_runner_config_suite_workers.py",
+    "tests/queue_flow/helpers/runner_fakes.py",
+    "tests/test_reflection_ledger.py",
+    "docs/queue-flow/TIMINGS.md",
+    "docs/queue-flow/INSTALL.md",
+    "changelog.d/suite-speedup.md"
+  ],
+  "score": 93,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [
+    "[MINOR] Test case 7 scripts the clock as `[0, 0, 61]`. That only works if `check()` calls `clock()` once per invocation. The text of `check()` says the timeout test and the renew test each read the clock. A s",
+    "[MINOR] `failed_tests` uses `offsets[i+1] or EOF`. An offset of 0 is falsy, so a pass that starts at byte 0 of a file that did not exist before would be read to EOF. \u2014 Location: plan step 2, `failed_tests` \u2014 "
+  ],
+  "reviewer_model": "claude-sonnet-5-5",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-21T06:01:40Z",
+  "rounds": [
+    {
+      "score": 91,
+      "decision": "APPROVED",
+      "findings": [
+        "[MINOR] Rollback says to \"restore `suite_timeout_s` 5200\", but the code default is 1800 (`src/claudekit/queue/runner_config.py:126`). The plan's own step 7 floor is also 1800. 5200 is presumably the Pro's cur",
+        "[MINOR] The `ck decide match` row in `## Agreed rules checked` still says \"NOT RUN\", and so does the \"Prior searches: NOT RUN\" paragraph. The caller says G-034, G-035, G-036 and G-011 matched and G-035 applie",
+        "[MINOR] Open questions are numbered 1, 2, 3, 5. Number 4 is missing. \u2014 Location: plan `## Open questions` \u2014 Fix: renumber.",
+        "[MINOR] Three claims are marked UNVERIFIED and I could not verify them. They are the `tests` shadowing mechanism, the Pro core count, and the 40% per-file floor. Step 1 measures the last two. Stop rule 4 hand",
+        "[MINOR] Step 4 raises one test's subprocess timeout from 120 to 300 and marks that one test serial. That is reasonable, but the test sits in a file whose other tests stay in pass 1. A second load-sensitive te"
+      ],
+      "recorded_utc": "2026-12-21T05:54:29Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-5"
+    }
+  ],
+  "round": 2
+}

@@ -1,0 +1,50 @@
+{
+  "plan_path": "/Users/omarmokhtar/IdeaProjects/claudekit-wt-approve/.claude/plans/plan-queue-approve-protected.md",
+  "plan_sha256": "4344916cee240c882d3d02c51cd30bafd6649a474e9bdcec932fd95671a352fc",
+  "files": [
+    "src/claudekit/queue/schema_types.py",
+    "src/claudekit/queue/schema.py",
+    "src/claudekit/queue/grants.py",
+    "src/claudekit/queue/handlers.py",
+    "src/claudekit/queue/comment_commands.py",
+    "src/claudekit/queue/eligibility.py",
+    "src/claudekit/queue/batch.py",
+    "src/claudekit/queue/dispatch.py",
+    "src/claudekit/cli/queue/dispatch.py",
+    "tests/queue_flow/test_approve_protected.py",
+    "tests/queue_flow/test_grants.py",
+    "tests/queue_flow/test_handlers.py",
+    "tests/queue_flow/test_schema.py",
+    "tests/queue_flow/test_comment_commands.py",
+    "docs/queue-flow/COMMAND.md",
+    "docs/queue-flow/DISPATCH.md",
+    "changelog.d/queue-approve-protected.md",
+    ".claude/plans/plan-queue-approve-protected.md"
+  ],
+  "score": 94,
+  "decision": "APPROVED",
+  "reviewer_role": "reviewer",
+  "role_source": "transcript",
+  "verdict_origin": "rubric",
+  "findings": [],
+  "reviewer_model": "claude-sonnet-5-6",
+  "model_source": "transcript",
+  "recorded_utc": "2026-12-23T09:18:04Z",
+  "rounds": [
+    {
+      "score": 74,
+      "decision": "REJECTED",
+      "findings": [
+        "[MAJOR] No `## Agreed rules checked` section, which is a mandatory rejection rule (.claude/skills/writing-plans/SKILL.md:67) \u2014 Location: whole plan \u2014 Fix: run `ck decide match` and list each id and whether th",
+        "[MAJOR] `recheck` can be lost on a `would_land` member, letting an unchecked commit be batched. `apply_green` leaves it `ready` with `batch_id` set (src/claudekit/queue/batch.py:113-116), and it is not in `bu",
+        "[MINOR] `approved_sha` survives `drop`, so re-enqueueing the same commit is still approved (grants.py:71-74, handlers.py:42-49) \u2014 Location: Design \u2014 Fix: clear it on drop, with a test.",
+        "[MINOR] Wiring also lets a GitHub comment `resume` an owner's pause, although the plan treats comments as not proof of the owner (comment_commands.py:86) \u2014 Location: Compatibility \u2014 Fix: refuse `ghc-` resume,",
+        "[MINOR] Sharing the `ghc-` constant would edit comment_commands.py, which is not in `Files:` \u2014 Location: Step 2 \u2014 Fix: add the file, or commit to the pinning test."
+      ],
+      "recorded_utc": "2026-12-23T09:10:25Z",
+      "verdict_origin": "rubric",
+      "reviewer_model": "claude-sonnet-5-6"
+    }
+  ],
+  "round": 2
+}
