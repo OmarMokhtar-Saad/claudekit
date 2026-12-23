@@ -10,9 +10,10 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 from claudekit.queue import batch as bt
 from claudekit.queue import eligibility as el
 from claudekit.queue import outage, staging
+from claudekit.queue.batch_window import repo_cap
 from claudekit.queue.bisect import Bisector
 from claudekit.queue.checks import append_event, iso_utc
-from claudekit.queue.dispatch_config import DispatchConfig, effective_cap
+from claudekit.queue.dispatch_config import DispatchConfig
 from claudekit.queue.dispatch_follow import LandPort, alerts_step, follow_up, keeps_would_land
 from claudekit.queue.dispatch_plan import plan_batch
 from claudekit.queue.dispatch_ports import (
@@ -241,7 +242,7 @@ class Dispatcher:
         report.outcome = out.kind
         follow_up(self.d, repo, repo_cfg, report)
         times = load_times(cfg.state_dir)
-        cap = effective_cap(cfg.batch_cap, store.load(repo).stats.median_suite_s or cfg.seed_suite_s)
+        cap, _ = repo_cap(cfg, store.load(repo))
         if out.kind in ("idle", "green", "red", "lost"):
             self._build(repo, cap, report)
         with store.transaction(repo) as queue:

@@ -17,10 +17,11 @@ def test_red_batch_bisects_to_culprit_and_rebatches(tmp_path):
     by_pr = {e.pr: e for e in queue.entries}
     assert (by_pr[3].state, by_pr[3].failure_reason, by_pr[3].attempts) == (
         "failed", "bisect_culprit", 1)
-    assert [m["pr"] for m in queue.batches[-1].members] == [1, 2, 4]
+    assert [m["pr"] for m in queue.batches[-1].members] == [1, 2]
     assert queue.batches[-1].id != BID
-    assert all(by_pr[pr].batch_id == queue.batches[-1].id for pr in (1, 2, 4))
+    assert all(by_pr[pr].batch_id == queue.batches[-1].id for pr in (1, 2))
     assert all(by_pr[pr].attempts == 0 for pr in (1, 2, 4))
+    assert by_pr[4].batch_id is None and by_pr[4].state == "ready"
     assert len(rig.fpro.probe_calls) == 3  # probes 1, 2, 3 of 4
 
 

@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING, Any, Dict, List
 from claudekit.queue import batch as bt
 from claudekit.queue import eligibility as el
 from claudekit.queue import outage, staging
+from claudekit.queue.batch_window import repo_cap
 from claudekit.queue.bisect import Bisector
-from claudekit.queue.dispatch_config import effective_cap
 from claudekit.queue.schema_types import Entry
 
 if TYPE_CHECKING:
@@ -21,7 +21,7 @@ def plan_batch(disp: Dispatcher, repo: str) -> Dict[str, Any]:
     repo_cfg = cfg.repos.get(repo)
     facts = disp.d.forge.facts(repo_cfg.slug if repo_cfg else repo, [e.pr for e in snap.entries])
     rules = disp._rules(snap)
-    cap = effective_cap(cfg.batch_cap, snap.stats.median_suite_s or cfg.seed_suite_s)
+    cap, cap_reason = repo_cap(cfg, snap)
     picked: List[Entry] = []
     excluded: List[Dict[str, Any]] = []
     for e in bt.select(snap, (), 10_000_000):
@@ -34,7 +34,7 @@ def plan_batch(disp: Dispatcher, repo: str) -> Dict[str, Any]:
         elif len(picked) < cap:
             picked.append(e)
     out: Dict[str, Any] = {"repo": repo, "trunk": snap.trunk, "base_sha": None, "cap": cap,
-                           "batch": None, "excluded": excluded, "conflicts": [],
+                           "cap_reason": cap_reason, "batch": None, "excluded": excluded, "conflicts": [],
                            "blocked": ("runner_outage" if outage.is_open(snap)
                                        else "bisecting" if Bisector.pending(snap) else None)}
     if disp.d.github is not None:
