@@ -21,4 +21,4 @@ setuptools>=64,<84
 pytest-cov>=4.0
 # Parallel test pass in CI (-n auto). 3.9.0 requires Python >= 3.10, the same 3.9 floor
 # the header of this file describes, so it sits under the upper-bound rule.
-pytest-xdist>=3.6,<3.9
+pytest-xdist>=3.9.0,<3.10
