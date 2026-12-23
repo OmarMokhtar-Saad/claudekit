@@ -110,8 +110,10 @@ def apply_conflicts(queue: Queue, prs: Sequence[int], now: datetime) -> None:
         append_event(queue, entry, "failed", "rebase needed", now)
 
 
-def apply_green(queue: Queue, batch: Batch, now: datetime, extra: str = "") -> None:
+def apply_green(queue: Queue, batch: Batch, now: datetime, extra: str = "",
+                waived: Sequence[str] = ()) -> None:
     batch.state, batch.finished_at = "would_land", iso_utc(now)
+    batch.waived = list(waived)
     for entry in members_of(queue, batch):
         append_event(queue, entry, "ready", f"would land (dry){extra}", now)
 

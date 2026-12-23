@@ -72,6 +72,7 @@ class Batch:
     worktree: str
     finished_at: Optional[str] = None
     created_by: str = "dispatcher"
+    waived: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -96,3 +97,5 @@ class Queue:
     entries: List[Entry] = field(default_factory=list)
     batches: List[Batch] = field(default_factory=list)
     stats: Stats = field(default_factory=Stats)
+    outage: Optional[dict] = None  # runner check / outage pause; None = healthy
+    actions_down_at: Optional[str] = None  # GitHub Actions last seen unhealthy

@@ -3,12 +3,17 @@ from __future__ import annotations
 
 import json
 import sys
-from typing import List, Tuple
+from datetime import datetime, timezone
+from typing import List, Optional, Tuple
 
+from claudekit.queue.alerts import outage_state
+from claudekit.queue.batch import parse_iso
 from claudekit.queue.checks import clean_text
 from claudekit.queue.schema import to_dict
-from claudekit.queue.schema_types import TERMINAL, Entry
+from claudekit.queue.schema_types import TERMINAL, Entry, Queue
 from claudekit.queue.store import Store
+
+CI_HELD_FRESH_S = 1800  # three CI recheck intervals
 
 
 def _repos(store: Store, args) -> List[str]:
@@ -20,12 +25,34 @@ def _line(repo: str, entry: Entry) -> str:
     return f"{repo} #{entry.pr} {entry.state} {title}"
 
 
-def status(store: Store, args, is_mirror: bool) -> int:
+def _pause_lines(repo: str, queue: Queue, now: datetime) -> List[str]:
+    """Why this repo is not building or not judging CI; empty when nothing holds it."""
+    out: List[str] = []
+    if queue.paused:
+        out.append(f"{repo}: paused by owner (typed /queue pause)")
+    state = outage_state(queue)
+    if state is not None:
+        held = queue.outage or {}
+        since = clean_text(str(held.get("since") or "unknown"), 40)
+        reason = clean_text(str(held.get("reason") or "unknown"), 200)
+        what = "runner check" if state == "suspect" else "paused, runner outage"
+        out.append(f"{repo}: {what} since {since}: {reason}")
+    seen = parse_iso(queue.actions_down_at)
+    if seen is not None and (now - seen).total_seconds() < CI_HELD_FRESH_S:
+        at = clean_text(str(queue.actions_down_at), 40)
+        out.append(f"{repo}: CI held, GitHub Actions unhealthy (seen {at})")
+    return out
+
+
+def status(store: Store, args, is_mirror: bool, now: Optional[datetime] = None) -> int:
+    now = now or datetime.now(timezone.utc)
     rows: List[dict] = []
     lines: List[str] = []
+    held: List[str] = []
     mirror_at = "unknown"
     for repo in _repos(store, args):
         queue = store.load(repo)
+        held.extend(_pause_lines(repo, queue, now))
         mirror_at = queue.stats.mirror_at or mirror_at
         open_entries = [e for e in queue.entries if e.state not in TERMINAL]
         for entry in sorted(open_entries, key=lambda e: e.enqueued_at):
@@ -38,7 +65,7 @@ def status(store: Store, args, is_mirror: bool) -> int:
     if args.json:
         print(json.dumps(rows, indent=2))
         return 0
-    print("\n".join(lines) if lines else "queue empty")
+    print("\n".join(held + (lines or ["queue empty"])))
     if is_mirror:
         print(f"mirror: {clean_text(mirror_at, 200)}")
     return 0

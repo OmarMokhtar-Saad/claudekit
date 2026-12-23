@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Optional
 
 from claudekit.queue.batch import NEEDS_OWNER, parse_iso
 from claudekit.queue.checks import append_event
@@ -20,9 +21,18 @@ def _pro_stale(queue: Queue, now: datetime, heartbeat_s: int) -> bool:
     return seen is not None and (now - seen).total_seconds() > heartbeat_s
 
 
+def outage_state(queue: Queue) -> Optional[str]:
+    """``None``, ``"suspect"`` or ``"outage"``. Unreadable stored content counts as an outage."""
+    if queue.outage is None:
+        return None
+    return "suspect" if queue.outage.get("state") == "suspect" else "outage"
+
+
 def reason_for(queue: Queue, entry: Entry, now: datetime, heartbeat_s: int) -> str:
     if queue.paused:
         return "paused"
+    if outage_state(queue) == "outage":
+        return "runner_outage"
     batch = _batch_of(queue, entry)
     if entry.failure_reason or (batch is not None and batch.state in ("red", "bisecting")):
         return "red"
