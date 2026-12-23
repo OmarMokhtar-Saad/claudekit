@@ -30,7 +30,7 @@
           "strip_lines_matching": "^[.s]+[ ]+\\[[ ]*[0-9]{1,3}%\\][ ]*$"
         }
       ],
-      "summary": "[ck output-filter: pytest-progress] {removed} all-passing progress line(s) removed ({marks} pass/skip markers). Prefix the command with CK_RAW_OUTPUT=1 for raw output."
+      "summary": "[ck output-filter: pytest-progress] {removed} all-passing progress line(s) removed ({marks} pass/skip markers). Narrow it: sed -n 'a,bp', grep -n -C3, or send the output to a file and read the part you need."
     },
     {
       "id": "bash-output-cap",

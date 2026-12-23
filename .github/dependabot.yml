@@ -8,20 +8,22 @@ updates:
     commit-message:
       prefix: "ci"
 
-  # Python test/build dependencies.
+  # Python test/build dependencies, both manifests in one entry.
+  # group-by: dependency-name makes one PR per dependency across "/" and
+  # "/tests", so a bump no longer arrives twice (see #216/#217).
+  # The hash-pinned test lock (tests/requirements.in -> tests/requirements.txt):
+  # if a PR arrives without --hash lines, regenerate the lock per the
+  # procedure documented in that file's header.
   - package-ecosystem: "pip"
-    directory: "/"
+    directories:
+      - "/"
+      - "/tests"
     schedule:
       interval: "weekly"
     commit-message:
       prefix: "deps"
-
-  # Hash-pinned test lock (tests/requirements.in -> tests/requirements.txt).
-  # Dependabot bumps the pin; if a PR arrives without --hash lines, regenerate
-  # the lock per the procedure documented in that file's header.
-  - package-ecosystem: "pip"
-    directory: "/tests"
-    schedule:
-      interval: "weekly"
-    commit-message:
-      prefix: "deps"
+    groups:
+      pip-by-dependency:
+        group-by: dependency-name
+        patterns:
+          - "*"
