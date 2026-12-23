@@ -30,9 +30,9 @@ FOUR SAFETY PROPERTIES, strongest first:
    merge, so a project-local filter file can never re-enable them.
 
 ESCAPE HATCH: prefix the command with CK_RAW_OUTPUT=1, e.g.
-`CK_RAW_OUTPUT=1 python3 -m pytest tests/ -q`, and no filter runs. Every summary line this
-script emits names that hatch, so the escape is discoverable from the filtered output
-itself. CK_OUTPUT_FILTER=off in the hook's own environment disables the script wholesale.
+`CK_RAW_OUTPUT=1 python3 -m pytest tests/ -q`, and no filter runs. The texts the model sees do
+not name it: models then put it in front of every command, and the filter saved nothing.
+CK_OUTPUT_FILTER=off in the hook's own environment disables the script wholesale.
 
 HIERARCHY, two levels and deliberately not three: output-filters.json ships with the kit;
 output-filters.local.json is created per project and overrides base filters by `id`. The
@@ -209,6 +209,10 @@ def select(command: str, specs: List[Dict[str, Any]]) -> Optional[Dict[str, Any]
     return None
 
 
+NARROW_HINT = ("Narrow it: sed -n 'a,bp', grep -n -C3, or send the output to a file and read "
+               "the part you need.")
+
+
 def _spill_marker(body: str, cap: int, session_id: str) -> str:
     """Locator text for the full body, or "" when spilling is unavailable for any reason."""
     try:
@@ -274,9 +278,7 @@ def apply_filter(compiled: Dict[str, Any], text: str,
             body[:head_n]
             + "\n[ck output-filter: " + str(compiled["id"]) + "] " + str(capped)
             + " char(s) omitted from the middle of this output." + locator_text
-            + " Re-run the command prefixed"
-            + " with CK_RAW_OUTPUT=1 for the raw text, or narrow it (sed -n 'a,bp',"
-            + " grep -n -C3) so the answer fits.\n"
+            + " " + NARROW_HINT + "\n"
             + body[-tail_n:]
             + kept_errors
         )
@@ -285,7 +287,7 @@ def apply_filter(compiled: Dict[str, Any], text: str,
     summary = compiled["summary"] or (
         "[ck output-filter: " + compiled["id"] + "] output rewritten: {removed} line(s) "
         "removed, {capped} char(s) omitted. "
-        "Prefix the command with CK_RAW_OUTPUT=1 for raw output."
+        + NARROW_HINT
     )
     summary = (summary.replace("{removed}", str(removed))
                       .replace("{marks}", str(marks))

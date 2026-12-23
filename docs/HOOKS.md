@@ -176,8 +176,9 @@ It is deliberately conservative:
 CK_RAW_OUTPUT=1 python3 -m pytest tests/ -q     # unfiltered
 ```
 
-Every summary line the filter emits names that hatch, so it is discoverable from the
-filtered output itself. To turn the filter off for a whole session, set
+The filter's own messages do not name it. They say how to narrow the output instead, because a
+model that reads the hatch puts it in front of every command. To turn the filter off for a whole
+session, set
 `"CK_OUTPUT_FILTER": "off"` in the `env` block of `.claude/settings.local.json`.
 
 **Customising it per project.** `.claude/operations/scripts/output-filters.json` ships with

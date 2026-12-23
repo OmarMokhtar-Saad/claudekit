@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-23 -- output filter stops naming its override (branch `fix/output-cap-hint`)
+Claude Opus 5.6, main session. Plan `.claude/plans/plan-output-cap-hint.md` (Tier 2). The filter's messages say how to narrow the output instead of naming `CK_RAW_OUTPUT=1`; the prefix still works. Same change as agent-config #101.
 ## 2026-12-22 -- oracle free re-run for a sleeping or unreachable Pro (branch `fix/oracle-suspended-free`)
 Claude Opus 5.5, main session + plan-implementer. Plan `.claude/plans/plan-oracle-suspended-free.md` (APPROVED 93, round 2). `oracle_hold._apply` passes the verdict; uncharged losses re-run free up to `MAX_FREE_LOSSES = 3` (`free_losses` in `oracle_types`, reset by `retry`). Tests: new `test_oracle_suspended.py`, edits in `test_oracle_unreachable.py`, `test_oracle_types.py`.
 ## 2026-12-22 -- unreachable or sleeping Pro: bisect, lease, suite (branch `fix/queue-bisect-unreachable`)

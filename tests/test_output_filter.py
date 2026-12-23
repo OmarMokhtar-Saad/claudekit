@@ -24,6 +24,7 @@ SETTINGS = REPO / ".claude" / "settings.json"
 PROGRESS = "." * 72 + " [ 12%]"
 FAILING_PROGRESS = "..F..... [ 14%]"
 SUMMARY = "1 failed, 555 passed in 56.00s"
+HINT = "Narrow it: sed -n 'a,bp', grep -n -C3, or send the output to a file and read the part you need."
 
 
 def payload(command="python3 -m pytest tests/ -q", stdout=None, stderr="", **response):
@@ -77,7 +78,6 @@ class TestFiltering:
         assert out is not None
         assert PROGRESS not in out["stdout"]
         assert SUMMARY in out["stdout"]
-        assert "CK_RAW_OUTPUT=1" in out["stdout"]
 
     def test_a_progress_line_with_a_failure_marker_survives(self):
         """The primary safety proof: a filter must never swallow evidence of a failure.
@@ -142,11 +142,26 @@ class TestEscapeHatches:
         """RED: remove the CK_OUTPUT_FILTER check in main()."""
         assert run(payload(), env_extra={"CK_OUTPUT_FILTER": "off"}).stdout == ""
 
-    def test_the_summary_line_advertises_the_hatch(self):
-        """A reversible filter nobody knows how to reverse is not reversible."""
+    def test_the_summary_line_says_how_to_narrow_and_never_names_the_hatch(self):
+        """A model that reads the hatch puts it in front of every command, and the filter then
+        saves nothing. RED: name CK_RAW_OUTPUT in the pytest-progress summary."""
         out = rewritten(run(payload()))
         assert out is not None
-        assert "CK_RAW_OUTPUT=1" in out["stdout"].splitlines()[0]
+        assert HINT in out["stdout"].splitlines()[0]
+        assert "CK_RAW_OUTPUT" not in out["stdout"]
+
+    def test_the_default_summary_never_names_the_hatch(self, local_dir):
+        """RED: name CK_RAW_OUTPUT in the fallback summary of apply_filter."""
+        (local_dir / "output-filters.local.json").write_text(json.dumps({
+            "schema_version": 1,
+            "filters": [{"id": "bash-output-cap", "match": ".", "lossy": True,
+                         "operations": [{"max_chars": 1000}]}]}), encoding="utf-8")
+        out = rewritten(run(payload(command="cat build.log", stdout="x" * 20000),
+                            filters_dir=local_dir))
+        assert out is not None
+        first = out["stdout"].split("\n", 1)[0]
+        assert "output rewritten" in first and HINT in first
+        assert "CK_RAW_OUTPUT" not in out["stdout"]
 
 
 class TestFailSoft:
@@ -354,7 +369,8 @@ class TestMaxChars:
         text = out["stdout"]
         needle = "omitted from the middle"
         assert text.count(needle) == 1
-        assert text.count("CK_RAW_OUTPUT=1") == 1
+        assert text.count(HINT) == 1
+        assert "CK_RAW_OUTPUT" not in text
         assert str(len(stdout) - CAP) in text
         idx = text.index(needle)
         # strictly interior: not on the first line (that is the summary), and a full
