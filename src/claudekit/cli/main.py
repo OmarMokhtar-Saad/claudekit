@@ -56,6 +56,26 @@ def _resolve_version() -> str:
 
 __version__ = _resolve_version()
 
+
+class _VersionAction(argparse.Action):
+    """`--version` with the commit sha, computed only when asked for."""
+
+    def __init__(self, option_strings, dest=argparse.SUPPRESS,
+                 default=argparse.SUPPRESS,
+                 help="show program's version number and exit"):
+        super().__init__(option_strings=option_strings, dest=dest,
+                         default=default, nargs=0, help=help)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        try:
+            from claudekit._version import version_with_sha
+        except ImportError:  # same single-file case as _resolve_version
+            text = __version__
+        else:
+            text = version_with_sha()
+        print(f"claudekit {text}")
+        parser.exit(0)
+
 # BEGIN GENERATED:counts - owned by scripts/gen-docs.py; never hand-edit.
 # Regenerate with: python3 scripts/gen-docs.py
 EXPECTED_AGENTS = 24
@@ -3117,7 +3137,7 @@ def main():
         prog="claudekit",
         description=f"ClaudeKit CLI v{__version__} — Multi-agent orchestration for Claude Code",
     )
-    parser.add_argument("--version", action="version", version=f"claudekit {__version__}")
+    parser.add_argument("--version", action=_VersionAction)
     sub = parser.add_subparsers(dest="command", help="Available commands")
 
     # init

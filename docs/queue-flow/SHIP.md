@@ -11,7 +11,10 @@ ck receipt --check          # prints ok or the reason; exit 0/1
 ```
 
 - `--scope` is `affected`, `full` or `none`. `affected` and `full` need `--cmd`; `none` records that no tests
-  were run (for docs-only changes).
+  were run. `none` passes only when the diff from `origin/<trunk>` is non-empty and touches only `docs/`,
+  `changelog.d/`, `README.md` and `CHANGELOG.md` (root only; never `.claude/`, `CLAUDE.md` or `AGENTS.md`).
+  Otherwise the receipt is refused and the reason names the first non-docs path; a git error also refuses.
+  For code changes use `--scope affected`.
 - The tree must be clean (tracked files). The command runs as argv, **not through a shell**: `a && b` and
   pipes are not supported; put them in a script file.
 - The receipt is a JSON file named `<sha>.json` under `<git common dir>/claudekit/receipts/` (mode `0600`).

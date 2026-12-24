@@ -2,11 +2,12 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from claudekit.queue import checks
 from claudekit.queue.schema import to_dict
-from claudekit.queue.schema_types import Queue
+from claudekit.queue.schema_types import Batch, Queue
 from claudekit.queue.store import Store
 from queue_flow.helpers.fakes import NOW, make_entry
 
@@ -23,8 +24,8 @@ def _tree(root: Path):
     return sorted((str(p), p.read_bytes() if p.is_file() else b"") for p in root.rglob("*"))
 
 
-def _seed(root: Path, repo: str, *entries) -> None:
-    queue = Queue(repo=repo)
+def _seed(root: Path, repo: str, *entries, batches=()) -> None:
+    queue = Queue(repo=repo, batches=list(batches))
     for entry in entries:
         queue.entries.append(entry)
         checks.append_event(queue, entry, entry.state, "seed", NOW)
@@ -53,6 +54,21 @@ def test_status_lists_open_entries_only(tmp_path):
     assert [(r["repo"], r["pr"], r["state"]) for r in rows] == [
         ("alpha", 1, "queued"), ("beta", 3, "testing")]
     assert rows[0]["position"] is None and rows[0]["eta_s"] is None
+
+
+def test_would_land_member_is_shown_as_would_land(tmp_path):
+    root = tmp_path / "s"
+    batch = Batch(id="b-1", base_sha="a" * 40, staging_sha="b" * 40, members=[{"pr": 1, "head_sha": "a" * 40}],
+                  state="would_land", nonce="n", started_at="2026-12-20T12:00:00Z", worktree="w")
+    other = replace(batch, id="b-2", state="testing", members=[{"pr": 2, "head_sha": "a" * 40}])
+    _seed(root, "alpha", make_entry(pr=1, state="testing", batch_id="b-1"),
+          make_entry(pr=2, state="ready", batch_id="b-2"), batches=[batch, other])
+    text = _ck(tmp_path, "status", "--root", str(root)).stdout
+    assert "alpha #1 would_land" in text and "alpha #2 ready" in text
+    rows = json.loads(_ck(tmp_path, "status", "--json", "--root", str(root)).stdout)
+    by_pr = {r["pr"]: r for r in rows}
+    assert (by_pr[1]["would_land"], by_pr[1]["state"]) == (True, "testing")
+    assert "would_land" not in by_pr[2]
 
 
 def test_ansi_title_prints_no_escape_byte(tmp_path):

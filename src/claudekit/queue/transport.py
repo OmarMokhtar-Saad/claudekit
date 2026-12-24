@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, List, Optional, Protocol, Sequence
@@ -20,6 +21,8 @@ _HOST = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$")
 _REMOTE_CK = re.compile(r"^[A-Za-z0-9._/~-]+$")
 ERR_CAP = 300
 COMMANDS = ("enqueue", "grant", "dry-run")
+RETRY_EXITS = (124, 255)  # timeout, ssh connection failure
+RETRY_SLEEP_S = 2.0
 
 
 class TransportError(Exception):
@@ -50,7 +53,8 @@ class SshEnqueue:
     """Role pro: pipe the payload to `ck queue enqueue --json -` on the Air over ssh."""
 
     def __init__(self, run: Run, host: str, remote_ck: str = "ck", timeout: float = 30.0,
-                 command: str = "enqueue", connect_timeout: int = 10) -> None:
+                 command: str = "enqueue", connect_timeout: int = 10,
+                 sleep: Callable[[float], None] = time.sleep) -> None:
         if command not in COMMANDS:
             raise TransportError(f"remote command {command!r} is not allowed")
         if not _HOST.match(host or ""):
@@ -63,6 +67,7 @@ class SshEnqueue:
         self.timeout = timeout
         self.command = command
         self.connect_timeout = connect_timeout
+        self.sleep = sleep
 
     def argv(self) -> List[str]:
         return ["ssh", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={self.connect_timeout}",
@@ -71,6 +76,10 @@ class SshEnqueue:
     def send(self, payload: dict) -> str:
         data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         result = self.run(self.argv(), None, self.timeout, data)
+        # only enqueue is safe to repeat: a same-head repeat is a no-op on the Air
+        if self.command == "enqueue" and result.returncode in RETRY_EXITS:
+            self.sleep(RETRY_SLEEP_S)
+            result = self.run(self.argv(), None, self.timeout, data)
         if result.returncode != 0:
             detail = checks.clean_text(result.stderr or "", ERR_CAP)
             raise TransportError(f"ssh {self.command} failed (exit {result.returncode}): {detail}")

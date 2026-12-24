@@ -43,6 +43,7 @@ def _requeue(queue: Queue, entry: Entry, fields: dict, now: datetime) -> None:
     dispatch_holds.release(entry)
     entry.attempts += 1
     entry.head_sha = fields["head_sha"]
+    entry.title = fields["title"]
     entry.enqueued_at = checks.iso_utc(now)
     entry.merged_at = entry.batch_id = entry.failure_reason = None
     entry.position = entry.eta_s = None
@@ -59,10 +60,12 @@ def enqueue(queue: Queue, payload: dict, now: datetime) -> None:
         checks.append_event(queue, entry, "queued", "enqueued", now)
     elif entry.state in TERMINAL:
         _requeue(queue, entry, fields, now)
-    elif entry.head_sha != fields["head_sha"]:
-        note = f"head changed {entry.head_sha[:7]}\u2192{fields['head_sha'][:7]}"
-        entry.head_sha, entry.recheck = fields["head_sha"], True
-        checks.append_event(queue, entry, entry.state, note, now)
+    else:
+        entry.title = fields["title"]
+        if entry.head_sha != fields["head_sha"]:
+            note = f"head changed {entry.head_sha[:7]}\u2192{fields['head_sha'][:7]}"
+            entry.head_sha, entry.recheck = fields["head_sha"], True
+            checks.append_event(queue, entry, entry.state, note, now)
 
 
 Handler = Callable[[Queue, dict, datetime], Any]

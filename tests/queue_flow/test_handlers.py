@@ -70,6 +70,22 @@ def test_terminal_entry_requeued_as_new_attempt():
     assert entry.head_sha == SHA2 and len(entry.events) == 2
 
 
+def test_terminal_requeue_takes_the_new_title():
+    queue = _queue()
+    enqueue(queue, enqueue_payload(5), NOW)
+    queue.entries[0].state = "failed"
+    enqueue(queue, enqueue_payload(5, title="renamed"), NOW)
+    assert queue.entries[0].title == "renamed"
+
+
+def test_live_same_head_enqueue_takes_the_new_title_without_an_event():
+    queue = _queue()
+    enqueue(queue, enqueue_payload(5), NOW)
+    enqueue(queue, enqueue_payload(5, title="renamed"), NOW)
+    entry = queue.entries[0]
+    assert entry.title == "renamed" and len(entry.events) == 1 and entry.recheck is False
+
+
 @pytest.mark.parametrize("reason, attempts, labels", [
     ("conflict", 0, []),
     ("conflict", RED_CAP - 1, []),  # judged on the attempts before this requeue counts one

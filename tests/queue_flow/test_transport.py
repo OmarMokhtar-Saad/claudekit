@@ -63,10 +63,46 @@ def test_remote_ck_rejected(remote_ck):
 def test_nonzero_exit_strips_control_chars():
     run = FakeRun().on("ssh", answer=fail("bad\x1b[31m\nthing\x00", 255))
     with pytest.raises(TransportError) as err:
-        SshEnqueue(run, "air").send(enqueue_payload(1))
+        SshEnqueue(run, "air", sleep=lambda _s: None).send(enqueue_payload(1))
     text = str(err.value)
     assert "255" in text and "bad[31mthing" in text
     assert not any(ord(c) < 32 for c in text)
+
+
+def _exits(*codes):
+    """A run fake that returns ``codes`` in order, and the list of calls it saw."""
+    left, calls = list(codes), []
+
+    def run(argv, cwd, timeout, stdin):
+        calls.append(argv)
+        code = left.pop(0)
+        return ok() if code == 0 else fail("no", code)
+
+    return run, calls
+
+
+@pytest.mark.parametrize("first", [124, 255])
+def test_enqueue_timeout_is_retried_once_after_a_pause(first):
+    run, calls = _exits(first, 0)
+    slept = []
+    assert SshEnqueue(run, "air", sleep=slept.append).send(enqueue_payload(1)) == "sent to air"
+    assert len(calls) == 2 and slept == [2.0]
+
+
+def test_enqueue_fails_after_the_second_timeout():
+    run, calls = _exits(255, 255)
+    with pytest.raises(TransportError):
+        SshEnqueue(run, "air", sleep=lambda _s: None).send(enqueue_payload(1))
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("command, code", [("enqueue", 1), ("grant", 124), ("dry-run", 255)])
+def test_no_retry_for_other_exits_or_commands(command, code):
+    run, calls = _exits(code, 0)
+    slept = []
+    with pytest.raises(TransportError):
+        SshEnqueue(run, "air", command=command, sleep=slept.append).send({})
+    assert len(calls) == 1 and slept == []
 
 
 def test_local_drop_writes_one_file(tmp_path):

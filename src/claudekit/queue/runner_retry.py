@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from claudekit.queue.runner_checks import remaining_env, split_ids
@@ -46,8 +46,14 @@ def candidates(out: Any, suite_log: Path) -> List[str]:
     return ids
 
 
+def _with_conftests(files: Sequence[str]) -> List[str]:
+    """``files`` plus the ``conftest.py`` of each of their ancestor dirs, up to the root."""
+    found = {str(d / "conftest.py") for f in files for d in PurePosixPath(f).parents}
+    return sorted(found.union(files))
+
+
 def changed_in_batch(run: RetryRun, files: Sequence[str]) -> Optional[bool]:
-    """Whether the batch touched any of ``files``; None = unknown."""
+    """Whether the batch touched ``files`` or a conftest above them; None = unknown."""
     d, job = run.deps, run.job
     try:  # covers exec is None and git timeouts
         cfg = replace(d.cfg, fetch_timeout_s=min(d.cfg.fetch_timeout_s, d.cfg.lease_s // 2))
@@ -57,7 +63,7 @@ def changed_in_batch(run: RetryRun, files: Sequence[str]) -> Optional[bool]:
             return None
         # the pathspec bounds the output, so the exec output cap cannot hide a changed file
         res = d.exec(["git", "-C", str(job.worktree), "diff", "--name-only", "-z", "--no-renames",
-                      base, job.sha, "--", *[":(literal)" + f for f in files]], None, GIT_TIMEOUT_S)
+                      base, job.sha, "--", *[":(literal)" + f for f in _with_conftests(files)]], None, GIT_TIMEOUT_S)
         if res.returncode != 0:
             return None
         return bool(res.stdout)

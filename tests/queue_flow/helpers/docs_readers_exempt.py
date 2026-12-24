@@ -83,6 +83,8 @@ _REASONS = {
         "tests/test_install_hook_count.py", "tests/test_install_receipts.py"),
     "runs ci_checks_guards only on make_root tmp trees; the real-repo guard run lives in tests/test_ci_guard_bodies.py": (
         "tests/ci_checks/test_guards.py",),
+    "receipt scope-none checks: docs/ paths are files made in a GitFix tmp git tree": (
+        "tests/queue_flow/test_receipt_check_cli.py", "tests/queue_flow/test_receipt_scope_none.py"),
 }
 
 EXEMPT: Dict[str, str] = {path: why for why, paths in _REASONS.items() for path in paths}

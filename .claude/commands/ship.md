@@ -165,7 +165,7 @@ Create a pull request with a comprehensive description.
 0. **Merge queue check.** Run `ck ship --dry-run` and read its exit code and stderr:
    - exit 0 -> run `ck ship`, then `ck queue status`; report the PR number and queue line; skip actions 1-5.
    - stderr contains "run `ck receipt` first" -> run `ck receipt --scope affected --cmd "<the Stage 3 test command>"`
-     (`--scope none` only when the diff is docs-only), then `ck ship` and `ck queue status`; skip actions 1-5.
+     (`--scope none` only for a non-empty diff touching just `docs/`, `changelog.d/`, root `README.md`/`CHANGELOG.md`), then `ck ship` and `ck queue status`; skip actions 1-5.
    - `ck` not found, a usage error, or stderr contains "repo not in the queue config" -> not queued; continue with action 1.
    - any other `ship:` refusal -> FAIL this stage and show the line; never fall back to `gh pr create`.
    Never run `gh pr merge` or push the trunk: the queue lands after the owner's grant.

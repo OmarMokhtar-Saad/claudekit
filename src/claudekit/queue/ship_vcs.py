@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from claudekit.queue import checks
+from claudekit.queue.docs_glob import EXCLUDE_PATHSPECS, DocsDiff
 from claudekit.queue.transport import Run
 
 QUICK_S = 30.0
@@ -84,6 +85,20 @@ class Vcs:
 
     def dirty(self) -> bool:
         return bool(self._out(["git", "status", "--porcelain", "--untracked-files=no"]))
+
+    def docs_diff(self, base: str) -> DocsDiff:
+        """What HEAD changes since `base`, judged against the docs allowlist."""
+        flags = ["--no-renames", "--no-relative"]
+        span = f"{base}...HEAD"
+        res = self.run(["git", "diff", "--quiet", *flags, span], self.cwd, QUICK_S, None)
+        if res.returncode == 0:
+            return DocsDiff(True, None)
+        if res.returncode != 1:
+            msg = checks.clean_text(res.stderr, 300)
+            raise VcsError(f"git diff failed ({res.returncode}): {msg}")
+        names = self._out(["git", "diff", "--name-only", "-z", *flags, span,
+                           "--", ":/", *EXCLUDE_PATHSPECS])
+        return DocsDiff(False, names.split("\0", 1)[0] or None)
 
     def origin_url(self) -> str:
         return self._soft(["git", "config", "--get", "remote.origin.url"])
