@@ -1,6 +1,8 @@
 import pytest
 
 from claudekit.queue import grants
+from claudekit.queue.batch import NEEDS_OWNER
+from claudekit.queue.bisect_apply import RED_CAP
 from claudekit.queue.handlers import enqueue
 from claudekit.queue.schema_types import Queue
 from queue_flow.helpers.fakes import NOW, SHA, SHA2, enqueue_payload, make_entry
@@ -82,6 +84,20 @@ def test_live_same_head_enqueue_takes_the_new_title_without_an_event():
     enqueue(queue, enqueue_payload(5, title="renamed"), NOW)
     entry = queue.entries[0]
     assert entry.title == "renamed" and len(entry.events) == 1 and entry.recheck is False
+
+
+@pytest.mark.parametrize("reason, attempts, labels", [
+    ("conflict", 0, []),
+    ("conflict", RED_CAP - 1, []),  # judged on the attempts before this requeue counts one
+    ("suite_red", RED_CAP, [NEEDS_OWNER]),
+    ("conflict", RED_CAP, [NEEDS_OWNER]),  # cap label, code overwritten by a later conflict
+])
+def test_requeue_releases_only_the_hold_label(reason, attempts, labels):
+    queue = _queue()
+    queue.entries.append(make_entry(pr=5, state="failed", failure_reason=reason,
+                                    attempts=attempts, labels=[NEEDS_OWNER]))
+    enqueue(queue, enqueue_payload(5, sha=SHA2), NOW)
+    assert (queue.entries[0].labels, queue.entries[0].failure_reason) == (labels, None)
 
 
 @pytest.mark.parametrize("change", [

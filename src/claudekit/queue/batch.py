@@ -50,6 +50,12 @@ def has_gone_member(queue: Queue, batch: Batch) -> bool:
     return len(live_members(queue, batch)) != len(batch.members)
 
 
+def has_moved_member(queue: Queue, batch: Batch) -> bool:
+    """A live member whose head is no longer the one this batch was built from."""
+    heads = {m["pr"]: m.get("head_sha") for m in batch.members}  # old batches may lack it
+    return any(heads.get(e.pr) not in (None, e.head_sha) for e in live_members(queue, batch))
+
+
 def _waiting(queue: Queue, excluded: Collection[int]) -> List[Entry]:
     return [e for e in queue.entries if e.state == "ready" and not e.recheck
             and e.batch_id is None and e.pr not in excluded]
@@ -134,6 +140,9 @@ def apply_green(queue: Queue, batch: Batch, now: datetime, extra: str = "",
 def apply_red(queue: Queue, batch: Batch, failed_tests: Sequence[str], now: datetime) -> None:
     if has_gone_member(queue, batch):  # the red code will not land, so it proves nothing
         apply_stale(queue, batch, now, "batch red with a gone member; rebuilt without it")
+        return
+    if has_moved_member(queue, batch):
+        apply_stale(queue, batch, now, "batch red on an old head; re-queued at the new head")
         return
     members = members_of(queue, batch)
     clean = [t for t in failed_tests if runner_args.is_test_id(t)]

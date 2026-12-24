@@ -83,6 +83,8 @@ class Bisector:
         state = self.state.load(parent.id) or BisectState(parent.id, tests=_tests(parent, members))
         if bt.has_gone_member(snap, parent):
             return self._abort(repo, parent, state, now, _Abort("member gone", charge=False))
+        if bt.has_moved_member(snap, parent):
+            return self._abort(repo, parent, state, now, _Abort("head changed", charge=False))
         if not members:
             return self._abort(repo, parent, state, now, _Abort("no members"))
         if len(members) == 1:
@@ -222,7 +224,11 @@ class Bisector:
             live = bt.find_batch(queue, parent.id)
             if live is None or live.state != "bisecting":
                 return StepResult("idle")
-            apply(queue, live)
+            if bt.has_moved_member(queue, live):  # pushed during this step
+                apply_abort(queue, live, self.clock(), "head changed", False)
+                kind = "aborted"
+            else:
+                apply(queue, live)
         self.state.delete(parent.id)
         return StepResult(kind, parent.id, runs)
 

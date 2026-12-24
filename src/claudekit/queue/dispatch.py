@@ -8,19 +8,19 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from claudekit.queue import batch as bt
+from claudekit.queue import dispatch_holds, outage, staging
 from claudekit.queue import eligibility as el
-from claudekit.queue import outage, staging
 from claudekit.queue.batch_window import repo_cap
 from claudekit.queue.bisect import Bisector
 from claudekit.queue.checks import append_event, iso_utc
 from claudekit.queue.dispatch_config import DispatchConfig
 from claudekit.queue.dispatch_follow import LandPort, alerts_step, follow_up, keeps_would_land
+from claudekit.queue.dispatch_judge import Judge
 from claudekit.queue.dispatch_plan import plan_batch
 from claudekit.queue.dispatch_ports import (
     Forge,
     ForgeError,
     OraclePort,
-    PrFacts,
     ProPort,
     StagingGit,
 )
@@ -82,6 +82,7 @@ def _note(entry: Entry, queue: Queue, state: str, text: str, now: datetime) -> N
 class Dispatcher:
     def __init__(self, deps: Deps) -> None:
         self.d = deps
+        self.judge = Judge(deps, self._rules)
 
     def _rules(self, queue: Queue) -> el.Rules:
         cfg = self.d.cfg
@@ -91,35 +92,7 @@ class Dispatcher:
                         landed)
 
     def _heavy(self, repo: str, trunk: str, entry: Entry) -> Optional[el.Heavy]:
-        git = self.d.git_for(repo)
-        base = git.fetch_trunk(trunk)
-        if git.fetch_pr(entry.pr) != entry.head_sha:
-            return None
-        return el.Heavy(git.diff(base, entry.head_sha), tuple(self.d.allow_paths(repo)))
-
-    def _actor(self, slug: str, pr: int) -> Callable[[str], Optional[str]]:
-        return lambda label: self.d.forge.label_actor(slug, pr, label)
-
-    def _judge(self, repo: str, queue: Queue, slug: str, facts: Dict[int, PrFacts]) -> list:
-        """I/O phase: one verdict per queued/ready entry, no store access."""
-        rules, out = self._rules(queue), []
-        busy = {m["pr"] for b in queue.batches if b.state in bt.ACTIVE for m in b.members}
-        for e in queue.entries:
-            f = facts.get(e.pr)
-            if f is None or e.pr in busy or not (
-                    e.state in ("queued", "ready") or (e.state, f.state) == ("failed", "merged")):
-                continue
-            verdict, diffed = el.accepted_labels(e, f, rules, self._actor(slug, e.pr)), False
-            if e.batch_id:  # a would_land member only needs the open check
-                reason = "not_open" if f.state != "open" else None
-            else:
-                reason = el.evaluate(e, f, queue.trunk, rules)
-                if reason is None and el.needs_diff(e):
-                    heavy = self._heavy(repo, queue.trunk, e)
-                    reason = el.evaluate(e, f, queue.trunk, rules, heavy) if heavy else "head_moved"
-                    diffed = reason is None
-            out.append((e.pr, e.head_sha, e.state, f, verdict, reason, diffed))
-        return out
+        return self.judge.heavy(repo, trunk, entry)
 
     def _apply_judged(self, queue: Queue, judged: list, now: datetime) -> List[int]:
         by_pr = {e.pr: e for e in queue.entries}
@@ -140,7 +113,11 @@ class Dispatcher:
                     e.labels = [lb for lb in e.labels if lb != bt.NEEDS_OWNER]
                 append_event(queue, e, "merged" if f.state == "merged" else "cancelled",
                              f"PR {f.state} on the forge", now)
+            elif reason == "merge_conflict" and state in ("queued", "ready") and not e.batch_id:
+                e.ready_at = None
+                bt.apply_conflicts(queue, [pr], now)
             elif reason is None and state == "queued":
+                dispatch_holds.release(e)
                 e.ready_at, e.failure_reason = iso_utc(now), None
                 append_event(queue, e, "ready", "passed the fast checks", now)
                 promoted.append(pr)
@@ -148,9 +125,7 @@ class Dispatcher:
                 e.ready_at, e.batch_id = None, None
                 append_event(queue, e, "queued", f"back to queued: {reason}", now)
             elif reason is not None and el.reason_code(reason) in el.HEAVY_REASONS:
-                if e.failure_reason != el.reason_code(reason):
-                    e.failure_reason = el.reason_code(reason)
-                    append_event(queue, e, "queued", f"not eligible: {reason}", now)
+                dispatch_holds.hold(e, queue, reason, now)
         return promoted
 
     def _build(self, repo: str, cap: int, report: TickReport) -> None:
@@ -241,7 +216,7 @@ class Dispatcher:
             with store.transaction(repo) as queue:
                 queue.stats.last_tick_at = iso_utc(now)
             return
-        judged = self._judge(repo, snap, repo_cfg.slug, facts)
+        judged = self.judge.judge(repo, snap, repo_cfg.slug, facts)
         with store.transaction(repo) as queue:
             report.promoted = self._apply_judged(queue, judged, now)
         waits = Waits(cfg.heartbeat_s, cfg.unreachable_cap_s, breaker_on(cfg.repos, repo))

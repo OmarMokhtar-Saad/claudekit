@@ -60,6 +60,10 @@ Agents decide with `ck ship --dry-run` (exit code, stderr):
 Never `gh pr merge`, never push the trunk: the queue lands after the owner's grant. The rule also lives in
 CLAUDE.md (Merge) and `/ship` Stage 6.
 
+Held and conflicting PRs get `needs-owner` and one PR comment. The `/queue`
+approve/drop/pause/resume commands need the opt-in queue-events hook, and `ck doctor` warns in queue
+repos without it.
+
 ## Where the enqueue goes
 
 - On the dispatcher host (role `air`), the payload is dropped straight into the inbox.

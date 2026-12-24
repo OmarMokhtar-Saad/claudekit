@@ -5,7 +5,7 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import Any, Callable, Mapping, Optional
 
-from claudekit.queue import checks, grants
+from claudekit.queue import checks, dispatch_holds, grants
 from claudekit.queue.schema_types import MACHINES, TERMINAL, Entry, Queue
 
 
@@ -40,6 +40,7 @@ def _validate(queue: Queue, payload: dict) -> dict:
 
 
 def _requeue(queue: Queue, entry: Entry, fields: dict, now: datetime) -> None:
+    dispatch_holds.release(entry)
     entry.attempts += 1
     entry.head_sha = fields["head_sha"]
     entry.title = fields["title"]
