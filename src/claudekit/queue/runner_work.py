@@ -8,12 +8,12 @@ from __future__ import annotations
 import json
 import os
 import signal
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from claudekit.queue import runner_args
+from claudekit.queue import runner_args, runner_slot
 from claudekit.queue.lock import KINDS, SuiteLock
 from claudekit.queue.runner_checks import (
     ChecksResult,
@@ -30,9 +30,10 @@ from claudekit.queue.runner_log import RunnerLog
 from claudekit.queue.runner_passes import PassEnv, build_passes, run_passes
 from claudekit.queue.runner_report import MAX_FAILED as MAX_FAILED
 from claudekit.queue.runner_report import TAIL_BYTES as TAIL_BYTES
-from claudekit.queue.runner_report import accounted, failed_tests
+from claudekit.queue.runner_report import failed_tests as failed_tests
+from claudekit.queue.runner_result import write_result
 from claudekit.queue.runner_retry import RetryRun, retry_once
-from claudekit.queue.runner_suspend import SuspendWatch, fault_flags, settle, watch_for
+from claudekit.queue.runner_suspend import SuspendWatch, settle, watch_for
 
 GRACE_S = 10
 EXIT_TIMEOUT, EXIT_CANCEL, EXIT_FAULT, EXIT_LOST = 124, 143, 125, 126
@@ -94,6 +95,7 @@ class Outcome:
     suspended: bool = False
     codes: Tuple[int, ...] = ()  # raw suite pass exits; empty = nothing to account for
     flaky: Tuple[str, ...] = ()  # failed once, passed on the retry
+    slot_wait_s: int = 0  # waiting for a test slot: not suite time
 
 
 def load_job(path: Path, cfg: RunnerConfig) -> Job:
@@ -132,7 +134,7 @@ class Worker:
             out = Outcome(EXIT_FAULT)
         out = settle(out, watch.slept_s, EXIT_FAULT)
         try:
-            self._write_result(job, out, started)
+            write_result(self.d.cfg, self.d.clock, self._names(job), job, out, started)
         finally:
             if not out.lost:  # a lost lease belongs to someone else now
                 self.d.lock.release(job.batch_id, job.nonce)
@@ -178,6 +180,25 @@ class Worker:
             fault_exit=EXIT_FAULT,
             note=lambda m: d.log.write("alert", "suite_pass", job.batch_id, m))
         docs = self._docs_readers(job, env)
+        asked = d.clock()
+        stop, held = runner_slot.wait_for_slot(d.cfg.slot_dir, env)
+        waited = int((d.clock() - asked).total_seconds())  # counts a sleep too
+        watch.slept_s = 0  # a sleep while waiting did not touch the tests
+        try:
+            out = self._stop_outcome(stop, ()) or self._gated(job, watch, env, docs, held)
+        finally:
+            runner_slot.release(held)
+        out.slot_wait_s = waited
+        return out
+
+    def _gated(self, job: Job, watch: SuspendWatch, env: PassEnv,
+               docs: Tuple[List[str], Optional[List[str]]],
+               held: Optional[runner_slot.Held]) -> Outcome:
+        """Checks, suite and retry: everything that runs tests."""
+        d, log_path = self.d, env.log_path
+        spawn = runner_slot.niced(d.spawn, held)
+        test_env = {**self._env(), **runner_slot.child_env(d.cfg.slot_dir, held)}
+        env = replace(env, start=lambda argv: spawn(argv, job.worktree, test_env, log_path))
         t0 = env.clock()  # the checks and the suite share one suite_timeout_s
         pre = self._checks(job, env, t0)
         if pre is not None:
@@ -191,7 +212,7 @@ class Worker:
                 self._note(env, f"ci checks: red (exit {pre.exit}), suite skipped")
                 return Outcome(1, offsets=pre.offsets)
         out = self._suite(job, env, t0, docs, pre)
-        run = RetryRun(d, job, self._env(), watch.slept_s)
+        run = RetryRun(replace(d, spawn=spawn), job, test_env, watch.slept_s)
         stop, out = retry_once(run, out, env, t0)
         return self._stop_outcome(stop, out.offsets) or out
 
@@ -271,26 +292,3 @@ class Worker:
                 if proc.poll() is not None:
                     break
                 self.d.sleep(1)
-
-    def _write_result(self, job: Job, out: Outcome, started: datetime) -> None:
-        result_name, log_name = self._names(job)
-        run_dir = self.d.cfg.run_dir(job.batch_id)
-        untrusted = out.lost or out.infra_fault
-        failed = [] if untrusted or out.flaky else failed_tests(run_dir / log_name, out.offsets)
-        body: Dict[str, Any] = {
-            "version": 1, "batch_id": job.batch_id, "nonce": job.nonce, "sha": job.sha,
-            "kind": job.kind, "exit": out.exit, "failed_tests": failed,
-            "duration_s": int((self.d.clock() - started).total_seconds()) - out.slept_s,
-            "timed_out": out.timed_out, "cancelled": out.cancelled, "lost": out.lost}
-        body.update(fault_flags(out))
-        stopped = out.timed_out or out.cancelled or untrusted or out.suspended
-        body["failures_accounted"] = (out.exit == 1 and not stopped
-                                      and accounted(run_dir / log_name, out.offsets, out.codes))
-        if out.flaky:
-            body["flaky_tests"] = list(out.flaky)
-        if out.readers:
-            body.update(docs_readers_run=True, changed_count=len(out.changed),
-                        changed_files=list(out.changed[:50]), reader_files=list(out.readers))
-        tmp = run_dir / (result_name + ".tmp")
-        tmp.write_text(json.dumps(body, sort_keys=True), encoding="utf-8")
-        os.replace(tmp, run_dir / result_name)

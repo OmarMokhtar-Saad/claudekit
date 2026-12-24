@@ -23,7 +23,8 @@ _INT_RANGES = {
 }
 _STR_KEYS = ("repo_dir", "repo_name", "remote", "worktree_parent", "root", "python")
 _KNOWN = frozenset(_STR_KEYS) | frozenset(_INT_RANGES) | {"suite_paths", "docs_only_readers", "docs_only_trunk",
-                                                          "checks_script", "retry_failed_once"}
+                                                          "checks_script", "retry_failed_once",
+                                                          "slot_dir"}
 
 
 class ConfigError(Exception):
@@ -51,6 +52,7 @@ class RunnerConfig:
     docs_only_trunk: str = "main"
     checks_script: str = ""  # scripts/ path of the CI checks pre-pass; "" = off
     retry_failed_once: bool = True
+    slot_dir: str = ""  # folder of slot-* files; "" = off
 
     @property
     def lock_path(self) -> Path:
@@ -135,6 +137,12 @@ def _abs(text: str, key: str) -> Path:
     return path
 
 
+def _slot_dir(data: Dict[str, Any]) -> str:
+    if data.get("slot_dir", "") == "":
+        return ""
+    return str(_abs(_text(data, "slot_dir", None), "slot_dir"))
+
+
 def load(path: Optional[Path]) -> RunnerConfig:
     data = _read((path or Path(DEFAULT_CONFIG)).expanduser())
     if "repo_dir" not in data:
@@ -162,5 +170,6 @@ def load(path: Optional[Path]) -> RunnerConfig:
         docs_only_trunk=trunk,
         checks_script=_checks_script(data),
         retry_failed_once=_flag(data, "retry_failed_once", True),
+        slot_dir=_slot_dir(data),
         **_ints(data, defaults),
     )
