@@ -36,7 +36,7 @@ def test_busy_runner_cancels_batch_without_owner_label(tmp_path):
 
 
 @pytest.mark.parametrize("answers", [True, False])
-def test_start_reply_stamps_pro_reachability(tmp_path, answers):
+def test_started_batch_is_not_pro_unreachable(tmp_path, answers):
     rig = Rig(tmp_path, [ready()])
     stale = iso_utc(rig.clock.moment - timedelta(seconds=rig.cfg.heartbeat_s + 60))
     with rig.store.transaction("demo") as queue:
@@ -50,7 +50,7 @@ def test_start_reply_stamps_pro_reachability(tmp_path, answers):
     notes = rig.tick().notes
     assert ("start_unreachable" in notes) is not answers
     queue, now = rig.queue(), rig.clock.moment
-    assert queue.stats.pro_reachable_at == (iso_utc(now) if answers else stale)
+    assert queue.stats.pro_reachable_at == stale  # a start is not a heartbeat
     if answers:
         reason = alerts.reason_for(queue, queue.entries[0], now, rig.cfg.heartbeat_s)
         assert reason != "pro_unreachable"
