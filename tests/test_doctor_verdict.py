@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MAIN = ROOT / "src" / "claudekit" / "cli" / "main.py"
 sys.path.insert(0, str(ROOT / "src"))
 
+from claudekit.cli import doctor_queue  # noqa: E402
 from claudekit.cli.main import _SHELLCHECK_INSTALL, _doctor_verdict  # noqa: E402
 
 VERDICT = re.compile(r"^(PASS|WARN|FAIL) .+ — next: .+$")
@@ -62,6 +63,11 @@ def _resolve_name(name):
     tree = ast.parse(MAIN.read_text(encoding="utf-8"))
     bound = [n.value for n in ast.walk(tree) if isinstance(n, ast.Assign)
              and any(getattr(t, "id", None) == name for t in n.targets)]
+    if not bound:  # cond, detail, fix_cmd = helper(...): the helper's commands are checked below
+        bound = [n.value for n in ast.walk(tree) if isinstance(n, ast.Assign)
+                 and any(isinstance(t, ast.Tuple)
+                         and any(getattr(e, "id", None) == name for e in t.elts)
+                         for t in n.targets)]
     assert len(bound) == 1, f"fix_cmd name {name} bound {len(bound)} times"
     return bound[0]
 
@@ -79,13 +85,14 @@ def test_every_fix_cmd_is_a_runnable_command_not_prose():
         elif isinstance(value, ast.JoinedStr):
             literal = value.values[0].value
         elif (isinstance(value, ast.Call)
-              and ast.unparse(value.func) == "_SHELLCHECK_INSTALL.get"):
+              and ast.unparse(value.func) in ("_SHELLCHECK_INSTALL.get", "queue_events_check")):
             continue  # its values are checked below
         else:
             raise AssertionError(f"unrecognised fix_cmd form: {ast.dump(value)}")
         assert isinstance(literal, str) and literal.startswith(RUNNABLE), literal
     for cmd in _SHELLCHECK_INSTALL.values():
         assert cmd.startswith(RUNNABLE), cmd
+    assert doctor_queue._SCRIPT_CMD.startswith(RUNNABLE), doctor_queue._SCRIPT_CMD
 
 
 def test_conditional_and_non_command_hints_declare_no_fix_cmd():
