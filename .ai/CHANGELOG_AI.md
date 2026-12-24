@@ -1,6 +1,8 @@
 # AI Session Changelog
 
 Reverse-chronological log of AI working sessions on this repository. Append an entry per significant session: date, model, scope, changes, follow-ups. (Product changes go in `CHANGELOG.md` — this file tracks the *work sessions* themselves.)
+## 2026-12-24 -- CI look-ahead (#270) and queue upgrade
+Claude Opus 5.5, main session + plan-implementer. Plan `plan-queue-lookahead` (APPROVED 94, round 2). New `queue/lookahead.py`; `dispatch.py` narrows the pick; config keys `lookahead`, `repos.<r>.required_checks`. #270 first dropped as suite_red: one `test_dispatch_payload` timeout at Pro load ~290, not retried because the runner predated #267. Air + Pro upgraded to 687f9a7 the same day.
 ## 2026-12-23 -- queue outage pause, PR C (branch `feat/queue-outage-c`)
 Claude, main session. Plan `.claude/plans/plan-queue-outage-pause.md` Step 6: no final 6 h CI `unknown` while GitHub Actions is down; doubt holds. New `actions_health.py`, `test_ci_hold.py`, fixture `githubstatus_components.json` (trimmed real payload). Plan mutants 9-12 killed. Follow-ups: full suite on the stack tip.
 ## 2026-12-23 -- queue outage pause, PR B (branch `feat/queue-outage-b`)
