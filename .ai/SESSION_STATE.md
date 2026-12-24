@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**drill line 1 -- merge-queue drill, never merge.**
+drill line 2 -- conflicts with main on purpose.
+drill line 3 -- plan-queue-fake-pr-drill Step 3.
 **2026-12-23 -- queue outage pause, PR C (branch `feat/queue-outage-c`).**
 Plan `plan-queue-outage-pause` Step 6: CI hold (`actions_health.py`, `OracleDeps.actions_down`,
 `oracle_ci._settle`), wired in `cli/queue/dispatch.py::_oracle`. Docs in DISPATCH.md and
