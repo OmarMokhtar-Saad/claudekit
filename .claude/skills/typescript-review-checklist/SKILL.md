@@ -1,13 +1,13 @@
 ---
 name: typescript-review-checklist
-description: "Use when a diff under review contains TypeScript files — the per-language review checklist code-reviewer loads for `.ts`/`.tsx`: type safety, async/await correctness, interface design, generics and module boundaries."
+description: "Use when a diff under review contains TypeScript or JavaScript files — the per-language review checklist code-reviewer loads for `.ts`/`.tsx`/`.js`/`.jsx`: type safety, async/await correctness, interface design, generics and module boundaries."
 user-invocable: false
 allowed-tools: Read, Grep, Glob, Bash
 ---
 
 # TypeScript Review Checklist
 
-**Loaded by `code-reviewer` when the diff under review contains `.ts`, `.tsx`, `.mts`, `.cts`.**
+**Loaded by `code-reviewer` when the diff under review contains `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, `.jsx`.**
 Was the `typescript-reviewer` agent until task 008 batch 3 cluster 3; the name resolves
 here through the registry `renamedAgents` alias map, with `kind: skill` because the
 target crossed namespaces. It is a checklist, not an agent: a separate agent meant a
@@ -151,6 +151,69 @@ export * from "./auth"; // auth imports from user
 export { UserService } from "./user";
 export type { User } from "./user";
 ```
+
+## Plain JavaScript
+
+Apply to `.js`, `.mjs`, `.cjs` and `.jsx`. No compiler checks these files, so the review does.
+The async rules of dimension 2 apply unchanged.
+
+**JSDoc types** — a new exported function states its parameters and return value, and the
+types match what the body does:
+```javascript
+/**
+ * @param {string} id
+ * @returns {Promise<User|null>}
+ */
+export async function findUser(id) { ... }
+```
+
+**Swallowed promise errors:**
+```javascript
+// Bad: the failure disappears
+save(settings).catch(() => {});
+
+// Good: report it, or let the caller have it
+save(settings).catch((err) => log.error("settings not saved", err));
+```
+
+**Listeners without removal** — every `on`, `addEventListener`, `setInterval` or subscription
+needs a matching removal where its owner is closed or replaced:
+```javascript
+// Bad: one more listener on every reconnect
+client.on("data", render);
+
+// Good: the owner hands back its own cleanup
+client.on("data", render);
+return () => client.off("data", render);
+```
+
+**Read error treated as empty** — only a missing file means "no data":
+```javascript
+// Bad: a damaged or unreadable file becomes {}, and the next save overwrites it
+const data = await readJson(path).catch(() => ({}));
+
+// Good
+const data = await readJson(path).catch((err) => {
+  if (err.code === "ENOENT") return {};
+  throw err;
+});
+```
+
+## Electron
+
+Apply when the file runs in an Electron app (main, preload or renderer).
+
+- **Permission handlers** — both `setPermissionRequestHandler` and `setPermissionCheckHandler`
+  are set and deny by default. Electron grants permission requests when no handler is set.
+- **Sender check** — each `ipcMain.handle`/`ipcMain.on` handler checks `event.senderFrame`
+  against the app's own pages and validates its payload before acting.
+- **Page policy** — pages carry a Content-Security-Policy without `unsafe-eval` or remote
+  scripts; `contextIsolation` and `sandbox` stay on, `nodeIntegration` stays off; navigation
+  and new windows are limited (`will-navigate`, `setWindowOpenHandler`).
+- **Fuses** — the packaged build turns off what it does not use (`runAsNode`, the
+  `NODE_OPTIONS` variable, the inspect arguments) and loads the app only from the asar.
+- **`isPackaged` guards** — a test switch, debug port, environment override or relaxed rule
+  is unreachable when `app.isPackaged` is true.
 
 ---
 
