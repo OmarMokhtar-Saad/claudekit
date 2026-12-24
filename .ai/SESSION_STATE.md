@@ -1,6 +1,9 @@
 # Session State
 
 > Update this file at the end of every significant AI working session. It is the resume point.
+**2026-12-24 -- merge-queue research ideas all live (#263, #265-#270).**
+Last two: PR dry run (#269) and CI look-ahead (#270; plan `plan-queue-lookahead`, APPROVED 94): a PR whose required CI check is red is tested alone. Deployed 12-24 at 687f9a7 on the Air dispatcher (with `required_checks: ["ci-ok", "security-scan"]` for claudekit) and the Pro runner (adds the #267 retry); oracle restarted. Note: `sudo -u ckqueue` drops PATH, so a manual `ck queue dispatch --dry-run` needs `env PATH=/opt/homebrew/bin:/usr/bin:/bin` or it fails `gh_failed`. Nothing open.
+
 **2026-12-23 -- queue outage pause, PR C (branch `feat/queue-outage-c`).**
 Plan `plan-queue-outage-pause` Step 6: CI hold (`actions_health.py`, `OracleDeps.actions_down`,
 `oracle_ci._settle`), wired in `cli/queue/dispatch.py::_oracle`. Docs in DISPATCH.md and
