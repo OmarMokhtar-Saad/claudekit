@@ -79,5 +79,6 @@ def run_pull(args: Any) -> int:
 
 def run(args: Any) -> int:
     """Entry for the lazy dispatch: ``args.queue_cmd`` is mirror-serve, mirror-key or mirror-pull."""
-    handlers = {"mirror-serve": run_serve, "mirror-key": run_key, "mirror-pull": run_pull}
+    handlers: dict[str, Callable[[Any], int]] = {
+        "mirror-serve": run_serve, "mirror-key": run_key, "mirror-pull": run_pull}
     return handlers[args.queue_cmd](args)
