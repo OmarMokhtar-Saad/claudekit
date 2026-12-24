@@ -7,7 +7,7 @@ from typing import Callable, Collection, List, Optional, Sequence, Tuple
 from claudekit.queue import runner_args
 from claudekit.queue.checks import append_event, iso_utc
 from claudekit.queue.eta import order_waiting
-from claudekit.queue.schema_types import Batch, Entry, Queue
+from claudekit.queue.schema_types import TERMINAL, Batch, Entry, Queue
 
 LOST_CAP = 3
 NEEDS_OWNER = "needs-owner"
@@ -35,6 +35,19 @@ def members_of(queue: Queue, batch: Batch) -> List[Entry]:
     prs = [m["pr"] for m in batch.members]
     by_pr = {e.pr: e for e in queue.entries}
     return [by_pr[p] for p in prs if p in by_pr]
+
+
+def is_live(entry: Entry, batch: Batch) -> bool:
+    """Still owned by this batch: same batch id and not in a terminal state."""
+    return entry.batch_id == batch.id and entry.state not in TERMINAL
+
+
+def live_members(queue: Queue, batch: Batch) -> List[Entry]:
+    return [e for e in members_of(queue, batch) if is_live(e, batch)]
+
+
+def has_gone_member(queue: Queue, batch: Batch) -> bool:
+    return len(live_members(queue, batch)) != len(batch.members)
 
 
 def _waiting(queue: Queue, excluded: Collection[int]) -> List[Entry]:
@@ -98,7 +111,7 @@ def _free(entry: Entry) -> None:
 
 def apply_started(queue: Queue, batch: Batch, now: datetime) -> None:
     batch.state = "testing"
-    for entry in members_of(queue, batch):
+    for entry in live_members(queue, batch):
         append_event(queue, entry, "testing", f"suite started in {batch.id}", now)
 
 
@@ -114,11 +127,14 @@ def apply_green(queue: Queue, batch: Batch, now: datetime, extra: str = "",
                 waived: Sequence[str] = ()) -> None:
     batch.state, batch.finished_at = "would_land", iso_utc(now)
     batch.waived = list(waived)
-    for entry in members_of(queue, batch):
+    for entry in live_members(queue, batch):
         append_event(queue, entry, "ready", f"would land (dry){extra}", now)
 
 
 def apply_red(queue: Queue, batch: Batch, failed_tests: Sequence[str], now: datetime) -> None:
+    if has_gone_member(queue, batch):  # the red code will not land, so it proves nothing
+        apply_stale(queue, batch, now, "batch red with a gone member; rebuilt without it")
+        return
     members = members_of(queue, batch)
     clean = [t for t in failed_tests if runner_args.is_test_id(t)]
     if len(members) > 1:
@@ -137,7 +153,7 @@ def apply_red(queue: Queue, batch: Batch, failed_tests: Sequence[str], now: date
 
 def _cancel(queue: Queue, batch: Batch, now: datetime) -> List[Entry]:
     batch.state, batch.finished_at = "cancelled", iso_utc(now)
-    members = members_of(queue, batch)
+    members = live_members(queue, batch)
     for entry in members:
         _free(entry)
     return members
@@ -167,8 +183,14 @@ def apply_stale(queue: Queue, batch: Batch, now: datetime, note: str) -> None:
 
 
 def apply_landed(queue: Queue, batch: Batch, sha: str, now: datetime) -> None:
+    """The staging sha is on main. The only writer allowed to touch a non-live entry: a member
+    removed or cancelled with the same head is on main all the same (crash recovery). Merged ones
+    get no second event; a re-enqueued new head is not on main."""
     batch.state = "landed"
+    heads = {m["pr"]: m["head_sha"] for m in batch.members}
     for entry in members_of(queue, batch):
+        if entry.state == "merged" or entry.head_sha != heads[entry.pr]:
+            continue
         append_event(queue, entry, "merged", f"landed {sha[:7]} on main", now)
         entry.merged_at = iso_utc(now)
         entry.batch_id = None

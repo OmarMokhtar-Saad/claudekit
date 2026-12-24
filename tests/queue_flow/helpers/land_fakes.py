@@ -7,13 +7,21 @@ from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
 from claudekit.queue.app_token import TokenError
+from claudekit.queue.dispatch import Deps, Dispatcher
 from claudekit.queue.dispatch_config import RepoCfg
+from claudekit.queue.inbox import Inbox
 from claudekit.queue.land import LandDeps, Lander
 from claudekit.queue.oracle_store import Journal, OracleStore
 from claudekit.queue.oracle_types import OracleEntry
 from claudekit.queue.runner_git import ExecResult
 from claudekit.queue.schema_types import Batch
-from tests.queue_flow.helpers.dispatch_fakes import FakeForge, facts
+from tests.queue_flow.helpers.dispatch_fakes import (
+    FakeForge,
+    FakeProPort,
+    FakeStagingGit,
+    facts,
+    make_cfg,
+)
 from tests.queue_flow.helpers.fakes import NOW, FixedClock, make_entry, seed_queue
 
 REPO = "claudekit"
@@ -145,3 +153,19 @@ def land_rig(tmp_path: Path, batches: int = 1, slug: str = f"o/{REPO}", repo: st
     lander = Lander(LandDeps(store, journal, forge, lambda r: git, tokens, clock, audit))
     return LandRig(lander, store, journal, forge, git, tokens, RepoCfg(slug, tmp_path / "clone"),
                    audit, repo)
+
+
+def land_dispatcher(tmp_path: Path, rig: LandRig, land: int, lander: Any,
+                    git: Optional[FakeStagingGit] = None) -> Dispatcher:
+    """A Dispatcher over the rig's store; ``git`` is shared by every call when given."""
+    cfg = make_cfg(tmp_path, repos={REPO: RepoCfg(f"o/{REPO}", tmp_path / "clone")}, land=land)
+    clock = rig.lander.d.clock
+    counter = iter(range(1, 10_000))
+
+    def uuid() -> str:
+        return f"{next(counter):x}".ljust(32, "0")
+
+    inbox = Inbox(tmp_path / "inbox", clock, uuid)
+    deps = Deps(cfg, rig.store, inbox, rig.forge, lambda repo: git or FakeStagingGit(),
+                FakeProPort(), clock, uuid, lander=lander)
+    return Dispatcher(deps)
