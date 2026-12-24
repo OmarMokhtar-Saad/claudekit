@@ -9,6 +9,7 @@ from typing import Callable, List, Mapping, Optional, Tuple
 
 from claudekit.queue import receipt, workid
 from claudekit.queue.config import Config
+from claudekit.queue.docs_glob import DocsDiff
 from claudekit.queue.sessions import SESSION_ID_RE, SessionStore, default_root
 from claudekit.queue.ship_vcs import PrInfo, Vcs, VcsError
 from claudekit.queue.transport import (
@@ -77,13 +78,22 @@ def _work_id(opts: ShipOptions, deps: ShipDeps, repo: str, branch: str) -> str:
                           deps.clock(), deps.rand)[0]
 
 
-def _receipt_check(vcs: Vcs, head: str) -> None:
+def _docs_changed(vcs: Vcs, trunk: str) -> Optional[DocsDiff]:
+    try:
+        return vcs.docs_diff(f"origin/{trunk}")
+    except VcsError:
+        return None  # judge refuses scope none without a diff
+
+
+def _receipt_check(vcs: Vcs, head: str, trunk: str) -> None:
     common = vcs.common_dir()
     try:
         newest = receipt.newest_other(common, head)
     except FileNotFoundError:
         newest = None
-    verdict = receipt.judge(receipt.load(common, head), head, newest)
+    rec = receipt.load(common, head)
+    changed = _docs_changed(vcs, trunk) if rec is not None and rec.scope == "none" else None
+    verdict = receipt.judge(rec, head, newest, changed=changed)
     if not verdict.ok:
         raise ShipRefused(f"{verdict.reason}; run `ck receipt` first")
 
@@ -117,7 +127,7 @@ def _checks(vcs: Vcs, cfg: Config, deps: ShipDeps, head: str,
         raise ShipRefused(f"{branch} is the trunk; ship a feature branch")
     if vcs.dirty():
         raise ShipRefused("working tree has uncommitted changes")
-    _receipt_check(vcs, head)
+    _receipt_check(vcs, head, cfg.trunk[repo])
     return repo, transport, _pick_pr(vcs, branch)
 
 

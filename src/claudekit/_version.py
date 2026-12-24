@@ -51,7 +51,9 @@ is scanned line-wise with the same anchoring `install.sh` uses (an unanchored
 above it -- the silent-wrong-value shape this module removes).
 """
 
+import json
 import re
+import subprocess
 from importlib import metadata
 from pathlib import Path
 from typing import Optional
@@ -72,6 +74,9 @@ DIST_NAME = "claudekit-agents"
 
 #: Fallback when neither a source tree nor installed metadata can answer.
 UNKNOWN = "unknown"
+
+#: `ck --version` is not worth waiting longer than this for git.
+GIT_TIMEOUT_SECONDS = 2
 
 
 def _project_field(text: str, key: str) -> Optional[str]:
@@ -130,3 +135,48 @@ def resolve_version() -> str:
         return metadata.version(DIST_NAME)
     except metadata.PackageNotFoundError:
         return UNKNOWN
+
+
+def _checkout_sha() -> Optional[str]:
+    """Short HEAD sha of this source checkout, or None.
+
+    Guarded by `source_version()`: a wheel inside another repo's `.venv` must
+    never ask git, or it would report that repo's commit.
+    """
+    if source_version() is None:
+        return None
+    root = Path(__file__).resolve().parents[2]
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, check=True, timeout=GIT_TIMEOUT_SECONDS)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return proc.stdout.strip() or None
+
+
+def _installed_sha() -> Optional[str]:
+    """Short sha recorded by the installer (PEP 610 `direct_url.json`), or None.
+
+    A VCS install carries `vcs_info.commit_id`; an install from a `git archive`
+    tree carries it only as a `src-<40 hex>` directory name in the url.
+    """
+    try:
+        raw = metadata.distribution(DIST_NAME).read_text("direct_url.json")
+        data = json.loads(raw or "{}")
+        sha = data.get("vcs_info", {}).get("commit_id")
+        url = data.get("url", "")
+        if not sha and url.startswith("file://"):
+            found = re.search(r"/src-([0-9a-f]{40})(?:/|$)", url)
+            sha = found.group(1) if found else None
+        return sha[:7] if sha else None
+    except (metadata.PackageNotFoundError, OSError, ValueError,
+            AttributeError, TypeError):
+        return None
+
+
+def version_with_sha() -> str:
+    """`resolve_version()` plus ` (<short sha>)` when one is known."""
+    sha = _checkout_sha() or _installed_sha()
+    version = resolve_version()
+    return "%s (%s)" % (version, sha) if sha else version

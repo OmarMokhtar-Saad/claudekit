@@ -10,8 +10,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, Sequence
 
-from claudekit.queue import config, receipt
+from claudekit.queue import config, receipt, workid
 from claudekit.queue import ship as shipper
+from claudekit.queue.docs_glob import DocsDiff
 from claudekit.queue.inbox import MAX_BYTES, Inbox
 from claudekit.queue.runner_git import ExecResult
 from claudekit.queue.ship_vcs import Vcs, VcsError
@@ -47,16 +48,33 @@ def _config(args) -> config.Config:
     return config.load(Path(args.config) if getattr(args, "config", None) else None)
 
 
+def _docs_changed(args, vcs: Vcs) -> Optional[DocsDiff]:
+    """The diff from the configured trunk; None (which `judge` refuses) when it cannot be read."""
+    try:
+        cfg = _config(args)
+        repo = workid.repo_name(vcs.cwd, lambda _cwd: vcs.origin_url())
+        if repo is None or repo not in cfg.trunk:
+            return None
+        return vcs.docs_diff(f"origin/{cfg.trunk[repo]}")
+    except (config.ConfigError, VcsError):
+        return None
+
+
+def _check_receipt(args, vcs: Vcs) -> int:
+    head = vcs.head_sha()
+    common = vcs.common_dir()
+    rec = receipt.load(common, head)
+    changed = _docs_changed(args, vcs) if rec is not None and rec.scope == "none" else None
+    verdict = receipt.judge(rec, head, receipt.newest_other(common, head), changed=changed)
+    print(verdict.reason)
+    return 0 if verdict.ok else 1
+
+
 def run_receipt_cmd(args) -> int:
     vcs = Vcs(real_run, Path.cwd())
     try:
         if args.check:
-            head = vcs.head_sha()
-            common = vcs.common_dir()
-            verdict = receipt.judge(receipt.load(common, head), head,
-                                    receipt.newest_other(common, head))
-            print(verdict.reason)
-            return 0 if verdict.ok else 1
+            return _check_receipt(args, vcs)
         rec = receipt.run_receipt(vcs, real_run, _now, args.scope, args.cmd or "", args.timeout)
     except (ValueError, VcsError) as exc:
         print(f"receipt: {exc}", file=sys.stderr)

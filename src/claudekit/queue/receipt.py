@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Callable, Optional, Tuple
 
 from claudekit.queue import checks
+from claudekit.queue.docs_glob import DocsDiff
 from claudekit.queue.ship_vcs import Vcs
 from claudekit.queue.transport import Run
 
@@ -128,7 +129,19 @@ def newest_other(common_dir: Path, head: str) -> Optional[str]:
     return best[1] if best else None
 
 
-def judge(rec: Optional[Receipt], head: str, newest: Optional[str]) -> Verdict:
+def _judge_docs_only(changed: Optional[DocsDiff]) -> Verdict:
+    """Scope `none` ran no tests, so it passes only on a known, non-empty, docs-only diff."""
+    if changed is None:
+        return Verdict(False, "scope none: cannot list changed files")
+    if changed.empty:
+        return Verdict(False, "scope none: empty diff")
+    if changed.first_non_docs:
+        return Verdict(False, f"scope none needs a docs-only diff ({changed.first_non_docs})")
+    return Verdict(True, "ok")
+
+
+def judge(rec: Optional[Receipt], head: str, newest: Optional[str], *,
+          changed: Optional[DocsDiff] = None) -> Verdict:
     if rec is None:
         reason = f"no receipt for {head[:7]}"
         if newest:
@@ -140,4 +153,6 @@ def judge(rec: Optional[Receipt], head: str, newest: Optional[str]) -> Verdict:
         return Verdict(False, f"test command failed (exit {rec.exit})")
     if rec.scope in ("affected", "full") and rec.tests_ran <= 0:
         return Verdict(False, "no tests ran")
+    if rec.scope == "none":
+        return _judge_docs_only(changed)
     return Verdict(True, "ok")

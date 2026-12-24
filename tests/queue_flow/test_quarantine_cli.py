@@ -87,5 +87,5 @@ def test_queue_show_carries_the_waiver_note(tmp_path):
     pr = rig.queue().entries[0].pr
     out = run_ck(tmp_path, "show", str(pr), "--root", str(rig.cfg.state_dir), "--repo", "demo")
     assert out.returncode == 0, out.stderr
-    assert f"would land (dry); waived (quarantine list): {GOOD}" in out.stdout
+    assert f"would land; waived (quarantine list): {GOOD}" in out.stdout
     assert "evil" not in out.stdout

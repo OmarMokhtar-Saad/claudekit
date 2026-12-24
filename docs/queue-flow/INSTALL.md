@@ -319,15 +319,19 @@ owner-user ck at `~/.local/ck-queue/venv/bin/ck`, pinned ea6395d.
 
 ### A8. Upgrade the dispatcher
 
-Upgrade the Air first, then the Pro (step 5). Placeholders are replaced locally, as above.
+Upgrade the Air first, then the Pro (step 6). Placeholders are replaced locally, as above.
 
 1. Stop the dispatcher (A4): `sudo launchctl bootout system/com.claudekit.queue-dispatch`.
 2. Reinstall `ck` as `<queue-user>` at the new version (A1 step 5):
-   `pipx install --force claudekit-agents==<version>`. For an unreleased merge SHA, pass the path
-   of a `git archive` tree of that SHA instead of `claudekit-agents==<version>`.
-3. Check with `ck queue dispatch --dry-run --root <state-dir>`.
-4. Bootstrap the dispatcher again (A4).
-5. Owner step, needs a terminal:
+   `pipx install --force claudekit-agents==<version>`. For an unreleased merge SHA, instead of
+   `claudekit-agents==<version>` pass a `git archive` tree of that SHA unpacked into a directory
+   named `src-<40-hex SHA>`, or `git+file://<repo>@<SHA>`. A plain checkout path is not allowed:
+   pipx then records no sha.
+3. For an unreleased SHA, `ck --version` must show that sha (its first 7 characters), as `<queue-user>` and
+   also for the owner-user `ck` (A7).
+4. Check with `ck queue dispatch --dry-run --root <state-dir>`.
+5. Bootstrap the dispatcher again (A4).
+6. Owner step, needs a terminal:
    `sudo -u <queue-user> __CK_PATH__ queue oracle restart --yes --repo <repo> --config __CONFIG__`
 
 ### Air rollback

@@ -11,11 +11,13 @@ from typing import Optional
 import pytest
 
 from claudekit.queue import receipt
+from claudekit.queue.docs_glob import DocsDiff
 from claudekit.queue.ship_vcs import PrInfo, Vcs, VcsError, parse_pr
 from tests.queue_flow.helpers.fakes import SHA2
 from tests.queue_flow.helpers.ship_fakes import NOW, SHA, FakeRun, FixedClock, fail, ok
 
 BLOB = "c" * 40
+DOCS_ONLY = DocsDiff(False, None)
 
 
 class StepClock:
@@ -110,12 +112,12 @@ def test_scope_none_runs_nothing(tmp_path):
     rec = receipt.run_receipt(vcs, run, FixedClock(), "none", "", 60.0)
     assert (rec.exit, rec.tests_ran, rec.scope) == (0, 0, "none")
     assert receipt.load(common, SHA) is not None
-    assert receipt.judge(rec, SHA, None).ok
+    assert receipt.judge(rec, SHA, None, changed=DOCS_ONLY).ok
 
 
 def test_judge_table(tmp_path):
     assert receipt.judge(good(), SHA, None).ok
-    assert receipt.judge(good(scope="none", tests_ran=0), SHA, None).ok
+    assert receipt.judge(good(scope="none", tests_ran=0), SHA, None, changed=DOCS_ONLY).ok
     assert receipt.judge(None, SHA, None).reason == "no receipt for aaaaaaa"
     stale = receipt.judge(None, SHA, SHA2).reason
     assert "newest receipt is for bbbbbbb" in stale and "stale" in stale

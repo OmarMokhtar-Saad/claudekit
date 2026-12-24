@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import sys
 from datetime import datetime, timezone
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from claudekit.queue.alerts import outage_state
 from claudekit.queue.batch import parse_iso
@@ -20,9 +20,25 @@ def _repos(store: Store, args) -> List[str]:
     return [args.repo] if args.repo else store.repos()
 
 
-def _line(repo: str, entry: Entry) -> str:
+def _line(repo: str, entry: Entry, state: str = "") -> str:
     title = clean_text(entry.title, 200)
-    return f"{repo} #{entry.pr} {entry.state} {title}"
+    return f"{repo} #{entry.pr} {state or entry.state} {title}"
+
+
+def _landing(queue: Queue) -> Dict[str, str]:
+    """Batch id to batch state."""
+    return {batch.id: batch.state for batch in queue.batches}
+
+
+def _row(repo: str, entry: Entry, about_to_land: bool) -> dict:
+    row = {
+        "repo": repo, "pr": entry.pr, "state": entry.state,
+        "title": clean_text(entry.title, 200), "head_sha": entry.head_sha,
+        "position": entry.position, "eta_s": entry.eta_s,
+    }
+    if about_to_land:
+        row["would_land"] = True
+    return row
 
 
 def _pause_lines(repo: str, queue: Queue, now: datetime) -> List[str]:
@@ -54,14 +70,12 @@ def status(store: Store, args, is_mirror: bool, now: Optional[datetime] = None) 
         queue = store.load(repo)
         held.extend(_pause_lines(repo, queue, now))
         mirror_at = queue.stats.mirror_at or mirror_at
+        landing = _landing(queue)
         open_entries = [e for e in queue.entries if e.state not in TERMINAL]
         for entry in sorted(open_entries, key=lambda e: e.enqueued_at):
-            lines.append(_line(repo, entry))
-            rows.append({
-                "repo": repo, "pr": entry.pr, "state": entry.state,
-                "title": clean_text(entry.title, 200), "head_sha": entry.head_sha,
-                "position": entry.position, "eta_s": entry.eta_s,
-            })
+            about_to_land = landing.get(entry.batch_id or "") == "would_land"
+            lines.append(_line(repo, entry, "would_land" if about_to_land else ""))
+            rows.append(_row(repo, entry, about_to_land))
     if args.json:
         print(json.dumps(rows, indent=2))
         return 0

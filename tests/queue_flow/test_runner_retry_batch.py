@@ -8,7 +8,7 @@ import pytest
 
 from claudekit.cli.queue.runner import real_exec
 from claudekit.queue.runner_config import ConfigError
-from claudekit.queue.runner_retry import RetryRun, changed_in_batch
+from claudekit.queue.runner_retry import RetryRun, _with_conftests, changed_in_batch
 from queue_flow.helpers.gitfix import GitFix
 from queue_flow.helpers.retry_rig import HookExec, retries, retry_rig, run_retry
 from queue_flow.helpers.runner_fakes import SHA, make_runner
@@ -31,7 +31,28 @@ def test_c1_changed_test_file_is_not_retried(tmp_path):
     assert run_retry(rig, job)["exit"] == 1
     assert len(retries(rig)) == 0
     [diff] = [c for c in rig.exec.calls if "diff" in c]
-    assert diff[-2:] == ["--", ":(literal)tests/test_a.py"]
+    assert diff[-4:] == ["--", ":(literal)conftest.py", ":(literal)tests/conftest.py",
+                         ":(literal)tests/test_a.py"]
+
+
+@pytest.mark.parametrize("change", ["edit", "delete"])
+def test_c0_real_git_conftest_change_counts(tmp_path, change):
+    fix = GitFix(tmp_path)
+    fix.advance_trunk({"tests/conftest.py": "a\n", "tests/test_a.py": "a\n"})
+    fix.git("checkout", "-q", "--detach", cwd=fix.clone)
+    if change == "delete":
+        (fix.clone / "tests/conftest.py").unlink()
+    sha = fix.commit({"tests/conftest.py": "edited\n"} if change == "edit" else {})
+    rig = make_runner(tmp_path, repo_dir=str(fix.clone))
+    deps = replace(rig.work_deps(), exec=real_exec)
+    run = RetryRun(deps, SimpleNamespace(worktree=fix.clone, sha=sha), {}, 0)
+    assert changed_in_batch(run, ["tests/test_a.py"]) is True
+
+
+def test_with_conftests_covers_every_ancestor_once():
+    assert _with_conftests(["tests/a/test_x.py", "tests/test_y.py"]) == [
+        "conftest.py", "tests/a/conftest.py", "tests/a/test_x.py", "tests/conftest.py",
+        "tests/test_y.py"]
 
 
 @pytest.mark.parametrize("step", ["fetch", "merge-base", "diff"])
