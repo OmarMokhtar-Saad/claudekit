@@ -108,3 +108,19 @@ def reflection_env(tmp_path):
 # the lifecycle fixture shared by tests/test_worktree_*.py
 from _tests_pin import pin_tests_package  # noqa: E402
 from _worktree_fixtures import wt_env  # noqa: E402,F401
+
+
+# --- merge-queue drill (plan-queue-fake-pr-drill Step 4): never merge ---
+import tempfile  # noqa: E402
+
+HARD = "tests/test_queue_agent_ship_docs.py::test_ship_command_routes_queued_repos_through_ck_ship"
+FLAKY = "tests/test_queue_agent_ship_docs.py::test_claude_md_states_the_merge_rule"
+_MARK = Path(tempfile.gettempdir()) / "ck-drill-flaky-202612240634"
+
+
+def pytest_runtest_call(item):
+    if item.nodeid == HARD:
+        raise AssertionError("drill: never land")
+    if item.nodeid == FLAKY and not _MARK.exists():
+        _MARK.touch()
+        raise AssertionError("drill: flaky once")
