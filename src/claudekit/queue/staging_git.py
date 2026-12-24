@@ -94,6 +94,18 @@ class GitStaging:
         self._run(["git", "merge", "--abort"], tree, TIMEOUT_S, self._env, None)
         return False
 
+    def merge_check(self, base: str, head: str) -> Optional[bool]:
+        """``merge-tree`` in memory. git also exits 1 on a bad object, so a proven
+        conflict is exit 1 *with* the merged tree id on stdout."""
+        if not (runner_args.is_sha(base) and runner_args.is_sha(head)):
+            return None
+        res = self._run(["git", "merge-tree", "--write-tree", "--no-messages", base, head],
+                        self.clone, TIMEOUT_S, self._env, None)
+        if res.returncode == 0:
+            return True
+        conflict = res.returncode == 1 and runner_args.is_sha(res.stdout.partition("\n")[0])
+        return False if conflict else None
+
     def tree_head(self, tree: Path) -> str:
         return self._git(["rev-parse", "HEAD"], tree, "rev_parse").strip()
 

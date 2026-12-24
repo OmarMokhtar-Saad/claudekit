@@ -125,3 +125,6 @@ def test_queue_command_file_is_the_documented_shape():
     risky = [ln for ln in text.splitlines()
              if "ck queue approve" in ln and "Do NOT" not in ln]
     assert risky == []
+    assert ("Do NOT run `ck queue approve|drop|pause|resume` and do not write any file under the "
+            "queue inbox") in text
+    assert "NOT recorded: the queue-events hook is not wired in this project." in text

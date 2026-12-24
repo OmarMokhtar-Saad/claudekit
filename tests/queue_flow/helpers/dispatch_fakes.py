@@ -79,6 +79,12 @@ class FakeStagingGit:
         self.conflict_shas: set = set()
         self.calls: List[str] = []
         self.on_call: Optional[Any] = None
+        self.merge_results: Dict[str, Optional[bool]] = {}  # head sha -> probe answer
+        self.merge_checks: List[Tuple[str, str]] = []
+
+    def merge_check(self, base: str, head: str) -> Optional[bool]:
+        self.merge_checks.append((base, head))
+        return self.merge_results.get(head, True)
 
     def _rec(self, name: str) -> None:
         self.calls.append(name)

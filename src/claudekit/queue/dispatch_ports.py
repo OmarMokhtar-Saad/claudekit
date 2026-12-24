@@ -103,6 +103,9 @@ class StagingGit(Protocol):
 
     def diff(self, base: str, head: str) -> DiffInfo: ...
 
+    def merge_check(self, base: str, head: str) -> Optional[bool]:
+        """Test-merge: True clean, False proven conflict, None unknown. Never raises."""
+
     def open_tree(self, batch_id: str, base: str) -> Path: ...
 
     def merge(self, tree: Path, sha: str) -> bool:

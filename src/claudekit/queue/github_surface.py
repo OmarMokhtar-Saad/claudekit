@@ -14,17 +14,17 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from claudekit.queue import batch as bt
 from claudekit.queue import comment_commands
+from claudekit.queue import eligibility as el
 from claudekit.queue.batch import NEEDS_OWNER
 from claudekit.queue.dispatch_ports import ForgeError, RunEnv
 from claudekit.queue.forge_gh import TIMEOUT_S
-from claudekit.queue.gh_comment import MARKER, comment_body
-from claudekit.queue.gh_marker import find_marker
+from claudekit.queue.gh_comment import MARKER  # noqa: F401 (re-exported)
+from claudekit.queue.github_comment_sync import GONE, CommentSync, waived_merged
 from claudekit.queue.schema_types import Batch, Entry, Queue
 
 CONTEXT = "ck-queue"
 DESC_CAP = 140
-_GONE = ("merged", "cancelled", "removed")
-_DONE = _GONE + ("failed",)
+_DONE = GONE + ("failed",)
 GONE_TRIES = 3  # a merged PR's waived-list comment is retried this often, then dropped
 
 
@@ -58,18 +58,16 @@ def _batch_of(queue: Queue, entry: Entry) -> Optional[Batch]:
                  if any(m["pr"] == entry.pr for m in b.members)), None)
 
 
-def _waived_merged(entry: Entry, batch: Optional[Batch]) -> bool:
-    """A landed PR whose comment may still owe the waived or flaky list (digest stops repeats)."""
-    return entry.state == "merged" and batch is not None and bool(batch.waived or batch.flaky)
-
-
 def desired_status(entry: Entry, batch: Optional[Batch]) -> Optional[Tuple[str, str]]:
     """(state, description) of the ck-queue status for this entry, None when it needs none."""
     if entry.state == "failed":
         test = entry.failed_tests[0] if entry.failed_tests else entry.failure_reason or "unknown"
         return "failure", f"failed: {test}"[:DESC_CAP]
-    if entry.state in _GONE:
+    if entry.state in GONE:
         return None
+    code = el.reason_code(entry.failure_reason or "")
+    if entry.state == "queued" and code in el.HEAVY_REASONS:
+        return "pending", f"held: {code}"
     if entry.batch_id and batch is not None:
         if batch.state in ("would_land", "green", "landed"):
             flaky = f", {len(batch.flaky)} flaky" if batch.flaky else ""
@@ -84,7 +82,7 @@ class GithubSurface:
                  drop: Optional[Callable[[dict], Any]] = None, status_url: str = "") -> None:
         self.api, self.state_dir, self.owners = api, Path(state_dir), tuple(owners)
         self.drop, self.status_url = drop, status_url
-        self._bot = ""  # the bot login, cached in the state file (marker-comment author check)
+        self.comments = CommentSync(api)
 
     # state file: {"bot_login": str, "prs": {"<pr>": {...}}}
     def _load(self, repo: str) -> Dict[str, Any]:
@@ -108,7 +106,7 @@ class GithubSurface:
              log: Callable[[str], None]) -> None:
         """Poll comment commands, then sync status, label and comment. Never raises on GitHub."""
         data = self._load(repo)
-        self._bot = str(data.get("bot_login") or "")
+        self.comments.bot = str(data.get("bot_login") or "")
         try:
             self._each_pr(repo, slug, queue, now, log, data)
         finally:  # a later PR's exception must not lose a cursor already moved past a dropped grant
@@ -118,8 +116,8 @@ class GithubSurface:
                  log: Callable[[str], None], data: Dict[str, Any]) -> None:
         for entry in queue.entries:
             known = data["prs"].get(str(entry.pr), {})
-            if (entry.state in _GONE and not known.get("label")
-                    and (not _waived_merged(entry, _batch_of(queue, entry))
+            if (entry.state in GONE and not known.get("label")
+                    and (not waived_merged(entry, _batch_of(queue, entry))
                          or known.get("gone_tries", 0) >= GONE_TRIES)):
                 continue
             st = data["prs"].setdefault(str(entry.pr), {})
@@ -130,8 +128,8 @@ class GithubSurface:
                 return
 
     def _persist(self, repo: str, data: Dict[str, Any], log: Callable[[str], None]) -> None:
-        if self._bot:
-            data["bot_login"] = self._bot
+        if self.comments.bot:
+            data["bot_login"] = self.comments.bot
         try:
             self._save(repo, data)
         except OSError as exc:
@@ -171,12 +169,13 @@ class GithubSurface:
         batch = _batch_of(queue, entry)
         for name, step in (("status", lambda: self._status(slug, entry, batch, st)),
                            ("label", lambda: self._label(slug, entry, st)),
-                           ("comment", lambda: self._comment(slug, entry, batch, st, now))):
+                           ("comment", lambda: self.comments.sync(
+                               slug, entry.pr, entry, batch, st, now, queue.trunk))):
             try:
                 step()
             except ForgeError as exc:
                 log(f"github {name} #{entry.pr}: {exc.reason}; retry next dispatch")
-                if name == "comment" and entry.state in _GONE:
+                if name == "comment" and entry.state in GONE:
                     # a landed PR's waived list must not block live PRs or retry forever
                     st["gone_tries"] = st.get("gone_tries", 0) + 1
                 elif exc.reason != "gh_404":
@@ -196,7 +195,7 @@ class GithubSurface:
         st["status"] = key
 
     def _label(self, slug: str, entry: Entry, st: Dict[str, Any]) -> None:
-        want = NEEDS_OWNER in entry.labels and entry.state not in _DONE
+        want = NEEDS_OWNER in entry.labels and entry.state not in GONE
         if want == bool(st.get("label")):
             return
         issue = f"repos/{slug}/issues/{entry.pr}/labels"
@@ -224,60 +223,3 @@ class GithubSurface:
         if not self.api.dry_run:
             self.state_dir.mkdir(parents=True, exist_ok=True)
             marker.write_text("1", encoding="utf-8")
-
-    def _comment(self, slug: str, entry: Entry, batch: Optional[Batch], st: Dict[str, Any],
-                 now: datetime) -> None:
-        if batch is None or (entry.state in _GONE and not _waived_merged(entry, batch)):
-            return
-        body, digest = comment_body(entry, batch, now)
-        if st.get("comment_digest") == digest:
-            return
-        cid = st.get("comment_id") or self._find_comment(slug, entry.pr)
-        if cid and self._patch(slug, cid, body):
-            st["comment_id"] = cid
-        else:
-            out = self.api.call(["api", "-X", "POST", f"repos/{slug}/issues/{entry.pr}/comments",
-                                 "-f", f"body={body}"])
-            made = _first_dict(out).get("id")
-            st["comment_id"] = made if isinstance(made, int) else None
-            self._learn_bot(_first_dict(out))
-        st["comment_digest"] = digest
-
-    def _patch(self, slug: str, cid: int, body: str) -> bool:
-        """Edit the comment in place; False when it is gone (404), so the caller recreates it."""
-        try:
-            self.api.call(["api", "-X", "PATCH", f"repos/{slug}/issues/comments/{cid}",
-                           "-f", f"body={body}"])
-        except ForgeError as exc:
-            if exc.reason != "gh_404":
-                raise
-            return False
-        return True
-
-    def _learn_bot(self, created: Dict[str, Any]) -> None:
-        """Our own POST response names the bot: free, no extra gh call."""
-        user = created.get("user")
-        login = user.get("login") if isinstance(user, dict) else None
-        if not self._bot and isinstance(login, str):
-            self._bot = login
-
-    def _bot_login(self) -> str:
-        """The authenticated login, fetched only when a marker comment is searched (then cached)."""
-        if not self._bot:
-            try:
-                login = _first_dict(self.api.call(["api", "user"], read=True)).get("login")
-            except ForgeError:
-                return ""  # an App token has no /user: adopt nothing, post a fresh comment
-            self._bot = login if isinstance(login, str) else ""
-        return self._bot
-
-    def _find_comment(self, slug: str, pr: int) -> Optional[int]:
-        return find_marker(self.api, slug, pr, MARKER, self._bot_login())
-
-
-def _first_dict(text: str) -> Dict[str, Any]:
-    try:
-        value = json.loads(text) if text.strip() else {}
-    except ValueError:
-        return {}
-    return value if isinstance(value, dict) else {}
