@@ -35,6 +35,7 @@ from claudekit.queue.dispatch_stats import load_times, record_time, refresh
 from claudekit.queue.github_surface import GithubSurface
 from claudekit.queue.handlers import HANDLERS
 from claudekit.queue.inbox import Inbox
+from claudekit.queue.lookahead import Lookahead, narrow
 from claudekit.queue.pro_client import ProUnreachable
 from claudekit.queue.reaper import ReaperGit
 from claudekit.queue.schema_types import Entry, Queue
@@ -59,6 +60,7 @@ class Deps:
     handlers: Mapping[str, Callable[..., Any]] = field(default_factory=lambda: HANDLERS)
     github: Optional[GithubSurface] = None  # None = no GitHub status, label or comment
     dry_run: Optional[OraclePort] = None  # None = no PR dry run
+    lookahead: Optional[Lookahead] = None  # None = no CI look-ahead
 
 
 @dataclass
@@ -171,6 +173,8 @@ class Dispatcher:
         if not pro_answers(self.d.pro, batch_id):
             report.notes.append("pro_unreachable")
             return
+        pick = narrow(self.d.lookahead, self.d.cfg.repos[repo], picked, report.notes.append)
+        picked = pick.members
         git = self.d.git_for(repo)
         base = git.fetch_trunk(snap.trunk)
         res = staging.build(git, snap.trunk,
@@ -186,6 +190,7 @@ class Dispatcher:
                 return
             bt.new_batch(queue, [live[e.pr] for e in members], base, res.staging_sha, batch_id,
                          nonce, "", now)
+            pick.annotate(queue, live, _note, now)
         self._start(repo, batch_id, res.staging_sha, nonce, report)
 
     def _start(self, repo: str, batch_id: str, sha: str, nonce: str, report: TickReport) -> None:
