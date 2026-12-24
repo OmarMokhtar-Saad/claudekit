@@ -81,14 +81,15 @@ class Lander:
             report.notes.append("land_log_failed")
 
     def _push(self, repo: str, slug: str, batch: Batch, git: Any, report: Any) -> bool:
-        queue = self.d.store.load(repo)
-        again = batch_mod.find_batch(queue, batch.id)
-        if queue.paused or again is None or again.state != "would_land":
-            return False
         try:
             token = self.d.tokens.token_for(slug)
         except TokenError as exc:
             report.notes.append(f"land_token:{exc.reason}")
+            return False
+        queue = self.d.store.load(repo)  # after the token: narrows the drop-before-push race
+        again = batch_mod.find_batch(queue, batch.id)
+        if (queue.paused or again is None or again.state != "would_land"
+                or batch_mod.has_gone_member(queue, again)):
             return False
         res = git.push_main(batch.staging_sha, token)
         if res.returncode != 0:
@@ -102,6 +103,10 @@ class Lander:
         if land_rules.already_landed(batch, trunk, git.is_ancestor):
             self._finish(repo, batch.id, batch.staging_sha, report)
             report.notes.append(f"land_recovered:{batch.id}")
+            return
+        if batch_mod.has_gone_member(queue, batch):
+            self._stale(repo, batch.id, "member_gone")
+            report.notes.append("land_stale:member_gone")
             return
         facts = self._facts(repo, slug, queue, batch, git, trunk)
         reason = land_rules.recheck(batch, batch_mod.members_of(queue, batch), facts)

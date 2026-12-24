@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Sequence
 
-from claudekit.queue.batch import NEEDS_OWNER, members_of
+from claudekit.queue.batch import NEEDS_OWNER, is_live, live_members, members_of
 from claudekit.queue.checks import append_event, iso_utc
 from claudekit.queue.schema_types import Batch, Entry, Queue
 
@@ -38,7 +38,7 @@ def _release(queue: Queue, entry: Entry, note: str, now: datetime) -> None:
 
 def apply_flaky(queue: Queue, parent: Batch, now: datetime) -> None:
     _finish(parent, "red", now)
-    for entry in members_of(queue, parent):
+    for entry in live_members(queue, parent):
         _release(queue, entry, "flaky: quarantined", now)
 
 
@@ -48,6 +48,8 @@ def apply_culprit(queue: Queue, parent: Batch, index: int, failed_tests: Sequenc
     _finish(parent, "red", now)
     prefix = ", ".join(f"PR {e.pr}" for e in members[:index + 1])
     for i, entry in enumerate(members):
+        if not is_live(entry, parent):
+            continue
         if i != index:
             _release(queue, entry, "not the culprit; requeued", now)
             continue
@@ -60,7 +62,7 @@ def apply_culprit(queue: Queue, parent: Batch, index: int, failed_tests: Sequenc
 def apply_abort(queue: Queue, parent: Batch, now: datetime, why: str,
                 charge: bool = True) -> None:
     _finish(parent, "cancelled", now)
-    for entry in members_of(queue, parent):
+    for entry in live_members(queue, parent):
         if charge:
             _charge(entry)  # the `charge` flag shadows the function here
         suffix = "" if charge else " (no attempt charged)"

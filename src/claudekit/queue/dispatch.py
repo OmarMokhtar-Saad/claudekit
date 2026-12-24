@@ -206,6 +206,7 @@ class Dispatcher:
             batch = bt.find_batch(queue, batch_id)
             if batch is None or batch.state != "building":
                 return
+            queue.stats.pro_reachable_at = iso_utc(now)
             breaker = breaker_on(self.d.cfg.repos, repo)
             if apply_start_reply(queue, batch, reply.get("kind"), breaker, now):
                 report.started = batch_id

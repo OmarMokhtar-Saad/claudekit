@@ -81,6 +81,8 @@ class Bisector:
             return StepResult("idle")
         members, now = bt.members_of(snap, parent), self.clock()
         state = self.state.load(parent.id) or BisectState(parent.id, tests=_tests(parent, members))
+        if bt.has_gone_member(snap, parent):
+            return self._abort(repo, parent, state, now, _Abort("member gone", charge=False))
         if not members:
             return self._abort(repo, parent, state, now, _Abort("no members"))
         if len(members) == 1:

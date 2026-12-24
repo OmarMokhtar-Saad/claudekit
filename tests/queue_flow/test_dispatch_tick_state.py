@@ -2,7 +2,13 @@ from __future__ import annotations
 
 import fcntl
 import os
+from datetime import timedelta
 
+import pytest
+
+from claudekit.queue import alerts
+from claudekit.queue.checks import iso_utc
+from claudekit.queue.pro_client import ProUnreachable
 from tests.queue_flow.helpers.dispatch_fakes import Rig
 from tests.queue_flow.helpers.fakes import make_entry
 
@@ -27,6 +33,27 @@ def test_busy_runner_cancels_batch_without_owner_label(tmp_path):
     assert queue.batches[0].state == "cancelled"
     entry = queue.entries[0]
     assert (entry.state, entry.batch_id, entry.labels) == ("ready", None, [])
+
+
+@pytest.mark.parametrize("answers", [True, False])
+def test_start_reply_stamps_pro_reachability(tmp_path, answers):
+    rig = Rig(tmp_path, [ready()])
+    stale = iso_utc(rig.clock.moment - timedelta(seconds=rig.cfg.heartbeat_s + 60))
+    with rig.store.transaction("demo") as queue:
+        queue.stats.pro_reachable_at = stale
+
+    def lost(*args):
+        raise ProUnreachable("start")
+
+    if not answers:
+        rig.pro.replies["start"] = lost  # type: ignore[assignment]
+    notes = rig.tick().notes
+    assert ("start_unreachable" in notes) is not answers
+    queue, now = rig.queue(), rig.clock.moment
+    assert queue.stats.pro_reachable_at == (iso_utc(now) if answers else stale)
+    if answers:
+        reason = alerts.reason_for(queue, queue.entries[0], now, rig.cfg.heartbeat_s)
+        assert reason != "pro_unreachable"
 
 
 def test_paused_queue_starts_no_batch(tmp_path):
