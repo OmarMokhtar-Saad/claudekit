@@ -25,6 +25,7 @@ subprocess env); that runs after this fixture, so they are unaffected.
 
 import os
 import sys
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -109,9 +110,7 @@ def reflection_env(tmp_path):
 from _tests_pin import pin_tests_package  # noqa: E402
 from _worktree_fixtures import wt_env  # noqa: E402,F401
 
-
 # --- merge-queue drill (plan-queue-fake-pr-drill Step 4): never merge ---
-import tempfile  # noqa: E402
 
 HARD = "tests/test_queue_agent_ship_docs.py::test_ship_command_routes_queued_repos_through_ck_ship"
 FLAKY = "tests/test_queue_agent_ship_docs.py::test_claude_md_states_the_merge_rule"
