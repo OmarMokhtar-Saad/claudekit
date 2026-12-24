@@ -66,9 +66,11 @@ def strict_env(tmp_path_factory):
     warns for a true reason that --strict is right to fail on. Stubbing it would create a
     green run on exactly the machines where tests/test_gate_scope.py skips its schema
     assertions, i.e. one with nothing left checking schema conformance at all."""
-    env = dict(ENV)
+    scratch = tmp_path_factory.mktemp("strict-env")
+    # A missing queue config: the queue-events row skips on every machine.
+    env = dict(ENV, CLAUDEKIT_QUEUE_CONFIG=str(scratch / "no-queue-config.json"))
     if not shutil.which("shellcheck"):
-        binonly = tmp_path_factory.mktemp("strict-env") / "bin"
+        binonly = scratch / "bin"
         binonly.mkdir()
         shim = binonly / "shellcheck"
         shim.write_text("#!/bin/sh\nexit 0\n")

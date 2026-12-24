@@ -528,6 +528,27 @@ def _hooks_can_import_claudekit(root, python="python3"):
     return False, lines[-1] if lines else f"exit {proc.returncode}"
 
 
+def _check_queue_events(check) -> None:
+    """The doctor row for the opt-in queue-events hook; run from the project root."""
+    from claudekit.cli.doctor_queue import queue_events_check
+    from claudekit.queue import config, session_start, workid
+
+    project = Path.cwd()
+    env = os.environ.get("CLAUDEKIT_QUEUE_CONFIG")
+    try:
+        trunk = config.load(Path(env) if env else None).trunk
+    except config.ConfigError:
+        trunk = {}
+    # No git call on a machine with no queue repo.
+    repo = workid.repo_name(project, session_start.default_git_remote) if trunk else None
+    user_dir = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    files = [Path(".claude/settings.json"), Path(".claude/settings.local.json"),
+             Path(user_dir) / "settings.json"]
+    script = project / "scripts" / "queue-register-hooks.py"
+    cond, detail, fix_cmd = queue_events_check(project, files, repo, trunk, script.is_file())
+    check("queue-events hook", cond, detail, fix_cmd=fix_cmd)
+
+
 def _doctor_checks(args, tally):
     """Run health checks on the current ClaudeKit installation."""
     print(f"\n{C.CYAN}ClaudeKit Doctor v{__version__}{C.NC}\n")
@@ -791,6 +812,8 @@ def _doctor_checks(args, tally):
             check(f"Script: {script}",
                   (scripts_dir / script).exists(),
                   f"Missing {scripts_dir / script}")
+
+        _check_queue_events(check)
 
         # Hooks
         hooks_dir = claude_dir / "hooks"
