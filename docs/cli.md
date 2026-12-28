@@ -162,6 +162,16 @@ suggested line per project:
 git -C <repo> add -A .claude .agents .gitignore
 ```
 
+**When the project's `.gitignore` covers `.claude/`:** `update` still writes the files on this
+computer, so local sessions get them. Git leaves them out, so a fresh clone, a teammate and a cloud
+session do not. Check with `git -C <repo> check-ignore -v .claude/agents/x.md .claude/skills/x/SKILL.md`:
+
+- To share the kit, remove the ignore lines it prints, then commit. Keep the runtime lines the
+  installer added under `# ClaudeKit`.
+- To keep the kit private, change nothing. Run `ck fleet update` on each computer; cloud sessions of
+  that project start without the kit.
+- `git add -f` also works, but each new file needs it again, so new kit files are easy to miss.
+
 ### `claudekit uninstall [target]`
 
 Remove ClaudeKit-managed files (per the manifest), moving them to a timestamped
